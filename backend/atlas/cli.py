@@ -135,6 +135,25 @@ def products_review(
             typer.echo(f"{r['method']:8} {r['alias']} -> {r['product']}{maybe}")
 
 
+@app.command("ask")
+def ask_command(question: str) -> None:
+    """Answer a question from the indexed integrations, with sources."""
+    from atlas.agent.loop import ask
+
+    result = ask(question)
+    typer.echo(f"\n{result.answer}\n")
+    for c in result.citations:
+        if c.kind == "query":
+            typer.echo(f"[{c.id}] {c.title}: {c.quote}")
+        else:
+            typer.echo(f"[{c.id}] {c.title} ({c.platform})\n    {c.url}")
+    u = result.usage
+    typer.echo(
+        f"\n{result.run_id}: {u.input_tokens} in, {u.output_tokens} out, "
+        f"${u.cost_usd:.4f}, {u.latency_ms / 1000:.1f} s"
+    )
+
+
 @app.command()
 def serve(port: int = 8010, host: str = "127.0.0.1") -> None:
     """Run the API."""

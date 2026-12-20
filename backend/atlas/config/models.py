@@ -1,6 +1,6 @@
 """Config contracts (plan.md section 4)."""
 
-from typing import Literal, Self
+from typing import Any, Literal, Self
 
 from pydantic import BaseModel as PydanticModel
 from pydantic import ConfigDict, Field, model_validator
@@ -181,6 +181,7 @@ class RoleSpec(BaseModel):
     max_tokens: int = 2000
     output: Literal["text", "json_schema"] = "text"
     tool_mode: Literal["native", "json_actions"] = "native"
+    options: dict[str, Any] = {}  # passed to the provider as they are
 
 
 class Price(BaseModel):
@@ -198,10 +199,14 @@ class Limits(BaseModel):
     extract_input_chars: int = 24000
     agent_max_tool_calls: int = 10
     tool_max_rows: int = 50
+    tool_max_chars: int = 12000  # of one tool result, as the model sees it
 
 
 class ModelsConfig(BaseModel):
-    roles: dict[Literal["extract", "tiebreak", "licence", "suggest", "agent", "judge"], RoleSpec]
+    roles: dict[
+        Literal["extract", "tiebreak", "licence", "suggest", "agent", "agent_local", "judge"],
+        RoleSpec,
+    ]
     embeddings: EmbeddingSpec
     prices: dict[str, Price]
     limits: Limits = Limits()

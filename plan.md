@@ -11,6 +11,8 @@ This is the build spec for coding agents and developers. Use it with:
 
 **Amended again 20 Dec 2026** while building Phase 1, marked *(Phase 1)*, in §3, §4.1–§4.4, §5.1, §5.2, §6.1–§6.5, §6.9, §6.10, T08 and T15.
 
+**Amended 21 Dec 2026** while building the first `atlas ask`, marked *(Phase 3)*, in §2, §4.5, §5.2, §7.1, §7.2, §7.4, T24 and T25.
+
 If this plan and the HLD/LLD disagree on a contract (a model, table, tool or endpoint), **this plan wins**. Update the HLD/LLD afterwards.
 
 ---
@@ -100,6 +102,7 @@ ATLAS_DATA_DIR=./data            # clones, archives, snapshots
 ANTHROPIC_API_KEY=               # or OPENAI_API_KEY etc., as LiteLLM expects
 OLLAMA_API_BASE=http://localhost:11434
 GITHUB_TOKEN=
+ATLAS_AGENT_ROLE=agent           # (Phase 3) or agent_local, the Ollama model
 LOG_LEVEL=INFO
 ```
 
@@ -459,14 +462,17 @@ roles:                    # LiteLLM model strings; any provider works
   suggest:  {model: "anthropic/claude-sonnet-5-5", temperature: 0, max_tokens: 4000, output: text}
   agent:    {model: "anthropic/claude-sonnet-5-5", temperature: 0, max_tokens: 2000, tool_mode: native}
   judge:    {model: "anthropic/claude-sonnet-5-5", temperature: 0, max_tokens: 500,  output: json_schema}
-  # local example:  agent: {model: "ollama_chat/qwen2.5:3b", tool_mode: json_actions}
+  # (Phase 3) used instead of `agent` when ATLAS_AGENT_ROLE=agent_local
+  agent_local: {model: "ollama_chat/qwen2.5:3b", temperature: 0, max_tokens: 1000, tool_mode: native, options: {num_ctx: 8192}}
 embeddings: {provider: fastembed, model: "BAAI/bge-small-en-v1.5", dim: 384}
 prices:                   # USD per million tokens; fill from provider price pages
   "anthropic/claude-haiku-5-5":  {input: 0.0, output: 0.0}
   "anthropic/claude-sonnet-5-5": {input: 0.0, output: 0.0}
   "ollama_chat/*":               {input: 0.0, output: 0.0}
-limits: {extract_input_chars: 24000, agent_max_tool_calls: 10, tool_max_rows: 50}
+limits: {extract_input_chars: 24000, agent_max_tool_calls: 10, tool_max_rows: 50, tool_max_chars: 12000}
 ```
+
+*(Phase 3)* `options` is passed to the provider as it is. Ollama silently cuts prompts that are longer than `num_ctx`. `tool_max_chars` limits one tool result as the model sees it.
 
 The price values are placeholders. Fill them in before the eval report.
 
@@ -649,6 +655,8 @@ CREATE TABLE tool_call (
 Run ids are `run_` + ULID. Embedding size is fixed at 384 for the default model; changing the model needs a migration and `atlas ingest --reembed`.
 
 ### 5.2 Views (`store/views.sql`, applied by migration)
+
+*(Phase 3, 0004)* `v_alias (alias, product, is_focus, method)` lets the read-only agent look up product names.
 
 ```sql
 CREATE VIEW v_integration AS
@@ -1255,7 +1263,7 @@ def embed(texts: list[str]) -> list[list[float]]
 
 - Reads the role from `models.yaml` and calls `litellm.completion`.
 - `output: json_schema` uses the provider's JSON schema `response_format` when supported, else JSON mode plus a schema in the system prompt. Validates with Pydantic.
-- `tool_mode: native` passes `tools`. `json_actions` adds an instruction for the model to reply only with `{"tool": "<name>", "args": {...}}` or `{"final": "<answer>"}` and parses that.
+- `tool_mode: native` passes `tools`. `json_actions` adds an instruction for the model to reply only with `{"tool": "<name>", "args": {...}}` or `{"final": "<answer>"}` and parses that. *(Phase 3)* It also asks the provider for JSON mode.
 - Every call writes an `llm_call` row in the current trace run. Cost comes from the `prices` table (glob match on the model string).
 - Retries: 3 tries with exponential backoff on rate-limit and 5xx errors.
 
@@ -1270,6 +1278,15 @@ Every tool returns:
 Rows are capped at `tool_max_rows` (50). Evidence ids are database ids; the model cites them as `[E123]`.
 
 *(amended)* **Query citations.** Counts, sums and empty results have no single source line, so every tool result also carries `"query_id": "Q<seq>"`, where `seq` is its `tool_call.seq`. The model cites `[Q3]` for a count or for "none found", and adds `[E…]` examples when there are any. `sql` rows return an `evidence_ids` list only when the query selects evidence ids. An empty result sets `note` to what was searched (platforms, layer), so the model can say "none in the indexed data".
+
+*(Phase 3)*
+- Built so far: `resolve`, `find_integrations`, `get_integration` and `coverage`. The others follow in T24.
+- Results also carry `counts` (exact totals per platform, category or kind), so the model never adds up rows.
+- The model sees evidence ids as `"E123"`. Empty fields are left out.
+- `find_integrations` without any filter returns only the counts. Filler values such as "all" or "unknown" mean no filter. A category passed as `product` is treated as the category.
+- A name that is not in the index is an empty result with a note, so it can be cited. Other bad arguments come back as `error`, with the valid choices.
+- Look-alike products ("Okta Verify" for "Okta") are named in `note`, since they are counted separately.
+- `get_integration` lists up to 10 rows of each kind.
 
 ```python
 class ResolveArgs(BaseModel):          text: str
@@ -1342,6 +1359,22 @@ def ask(question: str, session_id: str | None = None) -> AskResult:
         sessions.append(session_id, question, answer)
         return AskResult(answer=answer, citations=citations, run_id=run.id, usage=run.usage())
 ```
+
+*(Phase 3)* **Steering.** Small models skip tools, drop filters and invent ids, so the loop, not the prompt, guards against it:
+- Product, platform, category and action names are found in the question first and given to the model.
+- It sends the model back, once each, when it answers without a tool result, when a call failed, or when a question about details was answered from a list only. It refuses an unfiltered search when the question names something, and an `integration_id` that no result contained. A repeated call ends the search.
+- `ask` takes no `session_id` yet; sessions come with T26.
+
+*(Phase 3)* **Claim check** (`citations.py`), stricter than the first design. A sentence, list item or table row is refused when:
+- it has a digit or a known name but no valid marker;
+- it has a number that is in no tool result of this run;
+- it says "none" and cites a search that found something;
+- it cites evidence of a different integration than the one it names;
+- it cites more than 8 sources.
+
+A claim without a marker that repeats a row's identifying values exactly (both field names, an API path, or name and version) gets that row's citation from the code. A rejected draft is not shown to the model again when it is sent back to the tools, because it repeats what it made up.
+
+After one repair, refused claims are removed. Two caveats are added by code: that a list was cut ("first 10 of 58 field mappings"), and that a platform has not been indexed. With nothing left, the answer is the searches that found nothing, or "the indexed data does not answer this question".
 
 `citations.resolve`:
 - Finds `\[E(\d+)\]` markers and drops those not in `seen_evidence`. *(amended)* Finds `\[Q(\d+)\]` markers and drops those that are not a successful tool call of this run.

@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from dotenv import load_dotenv
 from pydantic import Field
@@ -16,6 +17,9 @@ class Settings(BaseSettings):
     )
     config_dir: Path = Field(Path("config"), validation_alias="ATLAS_CONFIG_DIR")
     data_dir: Path = Field(Path("data"), validation_alias="ATLAS_DATA_DIR")
+    agent_role: Literal["agent", "agent_local"] = Field(
+        "agent", validation_alias="ATLAS_AGENT_ROLE"
+    )
     log_level: str = "INFO"
 
 

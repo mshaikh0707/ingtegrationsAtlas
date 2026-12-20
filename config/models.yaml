@@ -5,7 +5,8 @@ roles:                    # LiteLLM model strings; any provider works
   suggest:  {model: "anthropic/claude-sonnet-5-5", temperature: 0, max_tokens: 4000, output: text}
   agent:    {model: "anthropic/claude-sonnet-5-5", temperature: 0, max_tokens: 2000, tool_mode: native}
   judge:    {model: "anthropic/claude-sonnet-5-5", temperature: 0, max_tokens: 500,  output: json_schema}
-  # local example:  agent: {model: "ollama_chat/qwen2.5:14b", tool_mode: json_actions}
+  # Used instead of `agent` when ATLAS_AGENT_ROLE=agent_local. Ollama cuts prompts over num_ctx.
+  agent_local: {model: "ollama_chat/qwen2.5:3b", temperature: 0, max_tokens: 1000, tool_mode: native, options: {num_ctx: 8192}}
 embeddings: {provider: fastembed, model: "BAAI/bge-small-en-v1.5", dim: 384}
 prices:                   # USD per million tokens; fill from provider price pages
   "anthropic/claude-haiku-5-5":  {input: 0.0, output: 0.0}

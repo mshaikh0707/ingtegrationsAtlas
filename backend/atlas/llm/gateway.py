@@ -125,9 +125,11 @@ class Gateway:
             return result
 
         kwargs: dict[str, Any] = {}
+        kwargs.update(spec.options)
         json_actions = bool(tools) and spec.tool_mode == "json_actions"
         if json_actions:
             messages = _as_json_actions(messages, tools)
+            kwargs["response_format"] = {"type": "json_object"}
         elif tools:
             kwargs["tools"] = tools
         if json_schema:

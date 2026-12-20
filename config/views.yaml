@@ -133,3 +133,10 @@ v_change:
     platform: Platform name.
     integration: Integration name.
     run_id: Ingest run that saw it.
+v_alias:
+  description: Every known spelling of a product. Use the resolve tool rather than this view.
+  columns:
+    alias: Spelling in lower case, without packaging words.
+    product: Canonical product.
+    is_focus: Whether it is a focus product.
+    method: "How the spelling was linked: config, exact, fuzzy, llm or new."
