@@ -10,6 +10,7 @@ unit: {glob: "*", require: ["manifest.json"]}
 roles:
   manifest:  ["manifest.json"]
   metrics:   ["metadata.csv"]
+  mapping:   ["assets/logs/*.yaml", "!assets/logs/*_tests.yaml"]
   changelog: ["CHANGELOG.md"]
   docs:      ["README.md"]
   code:      ["datadog_checks/**/*.py"]
@@ -22,5 +23,21 @@ rules:
     - {role: manifest, type: metrics_collection, category: Observability, jmespath: "contains(tile.classifier_tags || `[]`, 'Submitted Data Type::Metrics') && 'Submitted Data Type::Metrics'"}
     - {role: manifest, type: log_ingestion, category: Observability, jmespath: "contains(tile.classifier_tags || `[]`, 'Submitted Data Type::Logs') && 'Submitted Data Type::Logs'"}
     - {role: manifest, type: log_ingestion, category: Observability, jmespath: "contains(tile.classifier_tags || `[]`, 'Submitted Data Type::Events') && 'Submitted Data Type::Events'"}
+  field_mappings:   # the log pipeline's attribute remappers, up to four levels deep
+    - role: mapping
+      many: true
+      jmespath: >-
+        pipeline.[processors, processors[].processors[], processors[].processors[].processors[],
+        processors[].processors[].processors[].processors[]][]
+        | [?type == 'attribute-remapper' && sources && target && !starts_with(target, 'ocsf.')]
+      fields: {source_field: sources, target_field: target}
+    - role: mapping
+      many: true
+      target_schema: OCSF
+      jmespath: >-
+        pipeline.[processors, processors[].processors[], processors[].processors[].processors[],
+        processors[].processors[].processors[].processors[]][]
+        | [?type == 'attribute-remapper' && sources && target && starts_with(target, 'ocsf.')]
+      fields: {source_field: sources, target_field: target}
 changelog: {role: changelog, format: markdown_headings}
 llm: {hint: "A Datadog Agent check: collects metrics, logs and service checks from a product."}

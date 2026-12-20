@@ -121,7 +121,7 @@ def _ingest_source(
             if isinstance(result, IntegrationRecord):
                 try:
                     with writer_engine().begin() as c:
-                        outcome = writer.write(c, run.id, profile, cfg.taxonomy, unit, result)
+                        outcome = writer.write(c, run.id, cfg, profile, unit, result)
                     counts[outcome] += 1
                     counts[result.layer] += 1
                     continue

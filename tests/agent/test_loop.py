@@ -116,6 +116,25 @@ def test_details_need_the_integration_opened(model):
     assert "/api/v1/logs [1]" in r.answer
 
 
+def test_mapping_questions_are_steered_to_the_comparison(model):
+    model.replies = [
+        FIND_OKTA,
+        "Okta is mapped [Q1].",  # an answer without the comparison
+        call("compare_mappings", product="Okta", source_field="actor.id"),
+        "| Field | Elastic | Microsoft Sentinel |\n|---|---|---|\n"
+        "| actor.id | user.id | ActorUserId |",
+    ]
+    r = ask("How does Splunk map Okta's actor.id compared with Sentinel?")
+    hint = model.sent[2][-1]["content"]
+    assert hint.startswith("The question is about how fields are mapped. Call compare_mappings")
+    assert "source_field: actor.id" in model.sent[0][1]["content"]
+    assert "| actor.id | user.id | ActorUserId [1] [2] [3] [4] |" in r.answer
+    assert "No Datadog or Splunk integrations have been indexed yet." in r.answer
+    first = r.citations[0]
+    assert first.url == "/files/elastic/okta/data%20stream/pipeline.yml#L5-L6"
+    assert first.title == "Okta: data stream/pipeline.yml"
+
+
 def test_steps_are_limited_and_the_run_is_traced(model, seeded):
     model.replies = [call("resolve", text=f"x{i}") for i in range(10)] + ["Nothing.", "Nothing."]
     r = ask("loop?")
@@ -137,6 +156,7 @@ def test_steps_are_limited_and_the_run_is_traced(model, seeded):
         ("What version is the Splunk SOAR Okta connector?", "3.0.0"),
         ("What API endpoints does the Elastic Okta integration call?", "/api/v1/logs"),
         ("Is there a Splunk add-on for Okta?", "indexed"),
+        ("How does Splunk map Okta's actor.id compared with Sentinel?", "ActorUserId"),
     ],
 )
 def test_real_model(seeded, monkeypatch, question, expected):

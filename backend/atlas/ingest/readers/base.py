@@ -46,8 +46,14 @@ class ReadResult(BaseModel):
     def squashed(self) -> list[str]:
         return [squash(line) for line in self.lines]
 
-    def quote(self, start: int, end: int, limit: int = 500) -> str:
-        return "\n".join(self.lines[start - 1 : end]).strip()[:limit]
+    def quote(self, start: int, end: int, around: str = "", limit: int = 500) -> str:
+        """The lines as written. A long line is cut to the part that holds `around`."""
+        text = "\n".join(self.lines[start - 1 : end]).strip()
+        if len(text) > limit and around and around not in squash(text[:limit]):
+            text = squash(text)
+            at = text.find(around)
+            text = text[at if at > 0 else 0 :]
+        return text[:limit].strip()
 
 
 def json_escaped(value: str) -> str:

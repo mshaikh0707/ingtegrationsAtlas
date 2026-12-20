@@ -7,6 +7,7 @@ import time
 from collections import Counter
 from collections.abc import Callable
 from datetime import date
+from itertools import zip_longest
 from typing import Any, get_args
 
 from pydantic import BaseModel, ValidationError
@@ -17,6 +18,7 @@ from atlas import trace
 from atlas.agent.args import (
     Args,
     Category,
+    CompareMappingsArgs,
     CoverageArgs,
     FindIntegrationsArgs,
     GetIntegrationArgs,
@@ -32,6 +34,11 @@ log = logging.getLogger(__name__)
 FUZZY_FROM = 80
 PER_KIND = 10  # rows of each kind in get_integration
 EXAMPLES = 3
+FIELDS = 12  # compared side by side when no field is named
+PER_FIELD = 3  # targets listed for one field on one platform when no field is named
+MAX_HOPS = 4  # mappings followed from a raw field to its last name
+# actor.id, src_ip; not "e.g."
+FIELD_NAME = re.compile(r"(?<![\w./@])[A-Za-z]\w+(?:[._][A-Za-z]\w*)+(?![\w/])")
 FILLERS = {"", "null", "none", "all", "any", "unknown", "n/a"}  # "no filter", in models' words
 
 
@@ -80,6 +87,10 @@ class Names:
         self.focus = {r.alias for r in rows if r.is_focus}
         self.by_joined = {joined(a): p for a, p in self.aliases.items()}
         self.platforms = sorted({p.platform for p in cfg.profiles.values() if p.roles})
+        self.noise: dict[str, list[str]] = {}  # platform -> what it adds to field names
+        for p in cfg.profiles.values():
+            if p.field_noise:
+                self.noise.setdefault(p.platform, []).append(p.field_noise)
 
     def product(self, raw: str) -> tuple[str | None, list[str]]:
         """The canonical product (or None), and other products with a similar name."""
@@ -113,8 +124,24 @@ class Names:
     def action(self, raw: str) -> str | None:
         return find_action(self.cfg.taxonomy, raw)
 
+    def field(self, raw: str, platform: str | None = None, owners: tuple[str, ...] = ()) -> str:
+        """A field as the product itself calls it, without what platforms add around it.
+
+        `owners`: the integration and its use case, whose names may come first, as in
+        `my_app.audit.actor` for the `actor` field of the audit logs of "My App".
+        """
+        added = self.noise.get(platform, []) if platform else sum(self.noise.values(), [])
+        for pattern in added:
+            raw = re.sub(pattern, "", raw) or raw
+        parts = raw.split(".")
+        for name in owners:
+            if len(parts) < 2 or not name or _key(parts[0]) != _key(name):
+                break
+            parts = parts[1:]
+        return ".".join(parts)
+
     def mentioned(self, question: str) -> dict[str, list[str]]:
-        """Products, platforms and actions named in a question, longest names first."""
+        """Products, platforms, actions and fields named in a question, longest names first."""
         spans: list[tuple[int, int]] = []
         found: dict[str, list[str]] = {}
 
@@ -127,14 +154,33 @@ class Names:
 
         # Many products have everyday names, so beyond the focus ones the case must match too.
         names = [("platform", p, p, re.IGNORECASE) for p in self.platforms]
+        names += [("platform", p, short, re.IGNORECASE) for short, p in self.short_names().items()]
         names += [("product", self.aliases[a], a, re.IGNORECASE) for a in self.focus]
         names += [("product", p, p, 0) for p in set(self.aliases.values()) if len(p) > 3]
         names += [("category", x, x, re.IGNORECASE) for x in get_args(Category)]
-        for kind, value, spelling, flags in sorted(names, key=lambda n: -len(n[2])):
+        # A category wins over a product of the same name: "SOAR" is one of each.
+        for kind, value, spelling, flags in sorted(
+            names, key=lambda n: (-len(n[2]), n[0] != "category")
+        ):
             take(kind, value, re.escape(spelling).replace(r"\ ", r"[\s-]+"), flags)
         if action := self.action(re.sub(r"\b(an?|the)\b", " ", question, flags=re.IGNORECASE)):
             found["action"] = [action]
+        actions = self.cfg.taxonomy.actions
+        named = [f for f in FIELD_NAME.findall(question) if f not in actions]
+        if fields := [f for f in named if not self.product(f)[0]]:
+            found["source_field"] = list(dict.fromkeys(fields))
         return found
+
+    def short_names(self) -> dict[str, str]:
+        """A platform's last word, if it is in no other name: "Beta" for "Alpha Beta"."""
+        out = {}
+        for p in self.platforms:
+            *rest, last = p.split()
+            taken = {w for q in self.platforms if q != p for w in words(q)}
+            taken |= {w for x in get_args(Category) for w in words(x)}  # "SOAR" is a category
+            if rest and not set(words(last)) & taken:
+                out[last] = p
+        return out
 
     def need_product(self, raw: str) -> tuple[str, str | None]:
         """The product, and a note naming look-alikes that are separate products."""
@@ -198,8 +244,8 @@ def _filters(args: FindIntegrationsArgs, names: Names) -> tuple[dict, list, list
     if args.target_schema:
         values["schema"] = args.target_schema
         main.append(
-            "EXISTS (SELECT 1 FROM v_field_mapping m WHERE m.platform = i.platform "
-            "AND m.integration = i.name AND m.target_schema ILIKE :schema)"
+            "EXISTS (SELECT 1 FROM v_field_mapping m WHERE m.integration_id = i.integration_id "
+            "AND m.target_schema ILIKE :schema)"
         )
     if args.category:
         values["category"], use_case["category"] = args.category, "u.category = :category"
@@ -387,31 +433,26 @@ def get_integration(
         }
     ]
     counts: dict[str, int] = {}
-    by_name = {"p": main.platform, "n": main.name}
     queries = {
         "use_case": (
             "SELECT DISTINCT raw_name, type, action, category, evidence_id FROM v_use_case "
-            "WHERE integration_id = :i ORDER BY raw_name",
-            p,
+            "WHERE integration_id = :i ORDER BY raw_name"
         ),
         "api_call": (
             "SELECT method, host, path_template AS path, auth, pagination, rate_limit, "
-            "evidence_id FROM v_endpoint WHERE integration_id = :i ORDER BY path_template",
-            p,
+            "evidence_id FROM v_endpoint WHERE integration_id = :i ORDER BY path_template"
         ),
         "field_mapping": (
             "SELECT DISTINCT source_field, target_field, target_schema, evidence_id "
-            "FROM v_field_mapping WHERE platform = :p AND integration = :n ORDER BY source_field",
-            by_name,
+            "FROM v_field_mapping WHERE integration_id = :i ORDER BY source_field"
         ),
         "permission": (
             "SELECT DISTINCT scope_or_role, evidence_id FROM v_permission "
-            "WHERE platform = :p AND integration = :n ORDER BY scope_or_role",
-            by_name,
+            "WHERE integration_id = :i ORDER BY scope_or_role"
         ),
     }
-    for kind, (sql, params) in queries.items():
-        found = c.execute(text(sql), params).mappings().all()
+    for kind, sql in queries.items():
+        found = c.execute(text(sql), p).mappings().all()
         counts[kind] = len(found)
         for r in found[:PER_KIND]:
             row = {k: v for k, v in r.items() if k != "evidence_id" and v not in (None, "unknown")}
@@ -472,6 +513,171 @@ def coverage(c: Connection, names: Names, args: CoverageArgs, limit: int) -> Too
     return _result(rows, limit, counts=dict(counts), note=" ".join(n for n in notes if n))
 
 
+def _key(field: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", field.lower())
+
+
+def _chains(mappings: dict[str, list], source: str) -> list[list]:
+    """Where a field ends up, as the mappings that lead there.
+
+    Integrations often rename a raw field first and copy it to a standard one later. A name in
+    between is only shown on the way (`via`), unless it is a standard one itself.
+    """
+    out: list[list] = []
+
+    def follow(field: str, path: list) -> bool:
+        """Whether any mapping leads on from `field`."""
+        went = False
+        for m in mappings.get(field, []) if len(path) < MAX_HOPS else []:
+            if any(m.target_field == step.source_field for step in path):
+                continue  # back to a name already passed
+            went = True
+            if not follow(m.target_field, [*path, m]) or m.target_schema != "custom":
+                out.append([*path, m])
+        return went
+
+    follow(source, [])
+    return out
+
+
+def _mapping_rows(names: Names, found: list) -> dict[str, dict[tuple, dict]]:
+    """Rows per product field, whatever each platform calls it: `actor.id`, `actor_id_s`…"""
+    owners: dict[tuple, dict[str, list]] = {}
+    for m in found:
+        by_source = owners.setdefault((m.platform, m.integration_id, m.use_case or ""), {})
+        by_source.setdefault(m.source_field, []).append(m)
+    fields: dict[str, dict[tuple, dict]] = {}
+    for (platform, *_), by_source in sorted(owners.items()):
+        derived = {m.target_field for ms in by_source.values() for m in ms}
+        for source, ms in by_source.items():
+            if source in derived:
+                continue
+            plain = names.field(source, platform, (ms[0].integration, ms[0].use_case))
+            rows = fields.setdefault(_key(plain), {})
+            for chain in _chains(by_source, source):
+                last = chain[-1]
+                row = {
+                    "field": plain,
+                    "platform": platform,
+                    "integration": last.integration,
+                    "source_field": source,
+                    "target_field": last.target_field,
+                    "target_schema": last.target_schema,
+                    "via": ", ".join(m.target_field for m in chain[:-1]),
+                    "transform": next((m.transform for m in chain if m.transform), ""),
+                    "evidence_ids": list(dict.fromkeys(m.evidence_id for m in chain)),
+                }
+                # One row per target: `Action_s` and `Action` are the same field in two tables.
+                key = (platform, last.target_field)
+                rows.setdefault(key, {k: v for k, v in row.items() if v})
+    return fields
+
+
+def _without_mappings(c: Connection, names: Names, product: str, platforms: list[str]) -> list[str]:
+    """Why these platforms have no mappings to show."""
+    sizes = index_size(c)
+    covered = set(
+        c.execute(
+            text("SELECT platform FROM v_integration WHERE :product = ANY(products)"),
+            {"product": product},
+        ).scalars()
+    )
+    unindexed = [p for p in platforms if p not in sizes]
+    without = [f"{p} ({sizes[p]})" for p in platforms if p in sizes.keys() - covered]
+    unread = [p for p in platforms if p in covered]
+    reasons = (
+        ("No {} integrations have been indexed yet.", unindexed),
+        (f"None of the indexed {{}} integrations is for {product}.", without),
+        (f"The {product} integrations on {{}} have no field mappings that could be read.", unread),
+    )
+    return [reason.format(" or ".join(ps)) for reason, ps in reasons if ps]
+
+
+def compare_mappings(
+    c: Connection, names: Names, args: CompareMappingsArgs, limit: int
+) -> ToolResult:
+    product, lookalikes = names.need_product(args.product)
+    given = [p for p in args.platforms if p.strip().lower() not in FILLERS]
+    asked = list(dict.fromkeys(names.need_platform(p) for p in given))
+    found = c.execute(
+        text(
+            "SELECT platform, integration_id, integration, use_case, source_field, target_field, "
+            "target_schema, transform, evidence_id FROM v_field_mapping WHERE product = :product "
+            f"{'AND platform = ANY(:platforms)' if asked else ''} ORDER BY mapping_id"
+        ),
+        {"product": product, "platforms": asked},
+    ).all()
+    fields = _mapping_rows(names, found)
+    on = {key: sorted({platform for platform, *_ in rows}) for key, rows in fields.items()}
+    counts = dict(sorted(Counter(p for platforms in on.values() for p in platforms).items()))
+    notes = _without_mappings(
+        c, names, product, [p for p in asked or names.platforms if p not in counts]
+    )
+
+    shared: list[str] = []
+    if args.source_field:
+        wanted = _key(names.field(args.source_field))
+        # The product's name for the field, then one a platform uses, then part of a name.
+        chosen = [k for k in fields if k == wanted] or [
+            k
+            for k, rows in fields.items()
+            if any(
+                wanted in (_key(r["source_field"]), _key(r["target_field"])) for r in rows.values()
+            )
+        ]
+        partly = not chosen
+        chosen = chosen or [k for k in fields if wanted in k]
+        if partly and chosen:
+            notes.append(
+                f"No mapping of {product} uses a field named exactly '{args.source_field}'. "
+                "These fields have it in their names."
+            )
+        if not chosen and fields:
+            near = process.extract(wanted, list(fields), scorer=fuzz.WRatio, limit=5)
+            known = ", ".join(next(iter(fields[k].values()))["field"] for k, *_ in near)
+            raise NothingFound(
+                f"No mapping of {product} uses a field named '{args.source_field}'. "
+                f"Similar fields: {known}."
+            )
+        per_field = limit
+    else:
+        shared = [k for k in fields if len(on[k]) > 1]
+        if len(counts) > 1:
+            counts["fields mapped on several platforms"] = len(shared)
+
+        def rank(key: str) -> tuple:
+            standard = {
+                r["platform"] for r in fields[key].values() if r["target_schema"] != "custom"
+            }
+            return -len(on[key]), -len(standard), key
+
+        chosen, per_field = sorted(shared or fields, key=rank), PER_FIELD
+        if not shared:  # each platform in turn, so that the list still shows them all
+            turns: dict[str, list[str]] = {}
+            for key in chosen:
+                turns.setdefault(on[key][0], []).append(key)
+            chosen = [k for keys in zip_longest(*turns.values()) for k in keys if k]
+    rows: list[dict] = []
+    cut = False  # targets left out
+    for key in sorted(chosen, key=len) if args.source_field else chosen[:FIELDS]:
+        for platform in on[key]:
+            mine = [r for (p, *_), r in fields[key].items() if p == platform]
+            mine.sort(key=lambda r: (r["target_schema"] == "custom", len(r.get("via", ""))))
+            cut |= len(mine) > per_field
+            rows += mine[:per_field]
+    if not args.source_field and (cut or len(chosen) > FIELDS):
+        what = "fields mapped on several platforms" if shared else "mapped fields"
+        notes.append(
+            f"Listed: {min(FIELDS, len(chosen))} of the {len(chosen)} {what}, with at most "
+            f"{PER_FIELD} targets per platform each. Name a field to see all its mappings."
+        )
+    notes = [n for n in (lookalikes, *notes) if n]
+    result = _result(rows, limit, counts=counts, note=" ".join(notes))
+    result.total = len(chosen)
+    result.truncated |= not args.source_field and (cut or len(chosen) > FIELDS)
+    return result
+
+
 def index_size(c: Connection) -> dict[str, int]:
     """Integrations per platform."""
     rows = c.execute(text("SELECT platform, count(*) FROM v_integration GROUP BY 1 ORDER BY 1"))
@@ -496,6 +702,7 @@ TOOLS: dict[str, tuple[type[Args], Callable[..., ToolResult]]] = {
     "resolve": (ResolveArgs, resolve),
     "find_integrations": (FindIntegrationsArgs, find_integrations),
     "get_integration": (GetIntegrationArgs, get_integration),
+    "compare_mappings": (CompareMappingsArgs, compare_mappings),
     "coverage": (CoverageArgs, coverage),
 }
 
@@ -506,7 +713,7 @@ def _schema(args: type[Args]) -> dict:
     properties = {}
     for name, p in schema["properties"].items():
         kind = next((k for k in p.get("anyOf", []) if k.get("type") != "null"), p)
-        keep = ("type", "enum", "description")
+        keep = ("type", "enum", "items", "description")
         properties[name] = {k: v for k, v in {**p, **kind}.items() if k in keep}
     return {"type": "object", "properties": properties, "required": schema.get("required", [])}
 

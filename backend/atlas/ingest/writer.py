@@ -5,11 +5,12 @@ from urllib.parse import quote as url_quote
 
 from sqlalchemy import Connection, text
 
+from atlas.config.loader import Config
 from atlas.config.models import SourceProfile, TaxonomyConfig
 from atlas.ingest.discover import Unit
 from atlas.ingest.normalise.endpoints import normalise_endpoint, vocab_value
 from atlas.ingest.normalise.taxonomy import classify
-from atlas.ingest.records import Ev, IntegrationRecord
+from atlas.ingest.records import Ev, IntegrationRecord, MappingRec
 
 FACT_TABLES = ("chunk", "permission", "field_mapping", "error_handling", "use_case", "api_endpoint")
 
@@ -169,11 +170,17 @@ def _endpoint_rows(taxonomy: TaxonomyConfig, rec: IntegrationRecord) -> list[tup
     return list(rows.values())
 
 
+def _schema(cfg: Config, m: MappingRec) -> str:
+    """A target that is not in the schema's official field list is the integration's own field."""
+    official = cfg.schemas.get(m.target_schema)
+    return m.target_schema if official is None or m.target_field in official else "custom"
+
+
 def write(
     c: Connection,
     run_id: str,
+    cfg: Config,
     profile: SourceProfile,
-    taxonomy: TaxonomyConfig,
     unit: Unit,
     rec: IntegrationRecord,
 ) -> str:
@@ -191,7 +198,7 @@ def write(
         old_names = set(c.execute(names, {"i": before.id}).scalars())
         _clear(c, before.id)
 
-    endpoints = _endpoint_rows(taxonomy, rec)
+    endpoints = _endpoint_rows(cfg.taxonomy, rec)
     facts = [*rec.use_cases, *rec.field_mappings, *rec.permissions]
     ids = _store_evidence(
         c, unit, [x.ev for x in (*rec.scalars.values(), *facts)] + [ev for _, ev in endpoints]
@@ -233,7 +240,7 @@ def write(
         },
     ).scalar_one()
 
-    use_cases = _use_case_rows(profile, taxonomy, rec, categories)
+    use_cases = _use_case_rows(profile, cfg.taxonomy, rec, categories)
     _insert(
         c,
         "INSERT INTO use_case (integration_id, raw_name, name, description, type, action, "
@@ -241,6 +248,10 @@ def write(
         ":action, :category, :objects, :via, :ev) ON CONFLICT DO NOTHING",
         [{**row, "i": iid, "ev": ids[row["ev"]]} for row in use_cases],
     )
+    stored = c.execute(
+        text("SELECT raw_name, id FROM use_case WHERE integration_id = :i"), {"i": iid}
+    )
+    use_case_ids = {raw_name: use_case_id for raw_name, use_case_id in stored}
 
     _insert(
         c,
@@ -251,15 +262,16 @@ def write(
     )
     _insert(
         c,
-        "INSERT INTO field_mapping (integration_id, source_field, target_field, target_schema, "
-        "transform, via, evidence_id) VALUES (:i, :source, :target, :schema, :transform, "
-        ":via, :ev)",
+        "INSERT INTO field_mapping (integration_id, use_case_id, source_field, target_field, "
+        "target_schema, transform, via, evidence_id) VALUES (:i, :use_case, :source, :target, "
+        ":schema, :transform, :via, :ev)",
         [
             {
                 "i": iid,
+                "use_case": use_case_ids.get(m.use_case_raw_name),
                 "source": m.source_field,
                 "target": m.target_field,
-                "schema": m.target_schema,
+                "schema": _schema(cfg, m),
                 "transform": m.transform,
                 "via": m.via,
                 "ev": ids[_key(m.ev)],

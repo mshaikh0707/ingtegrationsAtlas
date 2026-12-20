@@ -42,6 +42,19 @@ def test_ingest_then_skip(ready, test_db):
         "WHERE i.unit_key = 'Solutions/Okta Single Sign-On'",
     )
     assert url.startswith("https://example.com/sentinel/blob/c1/Solutions/Okta%20Single%20Sign-On/")
+    schemas = rows(
+        test_db,
+        "SELECT source_field, target_field, target_schema, use_case FROM v_field_mapping "
+        "WHERE product = 'Okta' AND source_field IN ('okta.actor.id', 'json.actor.id', 'userId') "
+        "ORDER BY 1, 2",
+    )
+    assert schemas == [
+        ("json.actor.id", "okta.actor.id", "custom", "system"),
+        ("okta.actor.id", "client.user.id", "ECS", "system"),
+        ("okta.actor.id", "source.user.id", "ECS", "system"),
+        ("okta.actor.id", "user.id", "ECS", "system"),
+        ("userId", "ActorUserId", "ASIM", None),
+    ]
     platforms = rows(
         test_db,
         "SELECT count(DISTINCT i.source_id) FROM integration i JOIN integration_product ip "

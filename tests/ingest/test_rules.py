@@ -86,6 +86,55 @@ def test_conf_with_value_groups(extracted):
     assert {m.ev.line_start for m in rec.field_mappings} == {2}
 
 
+def test_mappings_from_lists_and_templates(extracted):
+    text = (
+        "p:\n"
+        "  - {from: [a, b], to: x}\n"
+        "  - {from: '{{{json.c}}}', to: y}\n"
+        "  - {from: '{{d}}/{{e}}', to: z}\n"
+        "  - {from: a, to: x}\n"  # the same again
+        "  - {from: f, to: f}\n"  # changed in place
+        "  - {from: '{{#g}}{{ g }}{{/g}}|{{^h}}none{{/h}}', to: w}\n"  # sections only test fields
+    )
+    rule = {
+        "role": "mapping",
+        "jmespath": "p",
+        "many": True,
+        "name_from_path": 0,
+        "fields": {"source_field": "from", "target_field": "to"},
+    }
+    rec = extracted({"s/m.yml": text}, {"mapping": ["*/m.yml"]}, {"field_mappings": [rule]})
+    assert [(m.source_field, m.target_field, m.transform) for m in rec.field_mappings] == [
+        ("a", "x", None),
+        ("b", "x", None),
+        ("json.c", "y", None),
+        ("d", "z", "{{d}}/{{e}}"),
+        ("e", "z", "{{d}}/{{e}}"),
+        ("g", "w", "{{#g}}{{ g }}{{/g}}|{{^h}}none{{/h}}"),
+    ]
+    assert {m.use_case_raw_name for m in rec.field_mappings} == {"s"}
+
+
+def test_mappings_from_kql(extracted):
+    files = {
+        "a.json": '{"flows": [{"q": "T\\n| extend Who = tostring(actor.id)"}, {"q": null}]}',
+        "b.yml": "Query: |\n  T\n  | extend Ip=iff(x, ip_s, '')\n",
+        "c.txt": "T\n| extend Who = actor.id,\n  When = at\n",
+    }
+    rules = [
+        {"role": "json", "kql": True, "jmespath": "flows[].q", "target_schema": "ASIM"},
+        {"role": "text", "kql": True, "jmespath": "Query"},
+    ]
+    roles = {"json": ["*.json"], "text": ["*.yml", "*.txt"]}
+    found = extracted(files, roles, {"field_mappings": rules}).field_mappings
+    assert [(m.source_field, m.target_field, m.transform, m.ev.line_start) for m in found] == [
+        ("actor.id", "Who", None, 1),
+        ("ip_s", "Ip", "iff(x, ip_s, '')", 3),
+        ("at", "When", None, 3),
+    ]
+    assert "Who = tostring(actor.id)" in found[0].ev.quote
+
+
 def test_table(extracted):
     rule = {"role": "docs", "table": {"heading": "Scopes", "columns": {"scope_or_role": 1}}}
     text = "# Other\n|a|b|\n|-|-|\n|1|no|\n\n# Scopes\n|a|b|\n|-|-|\n|1|read:x|\n"

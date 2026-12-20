@@ -11,7 +11,7 @@ This is the build spec for coding agents and developers. Use it with:
 
 **Amended again 20 Dec 2026** while building Phase 1, marked *(Phase 1)*, in §3, §4.1–§4.4, §5.1, §5.2, §6.1–§6.5, §6.9, §6.10, T08 and T15.
 
-**Amended 21 Dec 2026** while building the first `atlas ask`, marked *(Phase 3)*, in §2, §4.5, §5.2, §7.1, §7.2, §7.4, T24 and T25.
+**Amended 21 Dec 2026** while building the first `atlas ask` and the mapping comparison, marked *(Phase 3)*, in §2, §3, §4.1, §4.2, §4.5, §5.1, §5.2, §6.3, §6.4, §7.1, §7.2, §7.4, T24 and T25.
 
 If this plan and the HLD/LLD disagree on a contract (a model, table, tool or endpoint), **this plan wins**. Update the HLD/LLD afterwards.
 
@@ -121,13 +121,14 @@ integrationatlas/
               datadog.yaml  splunk_soar.yaml  vendor_licensing.yaml
     products.yaml  taxonomy.yaml  licensing_sources.yaml  models.yaml
     priority.yaml  views.yaml
+    schemas/  ECS.txt  ASIM.txt    # (Phase 3) official field names of a standard, one per line
   backend/atlas/
     __init__.py  settings.py  cli.py  trace.py
     config/      models.py  loader.py                       # §4
     ingest/
       fetch/     base.py  git.py  git_org.py  archive.py  http_docs.py
       discover.py  fingerprint.py
-      readers/   base.py  formats.py  locate.py
+      readers/   base.py  formats.py  locate.py  kql.py   # kql.py: (Phase 3)
       globs.py
       rules.py  heuristics.py  trim.py  extract.py  prompts.py
       normalise/ products.py  taxonomy.py  endpoints.py
@@ -206,6 +207,7 @@ class Selector(BaseModel):
     regex: str | None = None           # text; named groups become fields
     conf: ConfSelector | None = None   # .conf / .ini / .spec
     table: TableSelector | None = None # Markdown tables
+    kql: bool = False                  # (Phase 3) KQL assignments of the text `jmespath` finds, or of the file
     fields: dict[str, str] = {}        # record field -> jmespath relative to each selected item
     many: bool = False                 # selection is a list of records
     type: str | None = None            # use-case type hint (taxonomy key)
@@ -247,6 +249,7 @@ class SourceProfile(BaseModel):
     llm: LLMSpec = LLMSpec()
     depth: DepthSpec = DepthSpec()
     category_map: dict[str, Literal["SIEM", "SOAR", "Observability"]] = {}  # (Phase 1) manifest category -> use-case category
+    field_noise: str | None = None     # (Phase 3) regex: what the source adds around a product's field names
     max_file_bytes: int = 2_000_000
 ```
 
@@ -256,12 +259,22 @@ class SourceProfile(BaseModel):
 - A jmespath result that is a list with `many: true` gives one record per element; `fields` maps record attributes using jmespath relative to that element.
 - `regex` runs over the file text with `re.MULTILINE`; each match is one record, named groups are fields.
 - Evidence for a rule value is found by `readers.locate` (§6.3).
+- *(Phase 3)* `kql: true` reads the `extend`, `project` and `project-rename` assignments of a KQL query (§6.3). With `jmespath`, it reads each string the expression selects, such as the `transformKql` of every data flow. Each assignment is a mapping: `target_field` is the new name, `source_field` the columns its expression reads, `transform` the expression unless it only copies.
+- *(Phase 3)* A role glob that starts with `!` keeps files out of that role.
+- *(Phase 3)* In a mapping's source, `{{field}}` and `{{{field}}}` are the fields it reads and the whole text is the transform. Mustache sections (`{{#x}}`, `{{^x}}`, `{{/x}}`) only test a field, so they are not sources.
+- *(Phase 3)* `config/schemas/<SCHEMA>.txt` lists the official field names of a standard. When such a list exists, a mapping keeps the selector's `target_schema` only if its target is in the list; otherwise it is `custom` (an integration's own field, such as `okta.actor.id`). The lists: ECS 9.6.0 (Apache 2.0) and ASIM (MIT, from the Azure-Sentinel repo, without `TimeGenerated` and `Type`). No machine-readable list of Datadog attributes was found, so Datadog targets stay `custom` except `ocsf.*` ones.
+- *(Phase 3)* `field_noise` is removed from field names when platforms are compared (§7.2), never from stored values: `^json\.` for Elastic, `_[sdbtg]$` (the type suffix of custom-table columns) for Sentinel.
 
 ### 4.2 Draft profiles
 
 These are starting points. **T07 verifies every path and key against the real repos** and records the results in `docs/verified-layouts.md`; T13 then corrects the profiles.
 
 *(Phase 1)* T13 is done. **The files in `config/sources/` are now the truth**; the drafts below are kept for the reasoning only.
+
+*(Phase 3)* Field mappings are read with rules on three platforms:
+- Elastic ingest pipelines: `rename`, `convert`, `date` (with its default target `@timestamp`), `set` with `copy_from` or a `{{field}}` template, and `append`, except to `related.*`.
+- Sentinel KQL: the `transformKql` of data collection rules, in the four JSON shapes found, and the `FunctionQuery` of parsers.
+- Datadog log pipelines: attribute remappers up to four levels deep, without the `*_tests.yaml` files; `ocsf.*` targets are OCSF.
 
 ```yaml
 # config/sources/elastic.yaml
@@ -649,7 +662,8 @@ CREATE TABLE llm_call (
 CREATE TABLE tool_call (
   id BIGSERIAL PRIMARY KEY, run_id TEXT NOT NULL REFERENCES run(id) ON DELETE CASCADE,
   seq INT NOT NULL, tool TEXT NOT NULL, args JSONB NOT NULL, row_count INT,
-  evidence_ids BIGINT[] NOT NULL DEFAULT '{}', latency_ms INT, error TEXT);
+  evidence_ids BIGINT[] NOT NULL DEFAULT '{}', latency_ms INT, error TEXT,
+  at TIMESTAMPTZ DEFAULT now());     -- at: (Phase 3, 0005); NULL for calls made before it
 ```
 
 Run ids are `run_` + ULID. Embedding size is fixed at 384 for the default model; changing the model needs a migration and `atlas ingest --reembed`.
@@ -657,6 +671,8 @@ Run ids are `run_` + ULID. Embedding size is fixed at 384 for the default model;
 ### 5.2 Views (`store/views.sql`, applied by migration)
 
 *(Phase 3, 0004)* `v_alias (alias, product, is_focus, method)` lets the read-only agent look up product names.
+
+*(Phase 3, 0005)* `v_field_mapping` and `v_permission` end with `i.id AS integration_id`, so a mapping or permission can be told apart from another integration's of the same name.
 
 ```sql
 CREATE VIEW v_integration AS
@@ -972,6 +988,12 @@ def locate(rr: ReadResult, value: str, near_key: str | None = None) -> tuple[int
 
 *(Phase 1)* `locate_record(rr, fields)` finds the tightest group of lines holding every field of a record. A value holding `__var__` matches a line with `{{...}}` in the same places.
 
+*(Phase 3)*
+- `locate_record(rr, pairs)` takes `(key, value)` pairs. A pair without a key is a list item, on a line of its own or in a list written on one line (`value: ["{{a}}", b]`). Exact `key: value` matches come first (`field: a.b` is neither `target_field: a.b` nor `field: a.b.c`), and the lines stay inside one record, judged by indentation and list dashes.
+- `locate_written(rr, text)` finds text as it is written, also inside a JSON string whose line breaks are escaped. KQL assignments are located with it.
+- A quote from a long line is cut around the match, 500 characters at most.
+- `readers/kql.py`: `assignments(query) -> list[Assignment(target, sources, expression, text)]` for the `extend`, `project` and `project-rename` operators. The conditions of `iff` and `case`, lookup tables and names that do not change are not sources; `column_ifexists('x', …)` reads `x`.
+
 `quote_ok(file_lines, start, end, quote)` normalises whitespace and checks that the quote is a substring of lines `[start-2, end+2]`. If not, it searches the whole file and corrects the lines; if it is still not found, it returns False.
 
 ### 6.4 Rules and heuristics
@@ -982,6 +1004,8 @@ def locate(rr: ReadResult, value: str, near_key: str | None = None) -> tuple[int
 - **conf:** for each stanza matching `stanza` and each entry whose key matches `key`, make a record. The fields are `raw_name = stanza name`, `key`, `value`, plus the named groups of `value` if given. Evidence is the entry's line.
 - **table:** rows of tables under a heading matching `heading`; fields come from `columns`.
 - **regex:** each match is a record; evidence is the match's line span.
+- *(Phase 3)* **kql:** each assignment is a record (§4.1); evidence is the assignment as written.
+- *(Phase 3)* A mapping is linked to the use case named by `name_from_path`, and the same (use case, source, target) is stored once.
 - Records map onto `UseCaseRec` / `EndpointRec` / `MappingRec` / `PermissionRec` with `via="rule"`, plus the selector's `type`, `action`, `category` and `target_schema`.
 - If `raw_name` is missing, use `name`, then the value itself.
 
@@ -1280,13 +1304,22 @@ Rows are capped at `tool_max_rows` (50). Evidence ids are database ids; the mode
 *(amended)* **Query citations.** Counts, sums and empty results have no single source line, so every tool result also carries `"query_id": "Q<seq>"`, where `seq` is its `tool_call.seq`. The model cites `[Q3]` for a count or for "none found", and adds `[E…]` examples when there are any. `sql` rows return an `evidence_ids` list only when the query selects evidence ids. An empty result sets `note` to what was searched (platforms, layer), so the model can say "none in the indexed data".
 
 *(Phase 3)*
-- Built so far: `resolve`, `find_integrations`, `get_integration` and `coverage`. The others follow in T24.
+- Built so far: `resolve`, `find_integrations`, `get_integration`, `compare_mappings` and `coverage`. The others follow in T24.
 - Results also carry `counts` (exact totals per platform, category or kind), so the model never adds up rows.
 - The model sees evidence ids as `"E123"`. Empty fields are left out.
 - `find_integrations` without any filter returns only the counts. Filler values such as "all" or "unknown" mean no filter. A category passed as `product` is treated as the category.
 - A name that is not in the index is an empty result with a note, so it can be cited. Other bad arguments come back as `error`, with the valid choices.
 - Look-alike products ("Okta Verify" for "Okta") are named in `note`, since they are counted separately.
 - `get_integration` lists up to 10 rows of each kind.
+
+*(Phase 3)* **`compare_mappings`** answers "how does each platform map this product's fields":
+- It reads `v_field_mapping` for the product, and for the platforms asked for, if any. Mappings are grouped per integration and use case, and each raw field is followed through up to 4 mappings to its last name. So `json.actor.id → okta.actor.id → user.id` is one row with `via: "okta.actor.id"`. A name in between is shown only in `via`, unless it is a standard field itself.
+- Rows are grouped by the field as the product names it. The platform's `field_noise` (§4.1) and leading names of the integration and its use case are removed (`github.actor` in the GitHub integration is `actor`), and names are compared without case or punctuation, so `actor_id_s` and `actor.id` are one field. A platform has one row per target.
+- Row: `field, platform, integration, source_field, target_field, target_schema, via, transform, evidence_ids`, with empty values left out. `evidence_ids` has a line per step.
+- With `source_field`: every mapping of that field, found by the product's name for it, then by a name either side uses (`ActorUserId`), then by part of a name, with a note saying so.
+- Without it: the fields mapped on several platforms first, at most 12, with at most 3 targets per platform each, standard targets first. When no field is shared, the platforms take turns. A note says what was left out.
+- `counts`: fields mapped per platform, and "fields mapped on several platforms". `total`: the fields matched.
+- `note` also says why a platform has no rows: it is not indexed yet, none of its N indexed integrations is for the product, or its integrations for the product have no mappings that could be read.
 
 ```python
 class ResolveArgs(BaseModel):          text: str
@@ -1318,7 +1351,7 @@ class ReadSourceArgs(BaseModel):       evidence_id: int | None = None; path: str
 | `resolve` | Product aliases (exact, then fuzzy ≥ 80), platform names from `source.platform`, taxonomy types and actions by synonym |
 | `find_integrations` | Built on `v_use_case` ⋈ `v_endpoint` with the given filters; `has_retry=false` matches `has_retry IS NOT TRUE` and reports how many rows are NULL (unknown). `group_by` returns counts plus up to 10 example rows per group |
 | `get_integration` | All child rows of one integration, each with its evidence id |
-| `compare_mappings` | `v_field_mapping` filtered by product and `source_field ILIKE`, grouped by platform |
+| `compare_mappings` | *(Phase 3)* `v_field_mapping` for the product; chains followed and fields matched across platforms, as described above |
 | `coverage` | `v_coverage` pivot; with `have` and `missing`, the products having the first category but not the second, with platform lists |
 | `chronology` | `v_chronology` with filters |
 | `priorities` | `v_priority` plus evidence ids of the use cases behind each row |
@@ -1364,23 +1397,30 @@ def ask(question: str, session_id: str | None = None) -> AskResult:
 - Product, platform, category and action names are found in the question first and given to the model.
 - It sends the model back, once each, when it answers without a tool result, when a call failed, or when a question about details was answered from a list only. It refuses an unfiltered search when the question names something, and an `integration_id` that no result contained. A repeated call ends the search.
 - `ask` takes no `session_id` yet; sessions come with T26.
+- A question that names a product and asks how fields are mapped is sent to `compare_mappings` once, if the model answers without calling it.
+- Field names such as `actor.id` are found in the question too, but not action names (`isolate_host`). A platform's last word counts as its name when it is in no other name ("Sentinel"). A category beats a product of the same name ("SOAR").
 
 *(Phase 3)* **Claim check** (`citations.py`), stricter than the first design. A sentence, list item or table row is refused when:
 - it has a digit or a known name but no valid marker;
 - it has a number that is in no tool result of this run;
+- *(Phase 3)* it names a field (`actor.id`, `src_ip`) that is in neither the question nor a tool result of this run; a field name also makes a sentence a claim that needs a marker;
 - it says "none" and cites a search that found something;
 - it cites evidence of a different integration than the one it names;
 - it cites more than 8 sources.
 
 A claim without a marker that repeats a row's identifying values exactly (both field names, an API path, or name and version) gets that row's citation from the code. A rejected draft is not shown to the model again when it is sent back to the tools, because it repeats what it made up.
 
+*(Phase 3)* That claim may repeat up to 4 rows; `compare_mappings` rows are also identified by the product's field name and the target. A mapping chain is cited with a line per step. In a table row, the markers go inside the last cell, where Markdown shows them.
+
 After one repair, refused claims are removed. Two caveats are added by code: that a list was cut ("first 10 of 58 field mappings"), and that a platform has not been indexed. With nothing left, the answer is the searches that found nothing, or "the indexed data does not answer this question".
+
+*(Phase 3)* When the answer uses a `compare_mappings` result, each sentence of its note that the answer does not already contain is added: which platforms are missing from the comparison and why, and what the list left out.
 
 `citations.resolve`:
 - Finds `\[E(\d+)\]` markers and drops those not in `seen_evidence`. *(amended)* Finds `\[Q(\d+)\]` markers and drops those that are not a successful tool call of this run.
 - Renumbers the rest `[1]`, `[2]`, … in order of first use.
 - Builds `Citation` objects from `evidence` rows:
-  - `url` = the evidence url, or `/files/{source_id}/{path}#L{a}-L{b}`.
+  - `url` = the evidence url, or `/files/{source_id}/{path}#L{a}-L{b}`. *(Phase 3)* The path is URL-encoded (Sentinel paths have spaces).
   - `title` = integration name + path tail.
 - An "uncited sentence" is a sentence with a digit, a product name or a platform name and no marker.
 
@@ -1608,6 +1648,7 @@ Work in order within a stream. "Deps" must be done first. Every task ends with `
 **T24 · Agent tools** · C · deps T03, T15, T16, T23
 - Implement §7.2 with arg models, auto-generated JSON schemas and the SQL guard (sqlglot).
 - **Done when:** each tool has a test on a seeded DB (`tests/fixtures/seed.sql` with 3 products × 3 platforms × use cases, endpoints, mappings, licences); the `sql` tool rejects `DELETE`, multiple statements and non-view tables; every row has `evidence_ids`.
+- *(Phase 3)* Status: `resolve`, `find_integrations`, `get_integration`, `compare_mappings` and `coverage` are built and tested. `chronology`, `priorities`, `licensing`, `sql`, `search` and `read_source` are still to do.
 
 **T25 · Agent loop and citations** · C · deps T05, T24
 - Implement §7.4 (native and json_actions), citations, repair, not-covered and sessions.

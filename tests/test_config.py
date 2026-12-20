@@ -38,6 +38,8 @@ def test_real_config_loads():
         (lambda d: d["rules"]["name"][0].update(role="nope"), "role 'nope' is not defined"),
         (lambda d: d["rules"]["name"][0].update(jmespath="a[["), "bad jmespath"),
         (lambda d: d["rules"]["name"][0].update(regex="x"), "exactly one of"),
+        (lambda d: d["rules"]["name"][0].update(kql=True, regex="x"), "exactly one of"),
+        (lambda d: d.update(field_noise="("), "field_noise: bad regex"),
         (lambda d: d["rules"].update(colour=[]), "rules.colour: unknown field"),
         (lambda d: d.update(id="other"), "must match the file name"),
         (lambda d: d.update(typo=1), "typo: Extra inputs"),
@@ -48,6 +50,15 @@ def test_invalid_profile_is_rejected(config_copy, change, message):
     with pytest.raises(ConfigError, match=r"sources/elastic\.yaml") as e:
         load_all(config_copy)
     assert message in str(e.value)
+
+
+def test_schema_field_lists(config_copy):
+    schemas = load_all(config_copy).schemas
+    assert {"user.id", "@timestamp"} <= schemas["ECS"] and "okta.actor.id" not in schemas["ECS"]
+    assert "ActorUserId" in schemas["ASIM"] and not any("#" in f for f in schemas["ASIM"])
+    (config_copy / "schemas" / "Nope.txt").write_text("a\n")
+    with pytest.raises(ConfigError, match="'Nope' is not in the taxonomy's schemas"):
+        load_all(config_copy)
 
 
 def test_every_problem_is_reported_at_once(config_copy):

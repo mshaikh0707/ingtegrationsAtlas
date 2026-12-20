@@ -59,6 +59,7 @@ def test_unsupported_claims_are_dropped_and_the_rest_kept(backing):
 def test_introductions_and_headings_need_no_citation(backing):
     answer = "# Okta\nThe integrations for Okta are:\n- Okta on Elastic [E10]"
     assert check(answer, backing) == (answer, [])
+    assert check(answer + "\n\n- On Elastic:\nThe rest:", backing) == (answer, [])
 
 
 def test_a_claim_that_repeats_a_row_is_cited_for_the_model():
@@ -70,7 +71,57 @@ def test_a_claim_that_repeats_a_row_is_cited_for_the_model():
     backing = Backing(question="q", results=[result], texts=[result.for_model(9999)])
     kept, problems = check("- `json.actor.ip` to `source.address`\n- `json.actor` to `x`", backing)
     assert kept == "- `json.actor.ip` to `source.address` [E5]\n- `json.actor` to `x`"
-    assert not problems
+    assert problems == ['- "- `json.actor` to `x`": no citation']  # names a field, so it is a claim
+
+
+@pytest.fixture
+def compared():
+    def row(platform, source, target, *evidence, via=None):
+        return {
+            "field": "actor.id",
+            "platform": platform,
+            "integration": "Okta",
+            "source_field": source,
+            "target_field": target,
+            **({"via": via} if via else {}),
+            "evidence_ids": list(evidence),
+        }
+
+    rows = [
+        row("Elastic", "json.actor.id", "user.id", 50, 51, via="okta.actor.id"),
+        row("Microsoft Sentinel", "actor.id", "ActorUserId", 24, 25, via="userId"),
+        row("Microsoft Sentinel", "client.ip", "SrcIpAddr", 26),
+    ]
+    note = "No Splunk integrations have been indexed yet. Listed: 2 of the 9 fields."
+    result = ToolResult(tool="compare_mappings", rows=rows, total=9, query_id="Q1", note=note)
+    return Backing(question="q", results=[result], texts=[result.for_model(9999)])
+
+
+def test_a_row_repeating_several_mappings_cites_each_in_its_last_cell(compared):
+    kept, problems = check("| actor.id | user.id | ActorUserId |", compared)
+    assert kept == "| actor.id | user.id | ActorUserId [E50] [E51] [E24] [E25] |" and not problems
+    kept, _ = check("On Microsoft Sentinel, actor.id becomes ActorUserId.", compared)
+    assert kept == "On Microsoft Sentinel, actor.id becomes ActorUserId. [E24] [E25]"
+    assert compared.label(26) == "Okta"
+
+
+def test_field_names_must_come_from_the_tools(compared):
+    _, problems = check("Elastic also maps it to `client.ip_x` [E50].", compared)
+    assert problems == [
+        '- "Elastic also maps it to `client.ip_x` [E50].": client.ip_x is not in any tool result'
+    ]
+    _, problems = check("It is copied to user.id.", compared)
+    assert problems[0].endswith("no citation")
+    assert check("Okta's `user.id` comes from `okta.actor.id` [E50] [E51].", compared)[1] == []
+
+
+def test_platforms_left_out_of_a_comparison_are_stated(compared):
+    assert caveats("a [E26]", compared) == [
+        "No Splunk integrations have been indexed yet. Listed: 2 of the 9 fields. [Q1]"
+    ]
+    said = "No Splunk integrations have been indexed yet. [Q1] a [E26]"
+    assert caveats(said, compared) == ["Listed: 2 of the 9 fields. [Q1]"]
+    assert caveats("unrelated", compared) == []
 
 
 def test_a_marker_below_a_list_backs_its_introduction(backing):

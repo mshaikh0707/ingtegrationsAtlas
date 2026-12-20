@@ -13,7 +13,8 @@ Rules:
   few [E123] examples if the rows have them.
 - Lead with the direct answer (a count, a list, yes or no), then the detail.
 - Counts: use "total" and "counts" from the result. Never count or add up rows yourself.
-- Use a table when comparing platforms or fields.
+- Use a table when comparing platforms or fields. For how fields are mapped, call
+  compare_mappings: it follows each field to its last name on every platform.
 - Say "unknown" when a value is unknown. A note in a result may say what is unknown: pass it on.
 - If the tools return nothing relevant, say the indexed data does not cover the question.
   Do not guess.
@@ -34,6 +35,10 @@ Actions: {actions}
 USE_A_TOOL = "Call a tool first. Only facts returned by the tools can be used in the answer."
 
 FIX_CALL = "That call failed. Read its error, correct the arguments and call the tool again."
+
+COMPARE = """\
+The question is about how fields are mapped. Call compare_mappings with the product, and with
+source_field if the question names a field."""
 
 OPEN_ROWS = """\
 That result only lists the integrations. The question asks about details, so call get_integration

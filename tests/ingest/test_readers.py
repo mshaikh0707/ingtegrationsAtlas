@@ -1,6 +1,6 @@
 import pytest
-from atlas.ingest.readers import read
-from atlas.ingest.readers.locate import locate, locate_record, quote_ok
+from atlas.ingest.readers import kql, read
+from atlas.ingest.readers.locate import locate, locate_record, locate_written, quote_ok
 
 from tests.ingest.conftest import FIXTURES
 
@@ -81,7 +81,66 @@ def test_locate_matches_template_variables(reader):
 
 def test_locate_record_prefers_the_tightest_group(reader):
     rr = reader("a.yml", "- field: a\n  to: z\n- field: a\n  to: b\n- field: c\n  to: b\n")
-    assert locate_record(rr, {"field": "a", "to": "b"})[:2] == (3, 4)
+    assert locate_record(rr, [("field", "a"), ("to", "b")])[:2] == (3, 4)
+
+
+def test_locate_record_wants_whole_words(reader):
+    text = "- target_field: x.seen_at\n- field: x.seen\n  target_field: x.seen_at\n"
+    rr = reader("a.yml", text)
+    assert locate_record(rr, [("field", "x.seen"), ("target_field", "x.seen_at")])[:2] == (2, 3)
+
+
+def test_locate_record_finds_list_items(reader):
+    text = "- name: event to user.name\n  from:\n    - event\n    - event.user\n  to: user.name\n"
+    rr = reader("a.yml", text)
+    fields = [(None, "event"), (None, "event.user"), ("to", "user.name")]
+    assert locate_record(rr, fields)[:2] == (3, 5)
+
+
+def test_locate_record_finds_items_of_a_list_on_one_line(reader):
+    text = "- append:\n    field: x\n    value: [a]\n"
+    text += '- append:\n    field: y\n    value: [c, "{{b}}"]\n'
+    rr = reader("a.yml", text)
+    assert locate_record(rr, [("field", "y"), (None, "{{b}}")])[:2] == (5, 6)
+    assert locate_record(rr, [("field", "x"), (None, "a")])[:2] == (2, 3)
+
+
+def test_text_on_a_long_line_is_quoted_around_it(reader):
+    rr = reader("a.json", '{"q": "' + "x " * 400 + '| extend Who = actor.id"}')
+    assert locate(rr, "Who = actor.id") == (1, 1, 'Who = actor.id"}')
+
+
+def test_locate_written(reader):
+    rr = reader("a.yml", "q: |\n  T | extend EventId=id,\n    Id=id,\n    Who = strcat(a,\n  b)\n")
+    assert locate_written(rr, "Id=id") == (3, 3, "Id=id,")
+    assert locate_written(rr, "Who = strcat(a,\n b)")[:2] == (4, 5)
+    assert locate_written(rr, "Id=absent") is None
+    inside = reader("a.json", r"""{"q": "T\n| extend\n\tId=tostring(\"x\"), N=\u0027n\u0027"}""")
+    assert locate_written(inside, 'Id=tostring("x")') == (1, 1, r"""Id=tostring(\"x\")""")
+    assert locate_written(inside, "N='n'") == (1, 1, r"N=\u0027n\u0027")
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("T | extend A = tostring(a.b['c'][0])", [("A", ["a.b.c"], None)]),
+        ("T | extend A = column_ifexists('a_s', '')", [("A", ["a_s"], None)]),
+        ("T | project ['x-id'] = ['y-id'], Kept", [("x-id", ["y-id"], None)]),
+        ("T | project-rename New = Old | project-away B", [("New", ["Old"], None)]),
+        ("T | extend A = parse_json(tostring(raw)).user.id", [("A", ["raw.user.id"], None)]),
+        # conditions and lookup tables are not where the value comes from
+        ("T | extend A = iff(x == 'a', b, '')", [("A", ["b"], "iff(x == 'a', b, '')")]),
+        ("T | extend A = case(p, b, q, c, d)", [("A", ["b", "c", "d"], "case(p, b, q, c, d)")]),
+        ("let L = dynamic([1]); T | extend A = L[toint(s)]", [("A", ["s"], "L[toint(s)]")]),
+        ("T | extend A = extract(@'([^|]+)', 1, b)", [("A", ["b"], "extract(@'([^|]+)', 1, b)")]),
+        # constants, unchanged fields and commented-out lines are no mappings
+        ("T | extend A = now(), B = 'x=y, z', C = tostring(C) // , D = d", []),
+        ("T | where a == b | summarize n = count() by c", []),
+        ("f() { T | extend A = a }; (U | extend B = b)", [("A", ["a"], None), ("B", ["b"], None)]),
+    ],
+)  # fmt: skip
+def test_kql(query, expected):
+    assert [(a.target, a.sources, a.expression) for a in kql.assignments(query)] == expected
 
 
 def test_quote_ok():

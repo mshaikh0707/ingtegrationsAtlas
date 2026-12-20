@@ -36,8 +36,10 @@ def unit_of(path: str, unit_glob: str) -> str | None:
 
 
 def role_of(path_in_unit: str, roles: dict[str, list[str]]) -> str | None:
-    """The first role with a matching glob."""
+    """The first role with a matching glob. A glob starting with `!` excludes files."""
     for role, globs in roles.items():
-        if any(matches(path_in_unit, g) for g in globs):
+        if any(matches(path_in_unit, g) for g in globs) and not any(
+            matches(path_in_unit, g[1:]) for g in globs if g.startswith("!")
+        ):
             return role
     return None

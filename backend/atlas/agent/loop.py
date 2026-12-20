@@ -22,6 +22,7 @@ DETAILS = re.compile(
     r"\b(endpoints?|apis?|api calls?|fields?|mappings?|permissions?|scopes?|paginat\w+|auth\w*)\b",
     re.IGNORECASE,
 )
+MAPPING = re.compile(r"\b(maps?|mapped|mappings?|fields?|normali[sz]\w*)\b", re.IGNORECASE)
 
 
 class AskResult(BaseModel):
@@ -45,8 +46,13 @@ def _called(call: ToolCall) -> dict:
     }
 
 
-def _gather(role: str, messages: list[dict], backing: Backing, names: str) -> str:
-    """Let the model call tools until it answers. Returns its draft answer."""
+def _gather(
+    role: str, messages: list[dict], backing: Backing, names: str, mapping: bool = False
+) -> str:
+    """Let the model call tools until it answers. Returns its draft answer.
+
+    `mapping`: the question asks how a named product's fields are mapped.
+    """
     limits = get_config().models.limits
     done: set[str] = set()
     nudged = False
@@ -55,10 +61,15 @@ def _gather(role: str, messages: list[dict], backing: Backing, names: str) -> st
         if not reply.tool_calls:
             last = next((r for r in reversed(backing.results) if not r.error), None)
             listed = last and last.tool == "find_integrations" and 0 < len(last.rows) <= 10
-            if nudged or (last and not (listed and DETAILS.search(backing.question))):
+            compare = mapping and not any(r.tool == "compare_mappings" for r in backing.results)
+            if nudged or (
+                last and not compare and not (listed and DETAILS.search(backing.question))
+            ):
                 return reply.text or ""
             nudged = True
-            if listed:
+            if compare:
+                hint = prompts.COMPARE
+            elif listed:
                 hint = prompts.OPEN_ROWS
             else:
                 hint = prompts.FIX_CALL if backing.results else prompts.USE_A_TOOL
@@ -109,6 +120,8 @@ def ask(question: str) -> AskResult:
             known = Names(c, cfg)
             mentioned = known.mentioned(question)
         names = "; ".join(f"{kind}: {', '.join(v)}" for kind, v in mentioned.items())
+        asks_fields = MAPPING.search(question) or "source_field" in mentioned
+        mapping = bool(asks_fields and mentioned.get("product"))
         system = prompts.system_prompt(sizes, known.platforms, cfg.taxonomy)
         messages = [
             {"role": "system", "content": system},
@@ -121,7 +134,7 @@ def ask(question: str) -> AskResult:
         ]
         backing = Backing(question=question)
         try:
-            draft = _gather(role, messages, backing, names)
+            draft = _gather(role, messages, backing, names, mapping)
             answer, problems = citations.check(draft, backing)
             if problems:
                 log.info("asking for one repair: %s", "; ".join(problems))

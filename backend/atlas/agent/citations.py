@@ -2,11 +2,12 @@
 
 import re
 from typing import Literal
+from urllib.parse import quote
 
 from pydantic import BaseModel
 from sqlalchemy import Connection, text
 
-from atlas.agent.tools import ToolResult
+from atlas.agent.tools import FIELD_NAME, ToolResult
 
 MARKER = re.compile(r"\[([EQ]\d+)\]")
 MARKER_GROUP = re.compile(r"[\[(]\s*([EQ]\d+(?:\s*[,;]?\s*(?:and\s+)?[EQ]\d+)*)\s*[\])]")
@@ -17,6 +18,7 @@ NONE_FOUND = re.compile(r"(none|no|0|zero|there (is|are) (no|none|0|zero))\b", r
 ABOUT_IDS = re.compile(r"\b(evidence|query)[ _]ids?\b", re.IGNORECASE)  # talk about the markers
 
 MAX_SOURCES = 8  # for one claim; more than that points at nothing in particular
+MAX_ROWS = 4  # a claim that repeats more rows than this is too general to cite for the model
 
 
 class Citation(BaseModel):
@@ -33,7 +35,12 @@ class Citation(BaseModel):
 
 
 # Values that together identify a row: a claim holding all of them is about that row.
-IDENTIFYING = (("source_field", "target_field"), ("path",), ("name", "version"))
+IDENTIFYING = (
+    ("source_field", "target_field"),
+    ("field", "target_field"),  # the field as the product names it, in compare_mappings rows
+    ("path",),
+    ("name", "version"),
+)
 
 
 class Backing(BaseModel):
@@ -47,6 +54,10 @@ class Backing(BaseModel):
         seen = {m for t in self.texts for m in re.findall(r'"(E\d+)"', t)}
         return seen | {r.query_id for r in self.results if r.query_id and not r.error}
 
+    def fields(self) -> set[str]:
+        """Field names in the question or in what the tools returned: `actor.id`, `src_ip`."""
+        return {f for t in (self.question, *self.texts) for f in FIELD_NAME.findall(t)}
+
     def numbers(self) -> set[str]:
         return {_plain(n) for t in (self.question, *self.texts) for n in NUMBER.findall(t)}
 
@@ -55,7 +66,7 @@ class Backing(BaseModel):
         return set().union(*(_names_in(row) for r in self.results for row in r.rows))
 
     def row_for(self, claim: str) -> list[int]:
-        """Evidence of the one row whose identifying values the claim repeats exactly."""
+        """Evidence of the few rows whose identifying values the claim repeats exactly."""
         found: dict[tuple, list[int]] = {}
         for row in (row for r in self.results for row in r.rows):
             for keys in IDENTIFYING:
@@ -63,8 +74,12 @@ class Backing(BaseModel):
                 if all(v and v != "unknown" for v in values) and all(
                     re.search(rf"(?<![\w./]){re.escape(v)}(?![\w/]|\.\w)", claim) for v in values
                 ):
-                    found.setdefault(tuple(values), row["evidence_ids"])
-        return next(iter(found.values())) if len(found) == 1 else []
+                    ids = row["evidence_ids"]
+                    # A chain of mappings has a line per step; other rows, the main lines first.
+                    found[tuple(ids)] = ids if row.get("via") else ids[:2]
+        if len(found) > MAX_ROWS:
+            return []
+        return list(dict.fromkeys(e for ids in found.values() for e in ids))[:MAX_SOURCES]
 
     def has_integration(self, args: dict) -> bool:
         """Whether the requested integration appeared in a result: models invent ids."""
@@ -86,14 +101,14 @@ class Backing(BaseModel):
             for row in r.rows:
                 if evidence_id in row["evidence_ids"]:
                     for x in (row, r.rows[0]):
-                        if label := x.get("name") or x.get("product"):
+                        if label := x.get("name") or x.get("integration") or x.get("product"):
                             return label
         return None
 
 
 def _names_in(row: dict) -> set[str]:
     out: set[str] = set()
-    for key in ("name", "product", "platform", "products", "examples"):
+    for key in ("name", "integration", "product", "platform", "products", "examples"):
         value = row.get(key) or []
         out |= {value} if isinstance(value, str) else set(value)
     return {n for n in out if len(n) > 2}
@@ -104,9 +119,17 @@ def caveats(answer: str, backing: Backing) -> list[str]:
     cited = set(MARKER.findall(answer))
     out = []
     for r in backing.results:
+        used = r.query_id in cited or any(
+            f"E{e}" in cited for row in r.rows for e in row["evidence_ids"]
+        )
         # "None" must not hide that the data was never indexed.
         if r.query_id in cited and not r.total and r.note and r.note not in answer:
             out.append(f"{r.note} [{r.query_id}]")
+        elif r.tool == "compare_mappings" and used and r.note:
+            # Which platforms are missing from the comparison, and why; what was left out.
+            missing = [s for s in re.split(r"(?<=\.)\s+", r.note) if s not in answer]
+            if missing:
+                out.append(f"{' '.join(missing)} [{r.query_id}]")
         if r.tool != "get_integration":
             continue
         for kind, n in r.counts.items():
@@ -116,7 +139,7 @@ def caveats(answer: str, backing: Backing) -> list[str]:
             if n > len(listed) and (by_row or by_query):
                 what = kind.replace("_", " ")
                 out.append(f"Only the first {len(listed)} of {n} {what}s were read. [{r.query_id}]")
-    return out
+    return list(dict.fromkeys(out))
 
 
 def _mentions(answer: str, row: dict) -> bool:
@@ -161,7 +184,9 @@ def _claims(answer: str) -> list[list[str]]:
     return out
 
 
-def _problem(claim: str, backing: Backing, names: re.Pattern | None, numbers: set[str]):
+def _problem(
+    claim: str, backing: Backing, names: re.Pattern | None, numbers: set[str], fields: set[str]
+):
     """Why this claim cannot stand, or None."""
     plain = MARKER.sub("", claim).strip()
     bare = re.sub(r"^([-*#>|\s]|\d+[.)]\s)+", "", plain)
@@ -173,7 +198,14 @@ def _problem(claim: str, backing: Backing, names: re.Pattern | None, numbers: se
     wrong = [n for n in NUMBER.findall(without_names) if _plain(n) not in numbers]
     if wrong:
         return f"{', '.join(wrong)} is not in any tool result"
-    factual = re.search(r"\d", without_names) or (names and names.search(bare))
+    unseen = [f for f in FIELD_NAME.findall(without_names) if f not in fields]
+    if unseen:  # a field name the model made up
+        return f"{', '.join(dict.fromkeys(unseen))} is not in any tool result"
+    factual = (
+        re.search(r"\d", without_names)
+        or FIELD_NAME.search(without_names)
+        or (names and names.search(bare))
+    )
     if factual and not MARKER.search(claim):
         # "The integrations are:" introduces claims without being one.
         if bare.endswith(":") and not re.search(r"\d", without_names):
@@ -202,13 +234,21 @@ def drop_unsupported(answer: str, backing: Backing) -> str:
     return _review(answer, backing, drop=True)[0]
 
 
+def _add(line: str, markers: str) -> str:
+    """Markers at the end of a line; in a table row, inside its last cell."""
+    end = line.rstrip()
+    if markers and end.startswith("|") and end.endswith("|") and len(end) > 1:
+        return f"{end[:-1].rstrip()}{markers} |"
+    return line + markers
+
+
 def _review(answer: str, backing: Backing, *, drop: bool) -> tuple[str, list[str]]:
     valid = backing.markers()
     answer = MARKER.sub(lambda m: m[0] if m[1] in valid else "", tidy(answer))
     answer = _attach_loose_markers(answer)
     known = sorted(backing.names(), key=len, reverse=True)
     names = re.compile(rf"(?<!\w)(?:{'|'.join(map(re.escape, known))})(?!\w)") if known else None
-    numbers = backing.numbers()
+    numbers, fields = backing.numbers(), backing.fields()
     lines, problems = [], []
     source = _claims(answer)
     for i, sentences in enumerate(source):
@@ -222,9 +262,9 @@ def _review(answer: str, backing: Backing, *, drop: bool) -> tuple[str, list[str
             if ABOUT_IDS.search(sentence):
                 continue
             if not is_header and not MARKER.search(sentence):
-                # The model forgot the citation, but the claim matches a row word for word.
-                sentence += "".join(f" [E{e}]" for e in backing.row_for(sentence)[:2])
-            reason = None if is_header else _problem(sentence, backing, names, numbers)
+                # The model forgot the citation, but the claim matches rows word for word.
+                sentence = _add(sentence, "".join(f" [E{e}]" for e in backing.row_for(sentence)))
+            reason = None if is_header else _problem(sentence, backing, names, numbers, fields)
             if reason:
                 problems.append(f'- "{sentence.strip()}": {reason}')
             if not (reason and drop):
@@ -233,6 +273,7 @@ def _review(answer: str, backing: Backing, *, drop: bool) -> tuple[str, list[str
             lines.append(" ".join(kept))
     text_ = re.sub(r"[ \t]+([.,;:])", r"\1", "\n".join(lines))
     text_ = re.sub(r"\n{3,}", "\n\n", text_).strip()
+    text_ = re.sub(r"(\n+[^\n]*:)+$", "", text_)  # introductions left with nothing to introduce
     if text_ and not problems and not MARKER.search(text_):
         problems.append("- the whole answer: no citation")
     return text_, problems
@@ -269,7 +310,7 @@ def number(
         elif e := evidence.get(int(marker[1:])):
             tail = "/".join(e.path.split("/")[-2:])
             label = backing.label(e.id)
-            local = f"/files/{e.source_id}/{e.path}#L{e.line_start}-L{e.line_end}"
+            local = f"/files/{e.source_id}/{quote(e.path)}#L{e.line_start}-L{e.line_end}"
             citations.append(
                 Citation(
                     id=n,

@@ -1,8 +1,9 @@
 """Arguments of each agent tool. Their JSON schemas are what the model sees."""
 
-from typing import Literal
+import re
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Category = Literal["SIEM", "SOAR", "Observability"]
 
@@ -40,6 +41,22 @@ class GetIntegrationArgs(Args):
     """Everything known about one integration: version, use cases, API calls, field mappings."""
 
     integration_id: int = Field(description="From a find_integrations row")
+
+
+class CompareMappingsArgs(Args):
+    """How a product's fields are mapped on each platform, side by side. Use it for every question
+    about field mappings. With `source_field`: where that one field ends up."""
+
+    product: str = Field(description="Product whose data is mapped, any spelling")
+    source_field: str | None = Field(
+        None, description="A field of the product's own data, such as actor.id"
+    )
+    platforms: list[str] = Field([], description="Only these platforms; leave out for all")
+
+    @field_validator("platforms", mode="before")
+    @classmethod
+    def _as_list(cls, value: Any) -> Any:
+        return re.split(r"\s*(?:,|\band\b|\bvs\b)\s*", value) if isinstance(value, str) else value
 
 
 class CoverageArgs(Args):

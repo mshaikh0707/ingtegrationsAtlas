@@ -50,6 +50,44 @@ def test_profile_reads_its_fixtures(cfg, fetched, source):
             assert at and at[0] == fact.ev.line_start, (key, fact)
 
 
+@pytest.mark.parametrize(
+    ("source", "unit", "expected"),
+    [
+        (
+            "elastic",
+            "packages/okta",
+            {
+                ("json.actor.id", "okta.actor.id"),  # rename
+                ("okta.actor.id", "user.id"),  # set with copy_from
+                ("okta.actor.id", "client.user.id"),  # set with a template
+                ("json.client.ipAddress", "okta.client.ip"),  # convert
+                ("json.published", "@timestamp"),  # date, whose target is the default
+            },
+        ),
+        (
+            "sentinel",
+            "Solutions/Okta Single Sign-On",
+            {
+                ("actor.id", "OriginalUserId"),  # in a JSON string
+                ("actor.id", "userId"),
+                ("userId", "ActorUserId"),
+                ("OriginalUserId", "actor_id_s"),  # in a parser
+            },
+        ),
+        (
+            "datadog",
+            "jamf_pro",
+            {("webhook.webhookEvent", "evt.name"), ("event.targetUser.uid", "usr.id")},
+        ),
+    ],
+)
+def test_field_mappings(cfg, fetched, source, unit, expected):
+    profile = cfg.profiles[source]
+    [found] = [u for u in discover(profile, fetched(source)) if u.unit_key == unit]
+    mappings = extract(profile, found).field_mappings
+    assert expected <= {(m.source_field, m.target_field) for m in mappings}
+
+
 def test_soar_actions_leave_out_the_connection_test(cfg, fetched):
     profile = cfg.profiles["splunk_soar"]
     for unit in discover(profile, fetched("splunk_soar")):

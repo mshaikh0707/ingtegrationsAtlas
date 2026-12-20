@@ -29,6 +29,7 @@ def test_every_row_has_evidence_ids():
         ("find_integrations", {"category": "SIEM", "group_by": "product"}),
         ("find_integrations", {"category": "SIEM", "group_by": "platform"}),
         ("get_integration", {"integration_id": 1}),
+        ("compare_mappings", {"product": "okta"}),
         ("coverage", {}),
     ]
     assert {name for name, _ in calls} == set(TOOLS)
@@ -60,7 +61,8 @@ def test_count_by_product_in_any_spelling():
         ({"path_contains": "/API/v1"}, {1}),
         ({"auth": "api_key"}, {1}),
         ({"has_retry": True}, {7}),
-        ({"target_schema": "ecs"}, {1}),
+        ({"target_schema": "ecs"}, {1, 2}),
+        ({"target_schema": "ASIM"}, {4, 5}),
         ({"layer": "deep"}, {5, 7}),
         ({"product": "SOAR"}, {5, 6, 7}),  # a category given as a product
         ({"product": "okta", "platform": "all"}, {1, 4, 6}),  # "all" means no filter
@@ -107,9 +109,75 @@ def test_wrong_requests_are_explained():
 
 def test_get_integration_lists_parts_and_limits_them():
     result = run_tool("get_integration", {"integration_id": 1})
-    assert result.counts == {"use_case": 1, "api_call": 1, "field_mapping": 12, "permission": 0}
+    assert result.counts == {"use_case": 1, "api_call": 1, "field_mapping": 15, "permission": 0}
     assert result.truncated and len(result.rows) == 1 + 1 + 1 + 10
     assert "permission" in result.note
+
+
+def compare(**args):
+    result = run_tool("compare_mappings", args)
+    assert result.error is None
+    return result
+
+
+def test_each_platform_is_followed_to_its_last_name():
+    result = compare(product="okta", source_field="actor.id")
+    got = {(r["platform"], r["source_field"], r["target_field"], r.get("via")) for r in result.rows}
+    assert got == {
+        ("Elastic", "json.actor.id", "user.id", "okta.actor.id"),
+        ("Microsoft Sentinel", "actor.id", "ActorUserId", "userId"),
+        # Only custom names after it: the last one, with the name in between.
+        ("Microsoft Sentinel", "actor.id", "actor_id_s", "OriginalUserId"),
+    }
+    elastic = next(r for r in result.rows if r["platform"] == "Elastic")
+    assert elastic["field"] == "actor.id"  # without what the platform adds
+    assert (elastic["evidence_ids"], elastic["target_schema"]) == ([50, 51], "ECS")
+    assert result.rows[1]["target_schema"] == "ASIM"  # standard names before custom ones
+    assert result.counts == {"Elastic": 14, "Microsoft Sentinel": 3}
+    assert result.total == 1 and not result.truncated
+    assert "No Datadog or Splunk integrations have been indexed yet." in result.note
+    assert "The Okta integrations on Splunk SOAR have no field mappings" in result.note
+
+
+def test_a_field_can_be_named_as_the_platform_calls_it():
+    by_target = compare(product="Okta", source_field="ActorUserId", platforms=["Sentinel"])
+    assert {r["target_field"] for r in by_target.rows} == {"ActorUserId", "actor_id_s"}
+    missing = run_tool("compare_mappings", {"product": "okta", "source_field": "nothing.here"})
+    assert missing.total == 0 and "Similar fields:" in missing.note
+    partly = compare(product="okta", source_field="ipaddr")
+    assert {r["target_field"] for r in partly.rows} == {"source.ip", "SrcIpAddr"}
+    assert "named exactly 'ipaddr'" in partly.note
+
+
+def test_fields_on_several_platforms_come_first():
+    result = compare(product="Okta", platforms="Elastic, sentinel, all")
+    assert result.counts == {
+        "Elastic": 14,
+        "Microsoft Sentinel": 3,
+        "fields mapped on several platforms": 3,
+    }
+    fields = ["actor.id"] * 3 + ["client.ipAddress"] * 2 + ["src_a"] * 2
+    assert [r["field"] for r in result.rows] == fields
+    assert result.total == 3 and "Splunk" not in result.note  # only the platforms asked for
+    turns = compare(product="falcon")  # no field on both platforms: each platform in turn
+    assert [r["platform"] for r in turns.rows] == ["Elastic", "Microsoft Sentinel", "Elastic"]
+
+
+def test_a_product_without_mappings_says_why():
+    result = compare(product="Cloudflare")
+    assert result.rows == [] and result.total == 0
+    assert "The Cloudflare integrations on Elastic have no field mappings" in result.note
+    assert "None of the indexed Microsoft Sentinel (2) or Splunk SOAR (2)" in result.note
+
+
+def test_field_names_lose_what_the_platform_adds():
+    with agent_engine().connect() as c:
+        names = Names(c, get_config())
+    assert names.field("json.actor.id", "Elastic") == "actor.id"
+    assert names.field("my_app.audit.actor", "Elastic", ("My App", "audit")) == "actor"
+    assert names.field("my_app.actor", None, ("My App", "audit")) == "actor"
+    assert names.field("audit.actor", None, ("My App", "audit")) == "audit.actor"
+    assert names.field("my_app", None, ("My App",)) == "my_app"
 
 
 def test_coverage():
@@ -132,6 +200,13 @@ def test_names_in_a_question():
         "category": ["SIEM", "SOAR"]
     }
     assert names.mentioned("Hello there") == {}
+    found = names.mentioned("How does Splunk map Okta's actor.id compared with Sentinel, e.g.?")
+    assert found == {
+        "platform": ["Microsoft Sentinel", "Splunk"],
+        "product": ["Okta"],
+        "source_field": ["actor.id"],
+    }
+    assert "source_field" not in names.mentioned("Which apps can isolate_host?")
 
 
 def test_results_fit_the_model(seeded):

@@ -10,8 +10,9 @@ import jmespath
 from atlas.config.models import Selector, SourceProfile
 from atlas.ingest import globs
 from atlas.ingest.discover import Unit
-from atlas.ingest.readers import ReadResult
-from atlas.ingest.readers.locate import locate, locate_record
+from atlas.ingest.readers import ReadResult, kql
+from atlas.ingest.readers.base import squash
+from atlas.ingest.readers.locate import locate, locate_record, locate_written
 from atlas.ingest.records import (
     EndpointRec,
     Ev,
@@ -24,6 +25,9 @@ from atlas.ingest.records import (
 
 Reads = dict[str, ReadResult]  # path inside the unit -> file
 SCALARS = ("name", "version", "publisher", "description", "categories", "product_hint")
+
+# {{field}} or {{{field}}}; not {{#field}}…{{/field}}, which only tests whether it is there
+TEMPLATE = re.compile(r"\{\{\{?\s*([^{}#^/!>\s][^{}]*?)\s*\}?\}\}")
 
 _jmes = lru_cache(maxsize=512)(jmespath.compile)
 
@@ -53,13 +57,15 @@ def _select_tree(s: Selector, rr: ReadResult) -> Iterator[tuple[dict, tuple[int,
     if found is None or found is False:
         return
     for item in found if s.many and isinstance(found, list) else [found]:
-        keys: dict[str, str] = {}  # key in the file -> value, for finding the evidence
+        keys: list[tuple[str | None, str]] = []  # (key, value) pairs, for finding the evidence
         if s.fields:
             record = {}
             for field, expr in s.fields.items():
-                record[field] = _flat(_jmes(expr).search(item))
-                if isinstance(record[field], str) and len(record[field]) < 200:
-                    keys[_last_names(expr)[-1]] = record[field]
+                value = record[field] = _flat(_jmes(expr).search(item))
+                if isinstance(value, str) and len(value) < 200:
+                    keys.append((_last_names(expr)[0], value))
+                elif isinstance(value, list):
+                    keys += [(None, v) for v in value if len(v) < 200]
         elif isinstance(item, dict):
             record = {k: _flat(v) for k, v in item.items()}
         else:
@@ -78,15 +84,29 @@ def _select_tree(s: Selector, rr: ReadResult) -> Iterator[tuple[dict, tuple[int,
         yield record, where
 
 
+def _select_kql(s: Selector, rr: ReadResult) -> Iterator[tuple[dict, tuple[int, int, str]]]:
+    queries: Any = rr.text
+    if s.jmespath and rr.data is not None:
+        queries = _jmes(s.jmespath).search(rr.data)
+    for query in queries if isinstance(queries, list) else [queries]:
+        for a in kql.assignments(query) if isinstance(query, str) else []:
+            if where := locate_written(rr, a.text):
+                record = {"target_field": a.target, "transform": a.expression}
+                yield {**record, "source_field": a.sources}, where
+
+
 def _select(s: Selector, rr: ReadResult) -> Iterator[tuple[dict, tuple[int, int, str]]]:
-    if s.jmespath:
+    if s.kql:
+        yield from _select_kql(s, rr)
+    elif s.jmespath:
         yield from _select_tree(s, rr)
     elif s.regex:
         for m in _regex(s.regex).finditer(rr.text):
             start = rr.text.count("\n", 0, m.start()) + 1
             end = start + m[0].rstrip("\n").count("\n")
             groups = {k: v.strip() for k, v in m.groupdict().items() if v and v.strip()}
-            yield groups or {"value": m[0].strip()}, (start, end, rr.quote(start, end))
+            quote = rr.quote(start, end, squash(m[0]))
+            yield groups or {"value": m[0].strip()}, (start, end, quote)
     elif s.conf:
         for stanza in rr.stanzas:
             if not re.search(s.conf.stanza, stanza.name):
@@ -133,22 +153,43 @@ def _add(rec: IntegrationRecord, field: str, s: Selector, r: dict, ev: Ev, folde
     elif field == "endpoints" and (url := r.get("url_or_path") or r.get("value")):
         extra = {k: r[k] for k in ("method", "auth", "pagination", "rate_limit") if k in r}
         rec.endpoints.append(EndpointRec(url_or_path=url, ev=ev, via="rule", **extra))
-    elif field == "field_mappings" and r.get("source_field") and r.get("target_field"):
-        rec.field_mappings.append(
-            MappingRec(
-                source_field=r["source_field"],
-                target_field=r["target_field"],
-                target_schema=s.target_schema or "custom",
-                transform=r.get("transform"),
-                ev=ev,
-                via="rule",
-            )
-        )
     elif field == "permissions" and (scope := r.get("scope_or_role") or r.get("value")):
         rec.permissions.append(PermissionRec(scope_or_role=scope, ev=ev, via="rule"))
 
 
+def _source_fields(value: str | list[str] | None) -> Iterator[tuple[str, str | None]]:
+    """The fields a mapping reads, each with the text template it is put in, if any."""
+    for v in [value] if isinstance(value, str) else value or []:
+        if named := TEMPLATE.findall(v):
+            yield from ((field, None if TEMPLATE.fullmatch(v) else v) for field in named)
+        elif "{{" not in v:
+            yield v, None
+
+
+def _add_mappings(
+    rec: IntegrationRecord, seen: set[tuple], s: Selector, r: dict, ev: Ev, use_case: str | None
+) -> None:
+    target = r.get("target_field")
+    for source, template in _source_fields(r.get("source_field")) if target else []:
+        key = (use_case, source, target)
+        if source == target or key in seen:
+            continue
+        seen.add(key)
+        rec.field_mappings.append(
+            MappingRec(
+                source_field=source,
+                target_field=target,
+                target_schema=s.target_schema or "custom",
+                transform=r.get("transform") or template,
+                use_case_raw_name=use_case,
+                ev=ev,
+                via="rule",
+            )
+        )
+
+
 def apply(profile: SourceProfile, unit: Unit, reads: Reads, rec: IntegrationRecord) -> None:
+    seen: set[tuple] = set()
     for field, selectors in profile.rules.items():
         for s in selectors:
             if field in SCALARS and field in rec.scalars:
@@ -162,6 +203,9 @@ def apply(profile: SourceProfile, unit: Unit, reads: Reads, rec: IntegrationReco
                     ev = Ev(
                         path=unit.source_path(path), line_start=start, line_end=end, quote=quote
                     )
+                    if field == "field_mappings":
+                        _add_mappings(rec, seen, s, record, ev, folder)
+                        continue
                     if field not in SCALARS:
                         _add(rec, field, s, record, ev, folder)
                         continue

@@ -26,8 +26,23 @@ rules:
        fields: {url_or_path: "\"request.url\"", method: "\"request.method\""}}
     - {role: connector, file: "data_stream/*/agent/stream/*.yml.hbs", jmespath: "\"resource.url\" && @",
        fields: {url_or_path: "\"resource.url\""}}
-  field_mappings:
-    - {role: mapping, jmespath: "processors[?rename].rename", many: true,
-       fields: {source_field: "field", target_field: "target_field"}, target_schema: ECS}
+  field_mappings:   # raw field -> the package's own field (often) -> ECS field
+    - {role: mapping, name_from_path: 1, many: true, target_schema: ECS, jmespath: "processors[?rename].rename",
+       fields: {source_field: field, target_field: target_field}}
+    - {role: mapping, name_from_path: 1, many: true, target_schema: ECS, jmespath: "processors[?convert.target_field].convert",
+       fields: {source_field: field, target_field: target_field}}
+    - {role: mapping, name_from_path: 1, many: true, target_schema: ECS, jmespath: "processors[?date].date",
+       fields: {source_field: field, target_field: "target_field || '@timestamp'"}}
+    - {role: mapping, name_from_path: 1, many: true, target_schema: ECS, jmespath: "processors[?set.copy_from].set",
+       fields: {source_field: copy_from, target_field: field}}
+    # A value that names fields: "{{{json.user}}}". `_ingest` is about the processing, not the event.
+    - {role: mapping, name_from_path: 1, many: true, target_schema: ECS,
+       jmespath: "processors[?set.value && contains(to_string(set.value), '{{') && !contains(to_string(set.value), '_ingest')].set",
+       fields: {source_field: value, target_field: field}}
+    # `related.*` only gathers values for searching.
+    - {role: mapping, name_from_path: 1, many: true, target_schema: ECS,
+       jmespath: "processors[?append.value && contains(to_string(append.value), '{{') && !contains(to_string(append.value), '_ingest') && !starts_with(to_string(append.field), 'related.')].append",
+       fields: {source_field: value, target_field: field}}
 changelog: {role: changelog, format: yaml_list, version_key: version, notes_key: changes}
+field_noise: "^json\\."   # the pipelines hold the raw event under `json`
 llm: {hint: "An Elastic package: data streams collect logs or metrics (inputs such as httpjson or cel define API calls); ingest pipelines map fields to ECS."}

@@ -4,7 +4,7 @@ from hashlib import sha256
 
 from atlas.ingest.discover import Unit
 
-EXTRACTOR_VERSION = "2"  # bump when extraction logic or prompts change
+EXTRACTOR_VERSION = "4"  # bump when extraction logic or prompts change
 
 
 def fingerprint(unit: Unit, profile_hash: str, layer: str) -> str:

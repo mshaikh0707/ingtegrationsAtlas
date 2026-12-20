@@ -62,10 +62,11 @@ v_field_mapping:
     product: Canonical product.
     source_field: Field name in the product's data.
     target_field: Field name it becomes on the platform.
-    target_schema: Schema of the target field, such as CIM, ECS, OCSF or ASIM.
+    target_schema: "Standard schema the target field belongs to, such as ECS, ASIM or OCSF; custom when it is the integration's own field."
     transform: How the value changes, if it does.
     use_case: Raw name of the use case it belongs to.
     evidence_id: Evidence for the mapping.
+    integration_id: Integration it belongs to.
 v_permission:
   description: One row per permission an integration says it needs, and linked product.
   columns:
@@ -76,6 +77,7 @@ v_permission:
     use_case: Raw name of the use case that needs it; NULL when it applies to all.
     scope_or_role: API scope or role.
     evidence_id: Evidence for the permission.
+    integration_id: Integration it belongs to.
 v_licence:
   description: Licence facts per product, either a feature or a use-case requirement.
   columns:

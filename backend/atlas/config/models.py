@@ -77,6 +77,7 @@ class Selector(BaseModel):
     regex: str | None = None  # text; named groups become fields
     conf: ConfSelector | None = None  # .conf / .ini / .spec
     table: TableSelector | None = None  # Markdown tables
+    kql: bool = False  # read `Name = expression` from the text `jmespath` finds, or the whole file
     fields: dict[str, str] = {}  # record field -> jmespath relative to each selected item
     many: bool = False  # selection is a list of records
     type: str | None = None  # use-case type hint (taxonomy key)
@@ -88,8 +89,9 @@ class Selector(BaseModel):
 
     @model_validator(mode="after")
     def _one_kind(self) -> Self:
-        if sum(x is not None for x in (self.jmespath, self.regex, self.conf, self.table)) != 1:
-            raise ValueError("a selector needs exactly one of jmespath, regex, conf, table")
+        kinds = [self.regex, self.conf, self.table, None if self.kql else self.jmespath]
+        if sum(x is not None for x in kinds) + self.kql != 1:
+            raise ValueError("a selector needs exactly one of jmespath, regex, conf, table, kql")
         return self
 
 
@@ -132,6 +134,8 @@ class SourceProfile(BaseModel):
     depth: DepthSpec = DepthSpec()
     # Manifest category -> category of its log ingestion, when the manifest names only one of them.
     category_map: dict[str, Literal["SIEM", "SOAR", "Observability"]] = {}
+    # What this source adds around a product's own field names; left out when comparing platforms.
+    field_noise: str | None = None
     max_file_bytes: int = 2_000_000
 
 

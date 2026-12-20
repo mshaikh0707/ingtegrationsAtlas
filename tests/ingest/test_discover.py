@@ -21,6 +21,15 @@ def test_globs(path, glob, expected):
     assert globs.matches(path, glob) is expected
 
 
+def test_role_globs_can_exclude():
+    roles = {"mapping": ["logs/*.yaml", "!logs/*_tests.yaml"], "other": ["logs/b*"]}
+    found = {
+        p: globs.role_of(p, roles)
+        for p in ("logs/a.yaml", "logs/a_tests.yaml", "logs/b_tests.yaml")
+    }
+    assert list(found.values()) == ["mapping", None, "other"]
+
+
 @pytest.mark.parametrize(
     ("source", "units"),
     [

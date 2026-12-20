@@ -45,6 +45,16 @@ Some Elastic file names contain `:`. The fetcher therefore never checks out: it 
 - **Elastic `httpjson` and `cel` inputs** state their request URL when it is fixed. 123 calls in 55 packages are read without a model. Where a template has an if/else with two URLs, only the last is read.
 - **Datadog** lists data types only for tiles that declare them, so some checks have no use cases until deep extraction.
 
+## Field mappings on three platforms (21 Dec 2026)
+
+Until now only Elastic's `rename` steps were read, and every target was labelled ECS, even vendor fields such as `okta.actor.id`. A comparison therefore had one side. What the files hold:
+
+- **Elastic** ingest pipelines: 23,720 `rename`, 9,796 `set` with `copy_from`, 7,549 `append` of a field, 5,628 `convert`, 3,833 `date` and 668 `set` with one `{{field}}`. The raw field is usually renamed into the integration's own name first (`json.actor.id` to `okta.actor.id`) and copied to the ECS field later (`user.id`). Some pipelines rename the whole `json` object, so their fields start with the package name (`github.actor`). 18 pipeline files do not parse.
+- **Sentinel**: 449 files in 265 solutions have a `transformKql` (data collection rules, in four JSON shapes), and 719 parser files in 194 solutions have a KQL `FunctionQuery`. Custom-table columns end in a type suffix (`actor_id_s`); several parsers read both the old and the new table.
+- **Datadog**: `assets/logs/*.yaml` pipelines remap attributes; `*_tests.yaml` files are test data. Targets are Datadog attributes (`usr.id`), and some integrations also map to `ocsf.*`.
+
+After the change: 40,392 Elastic, 25,186 Sentinel and 1,378 Datadog mappings, of which 17,356, 2,907 and 239 reach a standard field (ECS, ASIM, OCSF). The quote of every one is in its file. For 0.7% of Elastic mappings the quote holds only one of the two names: 260 `date` steps whose target is Elastic's default `@timestamp`, which is not written in the file, and 22 templates too long or split over lines. For 5% of Sentinel mappings the source is stored in its plain form (`json_data.postal_code` for `json_data['postal_code']`, `files.x` for `files[0].x`), so the quote holds it as written.
+
 ## Open question: Datadog SaaS integrations
 
 `owner: saas-integrations` appears in the Jamf Pro manifest, so some SaaS integrations do live in `integrations-core`. Okta, CrowdStrike and similar products are missing from both repos. Their public documentation pages are the likely source, but that has not been checked yet.

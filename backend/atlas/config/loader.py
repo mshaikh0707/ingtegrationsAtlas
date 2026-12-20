@@ -40,6 +40,7 @@ class Config(BaseModel):
     priority: PriorityConfig
     licensing: dict[str, list[DocUrl]]
     views: dict[str, ViewDoc]
+    schemas: dict[str, frozenset[str]]  # schema -> its official field names
 
 
 def profile_hash(profile: SourceProfile) -> str:
@@ -97,9 +98,19 @@ def check_profile(p: SourceProfile, taxonomy: TaxonomyConfig) -> list[str]:
                     re.compile(pattern)
                 except re.error as e:
                     out.append(f"{at}: bad regex '{pattern}': {e}")
+    try:
+        re.compile(p.field_noise or "")
+    except re.error as e:
+        out.append(f"field_noise: bad regex: {e}")
     if p.changelog and p.changelog.role not in roles:
         out.append(f"changelog: role '{p.changelog.role}' is not defined under roles")
     return out
+
+
+def _field_list(path: Path) -> frozenset[str]:
+    """One field name per line; lines starting with `#` are comments."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return frozenset(x.strip() for x in lines if x.strip() and not x.startswith("#"))
 
 
 def load_all(config_dir: Path) -> Config:
@@ -149,6 +160,11 @@ def load_all(config_dir: Path) -> Config:
             problems += [f"{where}: {x}" for x in check_profile(p, taxonomy)]
         profiles[p.id] = p
 
+    schemas = {p.stem: _field_list(p) for p in sorted((config_dir / "schemas").glob("*.txt"))}
+    for name in schemas:
+        if taxonomy and name not in taxonomy.vocab["schemas"]:
+            problems.append(f"schemas/{name}.txt: '{name}' is not in the taxonomy's schemas")
+
     if problems:
         raise ConfigError("\n".join(problems))
     return Config(
@@ -159,6 +175,7 @@ def load_all(config_dir: Path) -> Config:
         priority=priority,
         licensing=licensing,
         views=views,
+        schemas=schemas,
     )
 
 
