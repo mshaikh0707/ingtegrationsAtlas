@@ -2,16 +2,18 @@ id: splunk_soar
 platform: Splunk SOAR
 default_categories: [SOAR]
 fetch: {mode: git_org, api_base: https://api.github.com, org: splunk-soar-connectors, ref: HEAD}
-unit: {glob: ".", require: ["pyproject.toml"]}
+unit: {glob: ".", require: ["**/*.py"], exclude: [".github", "connector-template", "AgenticPRReview"],
+       skip_if: {"*.json": '"name": "Example App Name"'}}   # repos holding only the untouched template
 roles:   # older apps keep a JSON manifest at the root, newer ones are Python (src/)
-  manifest:  ["*.json", "pyproject.toml", "src/app.py"]
+  manifest:  ["*.json", "pyproject.toml"]
   changelog: ["release_notes/*.md"]
   code:      ["*.py", "src/**/*.py"]
   docs:      ["README.md", "manual_readme_content.md"]
 rules:
   name:
     - {role: manifest, file: "*.json", jmespath: "appid && name"}
-    - {role: manifest, file: "src/app.py", regex: "^app = App\\(\\s+name=\"(?P<value>[^\"]+)\""}
+    - {role: code, file: "src/app.py", regex: "^ *(?:\\w+(?:: App)? = |return )\\w*App\\(\\s+name=\"(?P<value>[^\"]+)\""}
+    - {role: code, regex: "^APP_NAME = \"(?P<value>[^\"]+)\""}
   version:
     - {role: manifest, file: "*.json", jmespath: "appid && app_version"}
     - {role: manifest, file: "pyproject.toml", jmespath: "project.version"}
@@ -20,18 +22,27 @@ rules:
     - {role: manifest, file: "pyproject.toml", jmespath: "project.description"}
   publisher:
     - {role: manifest, file: "*.json", jmespath: "appid && publisher"}
-    - {role: manifest, file: "src/app.py", regex: "^    publisher=\"(?P<value>[^\"]+)\""}
+    - {role: code, file: "src/app.py", regex: "^ +publisher=\"(?P<value>[^\"]+)\""}
   categories:
     - {role: manifest, file: "*.json", jmespath: "appid && type"}
-    - {role: manifest, file: "src/app.py", regex: "^    app_type=\"(?P<value>[^\"]+)\""}
+    - {role: code, file: "src/app.py", regex: "^ +app_type=\"(?P<value>[^\"]+)\""}
   product_hint:
-    - {role: manifest, file: "*.json", jmespath: "appid && product_name"}
-    - {role: manifest, file: "src/app.py", regex: "^    product_name=\"(?P<value>[^\"]+)\""}
-  use_cases:
-    - {role: manifest, file: "*.json", jmespath: "appid && actions", many: true,
+    - {role: manifest, file: "*.json", jmespath: "appid && !contains(['Firewall', 'ITM'], product_name) && product_name"}
+    - {role: code, file: "src/app.py", regex: "^ +product_name=\"(?!(?:Firewall|ITM)\")(?P<value>[^\"]+)\""}
+  use_cases:   # "test connectivity" only checks credentials
+    - {role: manifest, file: "*.json", jmespath: "appid && actions[?action == 'on poll']", many: true, type: alert_ingestion,
+       fields: {raw_name: "action", description: "description"}}
+    - {role: manifest, file: "*.json", jmespath: "appid && actions[?action != 'test connectivity']", many: true,
        fields: {raw_name: "action", description: "description"}}
     # @app.action(...) above a function; without name= the function name is the action name.
     - role: code
-      regex: "^@app\\.action\\((?:(?=(?:(?!^\\))[\\s\\S])*?\\bname=\"(?P<raw_name>[^\"]+)\")|)(?:(?=(?:(?!^\\))[\\s\\S])*?\\bdescription=\"(?P<description>[^\"]+)\")|)(?:(?!^\\))[\\s\\S])*^\\)\\s*(?:async )?def (?P<name>\\w+)"
+      regex: "^(?P<i> *)@\\w+\\.action\\((?:(?=(?:(?!^(?P=i)(?:\\)|def |async def ))[\\s\\S])*?\\bname=\"(?P<raw_name>[^\"]+)\")|)(?:(?=(?:(?!^(?P=i)(?:\\)|def |async def ))[\\s\\S])*?\\bdescription=\"(?P<description>[^\"]+)\")|)(?:(?!^(?P=i)(?:\\)|def |async def ))[\\s\\S])*?(?:^(?P=i))?\\)\\s*(?:async )?def (?P<name>\\w+)"
+    # app.register_action(function, ...)
+    - role: code
+      regex: "^(?P<i> *)\\w+\\.register_action\\(\\s*(?:action=)?(?:\\w+\\(|\"(?:\\w+[.:])*)?(?P<name>\\w+)\"?,(?:(?=(?:(?!^(?P=i)(?:\\)|def |async def ))[\\s\\S])*?\\bname=\"(?P<raw_name>[^\"]+)\")|)(?:(?=(?:(?!^(?P=i)(?:\\)|def |async def ))[\\s\\S])*?\\bdescription=\"(?P<description>[^\"]+)\")|)(?:(?!^(?P=i)(?:\\)|def |async def ))[\\s\\S])*?^(?P=i)\\)"
+    # app.action(...)(function)
+    - role: code
+      regex: "^(?P<i> *)\\w+\\.action\\((?:(?=(?:(?!^(?P=i)(?:\\)|def |async def ))[\\s\\S])*?\\bname=\"(?P<raw_name>[^\"]+)\")|)(?:(?=(?:(?!^(?P=i)(?:\\)|def |async def ))[\\s\\S])*?\\bdescription=\"(?P<description>[^\"]+)\")|)(?:(?!^(?P=i)(?:\\)|def |async def ))[\\s\\S])*?^(?P=i)\\)\\((?P<name>\\w+)\\)"
+    - {role: code, regex: "^ *@?\\w+\\.(?P<value>on_poll)\\(", type: alert_ingestion}
 changelog: {role: changelog, format: release_notes_dir, filename_version: "(?P<version>\\d+\\.\\d+\\.\\d+)"}
 llm: {hint: "A Splunk SOAR connector: each action (investigate, contain, correct, generic) is a SOAR use case calling the product's API."}

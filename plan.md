@@ -9,6 +9,8 @@ This is the build spec for coding agents and developers. Use it with:
 
 **Amended 20 Dec 2026** after review, before any code was written. The changes are marked *(amended)* in §2, §4.1, §4.2, §4.5, §5.2, §6.2, §6.5, §6.8, §7.2, §7.4, §7.5, T15, T16, T25 and §10.
 
+**Amended again 20 Dec 2026** while building Phase 1, marked *(Phase 1)*, in §3, §4.1–§4.4, §5.1, §5.2, §6.1–§6.5, §6.9, §6.10, T08 and T15.
+
 If this plan and the HLD/LLD disagree on a contract (a model, table, tool or endpoint), **this plan wins**. Update the HLD/LLD afterwards.
 
 ---
@@ -122,8 +124,8 @@ integrationatlas/
     ingest/
       fetch/     base.py  git.py  git_org.py  archive.py  http_docs.py
       discover.py  fingerprint.py
-      readers/   base.py  json_.py  yaml_.py  toml_.py  conf.py  markdown.py
-                 csv_.py  xml_.py  text.py  locate.py
+      readers/   base.py  formats.py  locate.py
+      globs.py
       rules.py  heuristics.py  trim.py  extract.py  prompts.py
       normalise/ products.py  taxonomy.py  endpoints.py
       licensing.py  chronology.py  records.py  writer.py  pipeline.py
@@ -137,7 +139,7 @@ integrationatlas/
   frontend/      src/{pages,components,api}/...
   eval/          gold/extraction/*.json  gold/products.json  questions.yaml  report.md
   tests/         fixtures/<source_id>/<unit>/...  test_*.py
-  data/          (git-ignored) repos/  archives/  snapshots/  splunk/
+  data/          (git-ignored) repos/  files/<source_id>/  splunk/
 ```
 
 ---
@@ -181,6 +183,7 @@ class UnitSpec(BaseModel):
     require: list[str] = []            # glob(s) that must exist inside the unit
     include: list[str] = []            # fnmatch on unit name; empty = all
     exclude: list[str] = []
+    skip_if: dict[str, str] = {}       # (Phase 1) file glob -> regex; a match marks an unfinished template
     name: NameRule = NameRule()
     link: str | None = None            # "{repo_web}/blob/{commit}/{path}#L{start}-L{end}"
 
@@ -195,6 +198,7 @@ class TableSelector(BaseModel):
 
 class Selector(BaseModel):
     role: Role
+    file: str | None = None            # (Phase 1) glob inside the unit, to narrow the role
     jmespath: str | None = None        # JSON / YAML / TOML
     regex: str | None = None           # text; named groups become fields
     conf: ConfSelector | None = None   # .conf / .ini / .spec
@@ -204,6 +208,7 @@ class Selector(BaseModel):
     type: str | None = None            # use-case type hint (taxonomy key)
     action: str | None = None
     category: Literal["SIEM", "SOAR", "Observability"] | None = None
+    name_from_path: int | None = None  # (Phase 1) path component that is the raw_name
     target_schema: str | None = None   # for field_mappings (CIM, ECS, ...)
 
 class ChangelogSpec(BaseModel):
@@ -214,6 +219,7 @@ class ChangelogSpec(BaseModel):
     version_key: str = "version"       # yaml_list
     date_key: str = "date"
     notes_key: str = "changes"
+    date_format: str | None = None     # (Phase 1) strptime format; ISO dates when absent
     filename_version: str | None = None  # release_notes_dir: regex with group 'version'
 
 ScalarField = Literal["name", "version", "publisher", "description", "categories", "product_hint"]
@@ -237,6 +243,7 @@ class SourceProfile(BaseModel):
     changelog: ChangelogSpec | None = None
     llm: LLMSpec = LLMSpec()
     depth: DepthSpec = DepthSpec()
+    category_map: dict[str, Literal["SIEM", "SOAR", "Observability"]] = {}  # (Phase 1) manifest category -> use-case category
     max_file_bytes: int = 2_000_000
 ```
 
@@ -250,6 +257,8 @@ class SourceProfile(BaseModel):
 ### 4.2 Draft profiles
 
 These are starting points. **T07 verifies every path and key against the real repos** and records the results in `docs/verified-layouts.md`; T13 then corrects the profiles.
+
+*(Phase 1)* T13 is done. **The files in `config/sources/` are now the truth**; the drafts below are kept for the reasoning only.
 
 ```yaml
 # config/sources/elastic.yaml
@@ -403,6 +412,8 @@ strip_words: [app, addon, add-on, add on, connector, integration, pack, solution
 
 `strip_words` is config, not code, so principle 1 holds.
 
+*(Phase 1)* `config/products.yaml` is the truth. Platform names are stripped only after "for" ("for splunk"), because they are products too. Aliases were added for the names that focus products have on each platform.
+
 ### 4.4 `config/taxonomy.yaml`
 
 ```yaml
@@ -435,6 +446,8 @@ vocab:
   rate_limit: [retry_after, backoff, fixed_sleep, none_found, unknown]
   schemas:    [CIM, ECS, OCSF, ASIM, Datadog, XSOAR, custom]
 ```
+
+*(Phase 1)* `config/taxonomy.yaml` is the truth; keywords were added after reading the real SOAR action names.
 
 ### 4.5 `config/models.yaml`
 
@@ -504,6 +517,8 @@ CREATE TABLE integration (
   path TEXT NOT NULL, url TEXT, commit_or_version TEXT NOT NULL, fingerprint TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'ok' CHECK (status IN ('ok','failed','removed')), error TEXT,
   evidence_id BIGINT REFERENCES evidence(id),
+  product_hints TEXT[] NOT NULL DEFAULT '{}',   -- (Phase 1, 0002) raw product names
+  field_evidence JSONB NOT NULL DEFAULT '{}',    -- (Phase 1, 0003) {"version": evidence id, ...}
   first_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (source_id, unit_key));
 
@@ -640,7 +655,7 @@ CREATE VIEW v_integration AS
 SELECT i.id AS integration_id, s.platform, i.source_id, i.name, i.version, i.layer, i.url,
        i.categories, i.publisher,
        COALESCE(array_agg(DISTINCT p.canonical_name) FILTER (WHERE p.id IS NOT NULL), '{}') AS products,
-       i.evidence_id
+       i.evidence_id, i.field_evidence     -- field_evidence: (Phase 1, 0003)
 FROM integration i JOIN source s ON s.id = i.source_id
 LEFT JOIN integration_product ip ON ip.integration_id = i.id
 LEFT JOIN product p ON p.id = ip.product_id
@@ -748,7 +763,7 @@ Via = Literal["rule", "heuristic", "llm"]
 Category = Literal["SIEM", "SOAR", "Observability"]
 
 class Ev(BaseModel):                 # evidence before it gets a DB id
-    path: str                        # relative to the source root (repo root / archive root)
+    path: str                        # (Phase 1) relative to data/files/<source_id>/, so "<repo>/..." for git_org
     line_start: int
     line_end: int
     quote: str                       # <= 500 chars
@@ -840,36 +855,33 @@ class IntegrationRecord(BaseModel):
 class FetchedSource(BaseModel):
     source_id: str
     roots: list[FetchedRoot]          # one per repo (git_org gives many)
+    failures: dict[str, str] = {}     # (Phase 1) root name -> error; other roots still count
 
 class FetchedRoot(BaseModel):
-    root_dir: Path                    # local checkout or unpack dir
+    root_dir: Path                    # folder with this root's files
+    prefix: str = ""                  # (Phase 1) "<repo>/" inside the source, "" for a single root
     commit_or_version: str            # git commit SHA, package version, or fetch date
     web_base: str | None              # e.g. https://github.com/org/repo, for links
+    git_dir: Path | None              # (Phase 1) bare clone, for history
 
 def fetch(profile: SourceProfile, data_dir: Path) -> FetchedSource
 ```
 
-**git:** clone into `data/repos/<source_id>/`:
-```text
-git clone --filter=blob:none --no-checkout <repo> <dir>
-git -C <dir> config core.sparseCheckout true      # amended
-# write sparse_paths, one per line, to <dir>/.git/info/sparse-checkout
-git -C <dir> checkout <ref>
-```
-*(amended)* Do not use `sparse-checkout set --no-cone`: Git before 2.35 silently treats the flag as a path. On Windows also set `core.longpaths=true`.
+**git** *(Phase 1: replaces the sparse checkout)*. There is no checkout: some repositories hold file names with `:`, which Windows cannot create, and a checkout downloads far more than needed.
+1. `git clone --bare --filter=blob:none --single-branch --no-tags` into `data/repos/<source_id>/<repo>.git`. A marker file records that the clone finished. Later runs only `git fetch`.
+2. `git ls-tree -r` lists the files. Keep those under `sparse_paths` that have a role in the profile. Skip symlinks, submodules and names Windows cannot hold.
+3. Download the missing blobs in batches of 2,000 (`git fetch --stdin`), then write the changed files to `data/files/<source_id>/[<repo>/]`. Files gone upstream are deleted.
 
-Do not use `--depth`, because git history is needed for dates. On re-run: `git fetch origin <ref>` then `git checkout FETCH_HEAD`.
-
-*(amended)* **Windows:** some repositories contain file names with `:`, which Git for Windows cannot check out. Run ingestion in the `api` container there. See `docs/verified-layouts.md`.
+Do not use `--depth`, because git history is needed for dates (`git --git-dir ... log` works on the bare clone).
 
 **git_org:**
 - List repos with `GET {api_base}/orgs/{org}/repos?per_page=100&page=N` (header `Authorization: Bearer $GITHUB_TOKEN` if set), filtered by `repo_filter`.
-- Clone each into `data/repos/<source_id>/<repo>/` as above, with 8 workers in parallel.
+- Fetch each as above, with 8 workers in parallel. Archived repos are skipped. A repo that fails is reported in `failures`, and its integrations are not marked removed.
 - Each repo becomes one `FetchedRoot`.
 
-**archive_dir:** unpack each `.tgz`, `.tar.gz` or `.spl` under `data/<path>/` into `data/archives/<source_id>/<name>/`. Use `tarfile` with a member filter that rejects absolute paths and `..`. The version comes from `default/app.conf [launcher] version` when present, else the file name. There is no `web_base`; links use `/files/{source_id}/{path}`.
+**archive_dir:** unpack each `.tgz`, `.tar.gz` or `.spl` under `data/<path>/` into `data/files/<source_id>/<name>/`. Use `tarfile` with a member filter that rejects absolute paths and `..`. The version comes from `default/app.conf [launcher] version` when present, else the file name. There is no `web_base`; links use `/files/{source_id}/{path}`.
 
-**http_docs:** for each URL, fetch with httpx (timeout 30 s, user agent `IntegrationAtlas/0.1`) and extract text with trafilatura. Write `data/snapshots/<source_id>/<slug>.txt` with a header block:
+**http_docs:** for each URL, fetch with httpx (timeout 30 s, user agent `IntegrationAtlas/0.1`) and extract text with trafilatura. Write `data/files/<source_id>/<slug>.txt` with a header block:
 ```text
 URL: <url>
 FETCHED: <ISO datetime>
@@ -878,7 +890,7 @@ KIND: <kind>
 ---
 <text>
 ```
-`commit_or_version` = fetch date. Each URL is one unit.
+`commit_or_version` = fetch date. *(Phase 1)* These pages back up facts and are not stored as integrations.
 
 **Discovery (`discover.py`):**
 
@@ -887,14 +899,14 @@ class Unit(BaseModel):
     source_id: str
     unit_key: str          # path relative to the source's top dir; for git_org: "<repo>", or "<repo>/<path>" when unit.glob is not "." (amended)
     root: FetchedRoot
-    unit_dir: Path
-    files: list[Path]      # all files under unit_dir, excluding .git, sorted
+    path: str              # folder inside the root
+    files: dict[Role, list[str]]   # (Phase 1) role -> paths inside the unit, sorted; only files with a role
     name_guess: str
 
 def discover(profile, fetched) -> list[Unit]
 ```
 
-Apply `unit.glob` (directories only), then `require`, then `include` / `exclude` (fnmatch on `name_guess`).
+Apply `unit.glob` (directories only), then `require`, then `include` / `exclude` (fnmatch on `name_guess`), then `skip_if` *(Phase 1)*.
 
 **Fingerprint (`fingerprint.py`):**
 
@@ -902,8 +914,8 @@ Apply `unit.glob` (directories only), then `require`, then `include` / `exclude`
 EXTRACTOR_VERSION = "1"   # bump when extraction logic or prompts change
 def fingerprint(unit, profile_hash: str, layer: str) -> str:
     h = sha256()
-    for f in unit.files:  # sorted
-        h.update(f"{f.relative_to(unit.unit_dir)}:{sha256(f.read_bytes()).hexdigest()}\n".encode())
+    for path in sorted(all files with a role):   # (Phase 1) others cannot change the result
+        h.update(f"{path}:{sha256(content).hexdigest()}\n".encode())
     h.update(f"{profile_hash}|{layer}|{EXTRACTOR_VERSION}".encode())
     return h.hexdigest()
 ```
@@ -928,8 +940,8 @@ def read(path: Path) -> ReadResult
 | Extension / pattern | Reader | Notes |
 |---|---|---|
 | `.json` | json_ | Strip a UTF-8 BOM; on error fall back to text |
-| `.yml`, `.yaml` | yaml_ | `safe_load_all`; one doc gives a dict, several give a list |
-| `.yml.hbs`, `.yaml.hbs` | yaml_ (handlebars mode) | Remove lines that are only `{{#...}}`, `{{/...}}`, `{{else}}`; replace `{{...}}` with `"__var__"`; then YAML; on error fall back to text |
+| `.yml`, `.yaml` | yaml_ | Safe loader that keeps numbers and dates as written (1.10 is not 1.1) *(Phase 1)*; one doc gives a dict, several give a list |
+| `.yml.hbs`, `.yaml.hbs` | yaml_ (handlebars mode) | *(Phase 1)* Blank every line made only of tags (`{{#if}}`, `{{/if}}`, `{{else}}`, `{{processors}}`); replace `{{...}}` with `"__var__"`; then YAML; on error fall back to text |
 | `.toml` | toml_ | tomllib |
 | `.conf`, `.ini`, `.spec`, `app.manifest` (JSON) | conf / json_ | conf: `[stanza]`, `key = value`, `\` continuations, `#` comments, duplicate keys kept |
 | `.md`, `README*` | markdown | Sections by ATX heading; pipe tables with line numbers |
@@ -947,8 +959,10 @@ def locate(rr: ReadResult, value: str, near_key: str | None = None) -> tuple[int
     1. If near_key: the first line containing near_key AND value.
     2. The first line containing value (whitespace-normalised, case-sensitive).
     3. The first line containing value case-insensitively.
-    4. Fallback: (1, min(len(lines), 5), first 200 chars of value)."""
+    4. Fallback: (1, min(len(lines), 5), the text of those lines)."""   # (Phase 1) quotes are always file text
 ```
+
+*(Phase 1)* `locate_record(rr, fields)` finds the tightest group of lines holding every field of a record. A value holding `__var__` matches a line with `{{...}}` in the same places.
 
 `quote_ok(file_lines, start, end, quote)` normalises whitespace and checks that the quote is a substring of lines `[start-2, end+2]`. If not, it searches the whole file and corrects the lines; if it is still not found, it returns False.
 
@@ -1004,13 +1018,14 @@ def resolve(raw_names: list[str]) -> list[ProductMatch]
 
 Order of resolution:
 1. `product_alias` lookup (covers config, exact and earlier LLM decisions).
-2. *(amended)* rapidfuzz `token_sort_ratio` against all aliases: ≥ `merge_at` merges (`fuzzy`). Do not merge on `token_set_ratio`: it scores 100 whenever one name's words are contained in the other, so "aws" would absorb every AWS product.
-   - When `token_set_ratio` is ≥ `merge_at` but `token_sort_ratio` is not, the name is `pending` and goes to the tiebreak.
-   - Look up the name before stripping first. A config alias that would lose a word to `strip_words` is stored unstripped. Otherwise "Sentinel One" becomes "one" and matches "Vision One".
-3. `token_sort_ratio` between `ask_llm_from` and `merge_at`: `pending`. These are queued and resolved in one batched `tiebreak` call per 50 names at the end of the run. Decisions are written to `product_alias` with `method=llm`.
+2. *(Phase 1)* Merge without asking (`fuzzy`) **only** when the names are equal without spaces and dots ("CiscoUmbrella"). Merging on `token_sort_ratio` ≥ `merge_at` was wrong every time on the real data: "iOS" became "IIS", "containerd" became "Container".
+   - Look up the name before stripping first. A config alias that would lose a word to `strip_words` is stored unstripped.
+3. A `token_sort_ratio` ≥ `ask_llm_from`, or a `token_set_ratio` ≥ `merge_at` (one name inside the other): `pending`. Until it is decided, the name is its own product with confidence 0.5. The batched `tiebreak` call, one per 50 names at the end of the run, decides; decisions are written to `product_alias` with `method=llm`.
 4. Below `ask_llm_from`: a new product (`new`), with the alias inserted.
 
-Product hints come from `product_hint`, else `name`. **Multi-product:** a hint containing ` and `, `&` or `,` is split, and each part is resolved; the first is `primary`.
+Product hints come from `product_hint`, else `name`. **Multi-product:** a hint containing ` and `, `&` or `,` is split, and each part is resolved; the first is `primary`. *(Phase 1)* Split only when the later parts are known or similar to known products.
+
+*(Phase 1)* **Relinking:** `relink` rebuilds all aliases (except `llm` ones) and product links from `integration.product_hints` at the end of every run. A correction in `products.yaml` then reaches integrations whose files did not change.
 
 **Layer:**
 - `deep_if: all`: every unit is deep.
@@ -1120,6 +1135,7 @@ EXCERPTS:
 **`taxonomy.py`:**
 - `type`: keep it if it is a valid taxonomy key. Otherwise the type whose keywords best match `raw_name + name + description` (token overlap), else `other`.
 - `action`: keep it if it is a valid key. Otherwise *(amended)* the action with the longest synonym that appears as whole words in `raw_name`/`name` (normalised: lower case, `_`/`-` turned into spaces). Whole words keep "unisolate" from matching "isolate"; the longest match keeps "lift containment" from matching a shorter synonym.
+- *(Phase 1)* A selector's `type` gives way to a more specific type of the same category named in the title.
 - `category`: the record's category if set, else the type's category, else the profile's `default_categories[0]`.
 - `atlas normalise` re-runs this over stored rows with no LLM.
 
@@ -1145,6 +1161,8 @@ Each `endpoint_refs` entry (`"POST /x"`) is matched to a stored endpoint by norm
 3. Insert the evidence rows, then the child rows with their evidence ids.
 4. Insert `integration_change` rows (`new` if not seen before; `changed` with a diff of use-case raw names otherwise).
 5. Embed chunks in batches of 64 via `llm.embed`.
+
+*(Phase 1)* Product links are not written here but by `relink` (§6.5). Every scalar field has its own evidence in `field_evidence`. Evidence that nothing refers to is never stored.
 
 Units that disappeared from a source get `status='removed'` plus a change row.
 
@@ -1466,7 +1484,7 @@ Work in order within a stream. "Deps" must be done first. Every task ends with `
 ### Phase 1: ingestion core (Sun 20 – Mon 21 Dec)
 
 **T08 · Fetchers** · A · deps T02
-- Implement §6.2 for git, git_org, archive_dir and http_docs. *(amended)* Skip archived repos in git_org.
+- Implement §6.2 for git, git_org, archive_dir and http_docs. *(Phase 1: bare clone, no checkout.)* *(amended)* Skip archived repos in git_org.
 - **Done when:**
   - Tests against a local bare repo made in a temp dir (sparse checkout, re-fetch, commit SHA recorded)
   - A git_org test with a mocked GitHub API and local repos
@@ -1511,7 +1529,7 @@ Work in order within a stream. "Deps" must be done first. Every task ends with `
 **T15 · Product resolution** · B · deps T03, T05
 - Implement §6.5: seed from `products.yaml` into `product` and `product_alias`, fuzzy matching, the pending queue, the batched tiebreak (`tiebreak` role, schema `{decisions: [{name, same_as: str|null}]}`), multi-product splitting and `atlas products review`.
 - **Done when:** table tests show
-  - "Falcon" and "CrowdStrike" resolve to CrowdStrike Falcon; "CrowdStrike Falcon Endpoint Protection" does so through the (mocked) tiebreak *(amended)*
+  - "Falcon" and "CrowdStrike" resolve to CrowdStrike Falcon; "CrowdStrike Falcon Endpoint Protection" does so through a config alias *(Phase 1)*; a name like it without an alias waits for the (mocked) tiebreak
   - "Okta Identity Cloud Add-on for Splunk" resolves to Okta
   - "Microsoft Defender XDR and Entra" gives 2 products
   - an unknown name creates a product

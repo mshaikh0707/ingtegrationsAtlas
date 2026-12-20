@@ -55,6 +55,7 @@ class UnitSpec(BaseModel):
     require: list[str] = []  # glob(s) that must exist inside the unit
     include: list[str] = []  # fnmatch on unit name; empty = all
     exclude: list[str] = []
+    skip_if: dict[str, str] = {}  # file glob -> regex; a matching file marks an unfinished template
     name: NameRule = NameRule()
     link: str | None = None  # "{repo_web}/blob/{commit}/{path}#L{start}-L{end}"
 

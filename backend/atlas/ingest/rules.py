@@ -121,7 +121,7 @@ def _add(rec: IntegrationRecord, field: str, s: Selector, r: dict, ev: Ev, folde
         rec.use_cases.append(
             UseCaseRec(
                 raw_name=raw,
-                name=name.replace("_", " "),
+                name=name if " " in name else name.replace("_", " "),
                 description=r.get("description"),
                 type=r.get("type") or s.type,
                 action=r.get("action") or s.action,

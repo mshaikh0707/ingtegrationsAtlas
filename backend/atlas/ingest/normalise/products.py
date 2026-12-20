@@ -4,7 +4,7 @@ import re
 from typing import Literal
 
 from pydantic import BaseModel
-from rapidfuzz import fuzz
+from rapidfuzz import fuzz, process
 from sqlalchemy import Connection, text
 
 from atlas.config.models import ProductsConfig
@@ -19,10 +19,15 @@ def squeeze(raw: str) -> str:
 def norm_name(raw: str, strip_words: list[str]) -> str:
     """Lower case, without packaging words or version numbers."""
     plain = squeeze(raw)
-    for phrase in strip_words:
+    for phrase in sorted(strip_words, key=len, reverse=True):
         plain = re.sub(rf"(?<!\S){re.escape(squeeze(phrase))}(?!\S)", " ", plain)
     kept = [w for w in plain.split() if not re.fullmatch(r"v\d+|\d+(\.\d+)+", w)]
     return " ".join(kept) or squeeze(raw)
+
+
+def joined(name: str) -> str:
+    """Without spaces and dots, so "Acme Guard" equals "AcmeGuard"."""
+    return re.sub(r"[ .]", "", name)
 
 
 class ProductMatch(BaseModel):
@@ -69,9 +74,10 @@ class Products:
             )
         )
         self.aliases = {r.alias_norm: (r.product_id, r.canonical_name, r.method) for r in rows}
+        self.by_joined = {joined(a): a for a in self.aliases}
 
     def lookup(self, raw: str) -> ProductMatch | None:
-        # The full name comes first: stripping would turn "Sentinel One" into "one".
+        # The full name comes first: stripping a platform word could leave only "one".
         for key in (squeeze(raw), norm_name(raw, self.config.strip_words)):
             if hit := self.aliases.get(key):
                 method = "config" if hit[2] == "config" else "exact"
@@ -82,16 +88,20 @@ class Products:
         """Known products this name might be, best first, as (canonical name, score)."""
         key = norm_name(raw, self.config.strip_words)
         ask, merge = self.config.fuzzy.ask_llm_from, self.config.fuzzy.merge_at
+        names = list(self.aliases)
+        close = process.extract(
+            key, names, scorer=fuzz.token_sort_ratio, score_cutoff=ask, limit=None
+        )
+        # One name containing the other says "related", not "the same".
+        inside = process.extract(
+            key, names, scorer=fuzz.token_set_ratio, score_cutoff=merge, limit=None
+        )
         best: dict[str, float] = {}
-        for alias, (_, canonical, _) in self.aliases.items():
-            if alias == key:
-                continue
-            score = fuzz.token_sort_ratio(key, alias)
-            if fuzz.token_set_ratio(key, alias) >= merge:  # one name contains the other
-                score = max(score, ask)
-            if score >= ask:
+        for alias, score in [(a, s) for a, s, _ in close] + [(a, ask) for a, _, _ in inside]:
+            if alias != key:
+                canonical = self.aliases[alias][1]
                 best[canonical] = max(score, best.get(canonical, 0))
-        return sorted(best.items(), key=lambda x: -x[1])[:limit]
+        return sorted(best.items(), key=lambda x: (-x[1], x[0]))[:limit]
 
     def _remember(self, key: str, pid: int, canonical: str, method: str, confidence: float) -> None:
         self.conn.execute(
@@ -102,19 +112,17 @@ class Products:
             {"a": key, "p": pid, "m": method, "c": confidence},
         )
         self.aliases[key] = (pid, canonical, method)
+        self.by_joined.setdefault(joined(key), key)
 
     def _one(self, raw: str) -> ProductMatch:
         if hit := self.lookup(raw):
             return hit
         key = norm_name(raw, self.config.strip_words)
-        numbers = re.findall(r"\d+", key)
-        scored = [
-            (fuzz.token_sort_ratio(key, alias), pid, canonical)
-            for alias, (pid, canonical, _) in self.aliases.items()
-            if re.findall(r"\d+", alias) == numbers  # "server 2016" is not "server 2019"
-        ]
-        score, pid, canonical = max(scored, default=(0.0, 0, ""))
-        if score >= self.config.fuzzy.merge_at:
+        # Merge without asking only when spacing is the sole difference. Closer looks at spelling
+        # are unsafe: "containerd" is not "container", and "iOS" is not "IIS".
+        if hit := self.by_joined.get(joined(key)):
+            pid, canonical, _ = self.aliases[hit]
+            score = fuzz.token_sort_ratio(key, hit)
             self._remember(key, pid, canonical, "fuzzy", score / 100)
             return ProductMatch(product_id=pid, canonical=canonical, method="fuzzy", score=score)
 
@@ -151,6 +159,56 @@ class Products:
                 match = self._one(part)
                 out.setdefault(match.product_id, match)
         return list(out.values())
+
+
+def relink(c: Connection, config: ProductsConfig) -> int:
+    """Rebuild every integration's product links from its stored name hints.
+
+    Starting over each run means a correction in products.yaml reaches integrations whose files
+    did not change. Model decisions are kept. Returns how many integrations changed product.
+    """
+    c.execute(text("DELETE FROM product_alias WHERE method NOT IN ('llm')"))
+    seed(c, config)
+    products = Products(c, config)
+    rows = c.execute(
+        text("SELECT id, product_hints FROM integration WHERE status <> 'failed' ORDER BY id")
+    ).all()
+    current: dict[int, list[int]] = {}
+    for link in c.execute(
+        text("SELECT integration_id, product_id FROM integration_product ORDER BY role, product_id")
+    ):
+        current.setdefault(link.integration_id, []).append(link.product_id)
+    changed = 0
+
+    # Short names first, so a product is named "X" and not after its longest variant; between
+    # "CatoNetworks" and "Cato Networks", the readable one.
+    def order(row) -> tuple:
+        text_ = " ".join(row.product_hints)
+        return len(joined(text_)), -len(text_), text_, row.id
+
+    for row in sorted(rows, key=order):
+        ids = [m.product_id for m in products.resolve(row.product_hints)]
+        ordered = ids[:1] + sorted(ids[1:])
+        if ordered == current.get(row.id, []):
+            continue
+        changed += 1
+        c.execute(text("DELETE FROM integration_product WHERE integration_id = :i"), {"i": row.id})
+        for n, pid in enumerate(ordered):
+            c.execute(
+                text(
+                    "INSERT INTO integration_product (integration_id, product_id, role) "
+                    "VALUES (:i, :p, :r)"
+                ),
+                {"i": row.id, "p": pid, "r": "secondary" if n else "primary"},
+            )
+    c.execute(
+        text(
+            "DELETE FROM product p WHERE NOT is_focus AND NOT EXISTS "
+            "(SELECT 1 FROM integration_product WHERE product_id = p.id) AND NOT EXISTS "
+            "(SELECT 1 FROM product_alias WHERE product_id = p.id)"
+        )
+    )
+    return changed
 
 
 def review(conn: Connection, config: ProductsConfig, method: str | None = None) -> list[dict]:

@@ -1,4 +1,4 @@
-"""Indexes for replacing an integration's facts: without them each delete scans whole tables."""
+"""Product name hints per integration, and indexes for replacing an integration's facts."""
 
 from alembic import op
 
@@ -30,6 +30,7 @@ INDEXES = [
 
 
 def upgrade() -> None:
+    op.execute("ALTER TABLE integration ADD product_hints TEXT[] NOT NULL DEFAULT '{}'")
     for table, column in INDEXES:
         op.create_index(f"ix_{table}_{column}", table, [column])
 
@@ -37,3 +38,4 @@ def upgrade() -> None:
 def downgrade() -> None:
     for table, column in INDEXES:
         op.drop_index(f"ix_{table}_{column}", table)
+    op.execute("ALTER TABLE integration DROP product_hints")

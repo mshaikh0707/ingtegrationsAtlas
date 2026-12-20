@@ -8,7 +8,6 @@ from sqlalchemy import Connection, text
 from atlas.config.models import SourceProfile, TaxonomyConfig
 from atlas.ingest.discover import Unit
 from atlas.ingest.normalise.endpoints import normalise_endpoint, vocab_value
-from atlas.ingest.normalise.products import ProductMatch
 from atlas.ingest.normalise.taxonomy import classify
 from atlas.ingest.records import Ev, IntegrationRecord
 
@@ -81,8 +80,12 @@ def _clear(c: Connection, integration_id: int) -> None:
     selects = [f"SELECT evidence_id FROM {t} WHERE integration_id = :i" for t in FACT_TABLES]
     selects.append("SELECT evidence_id FROM integration WHERE id = :i")
     old = [e for e in c.execute(text(" UNION ".join(selects)), p).scalars() if e is not None]
-    c.execute(text("UPDATE integration SET evidence_id = NULL WHERE id = :i"), p)
-    for table in (*FACT_TABLES, "integration_product"):
+    fields = text("SELECT field_evidence FROM integration WHERE id = :i")
+    old += c.execute(fields, p).scalar_one().values()
+    c.execute(
+        text("UPDATE integration SET evidence_id = NULL, field_evidence = '{}' WHERE id = :i"), p
+    )
+    for table in FACT_TABLES:
         c.execute(text(f"DELETE FROM {table} WHERE integration_id = :i"), p)
     c.execute(text("DELETE FROM evidence WHERE id = ANY(:ids)"), {"ids": old})
 
@@ -145,6 +148,27 @@ def _use_case_rows(
     return rows
 
 
+def _endpoint_rows(taxonomy: TaxonomyConfig, rec: IntegrationRecord) -> list[tuple[dict, Ev]]:
+    """Distinct API calls with their evidence; the first mention of a call wins."""
+    vocab = taxonomy.vocab
+    rows: dict[tuple, tuple[dict, Ev]] = {}
+    for e in rec.endpoints:
+        method, host, path = normalise_endpoint(e.method, e.url_or_path)
+        if host is None and not path.replace("{id}", "").strip("/"):
+            continue  # only variables: says nothing about the API
+        row = {
+            "method": method,
+            "host": host,
+            "path": path,
+            "auth": vocab_value(e.auth, vocab["auth"]),
+            "pagination": vocab_value(e.pagination, vocab["pagination"]),
+            "rate_limit": vocab_value(e.rate_limit, vocab["rate_limit"]),
+            "via": e.via,
+        }
+        rows.setdefault((method, host, path), (row, e.ev))
+    return list(rows.values())
+
+
 def write(
     c: Connection,
     run_id: str,
@@ -152,9 +176,8 @@ def write(
     taxonomy: TaxonomyConfig,
     unit: Unit,
     rec: IntegrationRecord,
-    products: list[ProductMatch],
 ) -> str:
-    """Write the facts and return "new" or "changed"."""
+    """Write the facts and return "new" or "changed". Product links follow in `relink`."""
     found = rec.scalars["categories"].value if "categories" in rec.scalars else []
     categories = [found] if isinstance(found, str) else found
 
@@ -168,20 +191,26 @@ def write(
         old_names = set(c.execute(names, {"i": before.id}).scalars())
         _clear(c, before.id)
 
-    facts = [*rec.use_cases, *rec.endpoints, *rec.field_mappings, *rec.permissions]
-    ids = _store_evidence(c, unit, [x.ev for x in (*rec.scalars.values(), *facts)])
+    endpoints = _endpoint_rows(taxonomy, rec)
+    facts = [*rec.use_cases, *rec.field_mappings, *rec.permissions]
+    ids = _store_evidence(
+        c, unit, [x.ev for x in (*rec.scalars.values(), *facts)] + [ev for _, ev in endpoints]
+    )
     main = rec.scalars.get("name") or next(iter(rec.scalars.values()), None)
 
     iid = c.execute(
         text(
             "INSERT INTO integration (source_id, unit_key, name, raw_name, version, publisher, "
             "description, categories, layer, path, url, commit_or_version, fingerprint, "
-            "evidence_id) VALUES (:s, :k, :name, :raw, :version, :publisher, :description, "
-            ":cats, :layer, :path, :url, :commit, :fp, :ev) "
+            "product_hints, evidence_id, field_evidence) "
+            "VALUES (:s, :k, :name, :raw, :version, :publisher, "
+            ":description, :cats, :layer, :path, :url, :commit, :fp, :hints, :ev, "
+            "CAST(:fields AS jsonb)) "
             "ON CONFLICT (source_id, unit_key) DO UPDATE SET name = :name, raw_name = :raw, "
             "version = :version, publisher = :publisher, description = :description, "
             "categories = :cats, layer = :layer, path = :path, url = :url, "
-            "commit_or_version = :commit, fingerprint = :fp, evidence_id = :ev, status = 'ok', "
+            "commit_or_version = :commit, fingerprint = :fp, product_hints = :hints, "
+            "evidence_id = :ev, field_evidence = CAST(:fields AS jsonb), status = 'ok', "
             "error = NULL, updated_at = now() RETURNING id"
         ),
         {
@@ -198,18 +227,12 @@ def write(
             "url": file_url(unit, unit.unit_key),
             "commit": rec.commit_or_version,
             "fp": rec.fingerprint,
+            "hints": rec.product_hints,
             "ev": ids[_key(main.ev)] if main else None,
+            "fields": json.dumps({k: ids[_key(s.ev)] for k, s in rec.scalars.items()}),
         },
     ).scalar_one()
 
-    _insert(
-        c,
-        "INSERT INTO integration_product (integration_id, product_id, role) VALUES (:i, :p, :r)",
-        [
-            {"i": iid, "p": m.product_id, "r": "secondary" if n else "primary"}
-            for n, m in enumerate(products)
-        ],
-    )
     use_cases = _use_case_rows(profile, taxonomy, rec, categories)
     _insert(
         c,
@@ -219,31 +242,12 @@ def write(
         [{**row, "i": iid, "ev": ids[row["ev"]]} for row in use_cases],
     )
 
-    vocab = taxonomy.vocab
-    endpoints = []
-    for e in rec.endpoints:
-        method, host, path = normalise_endpoint(e.method, e.url_or_path)
-        if path == "/" and host is None:
-            continue  # only a base URL variable: says nothing about the API
-        endpoints.append(
-            {
-                "i": iid,
-                "method": method,
-                "host": host,
-                "path": path,
-                "auth": vocab_value(e.auth, vocab["auth"]),
-                "pagination": vocab_value(e.pagination, vocab["pagination"]),
-                "rate_limit": vocab_value(e.rate_limit, vocab["rate_limit"]),
-                "via": e.via,
-                "ev": ids[_key(e.ev)],
-            }
-        )
     _insert(
         c,
         "INSERT INTO api_endpoint (integration_id, method, host, path_template, auth, "
         "pagination, rate_limit, via, evidence_id) VALUES (:i, :method, :host, :path, :auth, "
-        ":pagination, :rate_limit, :via, :ev) ON CONFLICT DO NOTHING",
-        endpoints,
+        ":pagination, :rate_limit, :via, :ev)",
+        [{**row, "i": iid, "ev": ids[_key(ev)]} for row, ev in endpoints],
     )
     _insert(
         c,

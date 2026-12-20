@@ -10,7 +10,7 @@ from xml.etree import ElementTree
 
 import yaml
 
-from atlas.ingest.readers.base import Section, Stanza, Table
+from atlas.ingest.readers.base import TEMPLATE_VAR, Section, Stanza, Table
 
 
 class _Loader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):
@@ -36,11 +36,9 @@ def parse_handlebars_yaml(text: str) -> Any:
     """YAML with handlebars tags: drop block lines and comments, stand in for variables."""
     blank = lambda m: "\n" * m[0].count("\n")  # noqa: E731 - keeps line numbers
     text = re.sub(r"\{\{!--.*?--\}\}|\{\{![^}]*\}\}", blank, text, flags=re.S)
-    lines = [
-        "" if re.fullmatch(r"\s*(\{\{~?\s*([#/^][^}]*|else[^}]*)\}\}\s*)+", line) else line
-        for line in text.split("\n")
-    ]
-    return parse_yaml(re.sub(r"\{\{\{?[^}]*\}?\}\}", "__var__", "\n".join(lines)))
+    # A line of tags only is a block line, or a variable that brings in whole lines of its own.
+    lines = ["" if re.fullmatch(r"\s*(\{\{[^}]*\}\}\s*)+", x) else x for x in text.split("\n")]
+    return parse_yaml(re.sub(r"\{\{\{?[^}]*\}?\}\}", TEMPLATE_VAR, "\n".join(lines)))
 
 
 def parse_toml(text: str) -> Any:

@@ -15,7 +15,7 @@ from atlas.ingest import chronology, heuristics, rules, writer
 from atlas.ingest.discover import Unit, discover
 from atlas.ingest.fetch import FetchedSource, fetch
 from atlas.ingest.fingerprint import fingerprint
-from atlas.ingest.normalise.products import Products, seed
+from atlas.ingest.normalise.products import relink
 from atlas.ingest.readers import read
 from atlas.ingest.records import IntegrationRecord, Scalar
 from atlas.settings import get_settings
@@ -102,7 +102,6 @@ def _ingest_source(
     with writer_engine().begin() as c:
         commit = fetched.roots[0].commit_or_version if len(fetched.roots) == 1 else None
         writer.upsert_source(c, profile, phash, commit)
-        products = Products(c, cfg.products)
         if not reextract:
             stored = c.execute(
                 text(
@@ -121,14 +120,8 @@ def _ingest_source(
                 continue
             if isinstance(result, IntegrationRecord):
                 try:
-                    # Product decisions are committed first, to match what `products` remembers.
                     with writer_engine().begin() as c:
-                        products.conn = c
-                        matches = products.resolve(result.product_hints)
-                    with writer_engine().begin() as c:
-                        outcome = writer.write(
-                            c, run.id, profile, cfg.taxonomy, unit, result, matches
-                        )
+                        outcome = writer.write(c, run.id, profile, cfg.taxonomy, unit, result)
                     counts[outcome] += 1
                     counts[result.layer] += 1
                     continue
@@ -159,8 +152,6 @@ def ingest(
     sources: dict[str, dict] = {}
     request = {"source_ids": source_ids, "reextract": reextract, "limit": limit}
     with trace.run("ingest", request) as run:
-        with writer_engine().begin() as c:
-            seed(c, cfg.products)
         for profile in profiles:
             started = time.perf_counter()
             try:
@@ -193,5 +184,7 @@ def ingest(
                     "commit": roots[0].commit_or_version if len(roots) == 1 else None,
                 }
             )
+        with writer_engine().begin() as c:
+            total["relinked"] = relink(c, cfg.products)
         run.counts = {**total, "sources": sources}
     return RunSummary(run_id=run.id, counts=dict(total), sources=sources)

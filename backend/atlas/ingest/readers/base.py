@@ -7,6 +7,8 @@ from typing import Any
 
 from pydantic import BaseModel
 
+TEMPLATE_VAR = "__var__"  # stands for a template variable in a parsed tree
+
 
 def squash(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()

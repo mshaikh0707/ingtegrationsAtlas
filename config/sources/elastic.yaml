@@ -21,6 +21,11 @@ rules:
        jmespath: "type == 'metrics' && {name: title, description: streams[0].description}"}
     - {role: connector, file: "data_stream/*/manifest.yml", name_from_path: 1, type: log_ingestion,
        jmespath: "type != 'metrics' && {name: title, description: streams[0].description}"}
+  endpoints:   # inputs that declare their request; a bare {{url}} variable is dropped later
+    - {role: connector, file: "data_stream/*/agent/stream/*.yml.hbs", jmespath: "\"request.url\" && @",
+       fields: {url_or_path: "\"request.url\"", method: "\"request.method\""}}
+    - {role: connector, file: "data_stream/*/agent/stream/*.yml.hbs", jmespath: "\"resource.url\" && @",
+       fields: {url_or_path: "\"resource.url\""}}
   field_mappings:
     - {role: mapping, jmespath: "processors[?rename].rename", many: true,
        fields: {source_field: "field", target_field: "target_field"}, target_schema: ECS}

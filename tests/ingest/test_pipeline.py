@@ -1,0 +1,124 @@
+import shutil
+
+import pytest
+from atlas.ingest import pipeline
+from atlas.ingest.fetch import FetchError
+from sqlalchemy import text
+
+SOURCES = ["elastic", "sentinel", "datadog", "splunk_soar"]
+
+
+@pytest.fixture
+def ready(test_db, fetched, monkeypatch):
+    """Fixture files in place of downloads; returns them by source for editing."""
+    files = {s: fetched(s) for s in SOURCES}
+    monkeypatch.setattr(pipeline, "fetch", lambda profile, data_dir: files[profile.id])
+    return files
+
+
+def counts(summary):
+    keys = ("new", "changed", "skipped", "failed", "removed")
+    return {k: v for k, v in summary.counts.items() if k in keys and v}
+
+
+def rows(db, sql):
+    with db.writer_engine().connect() as c:
+        return [tuple(r) for r in c.execute(text(sql))]
+
+
+def test_ingest_then_skip(ready, test_db):
+    assert counts(pipeline.ingest(SOURCES)) == {"new": 12}
+    [(quote,)] = rows(
+        test_db,
+        "SELECT e.quote FROM integration i JOIN evidence e "
+        "ON e.id = (i.field_evidence->>'version')::bigint WHERE i.unit_key = 'packages/okta'",
+    )
+    assert quote.startswith("version:")
+    assert rows(test_db, "SELECT count(*) FROM integration WHERE evidence_id IS NULL") == [(0,)]
+    assert rows(test_db, "SELECT count(*) FROM use_case")[0][0] > 50
+    [(url,)] = rows(
+        test_db,
+        "SELECT e.url FROM integration i JOIN evidence e ON e.id = i.evidence_id "
+        "WHERE i.unit_key = 'Solutions/Okta Single Sign-On'",
+    )
+    assert url.startswith("https://example.com/sentinel/blob/c1/Solutions/Okta%20Single%20Sign-On/")
+    platforms = rows(
+        test_db,
+        "SELECT count(DISTINCT i.source_id) FROM integration i JOIN integration_product ip "
+        "ON ip.integration_id = i.id JOIN product p ON p.id = ip.product_id "
+        "WHERE p.canonical_name = 'Okta'",
+    )
+    assert platforms == [(3,)]
+
+    before = rows(test_db, "SELECT count(*), max(id) FROM evidence")
+    assert counts(pipeline.ingest(SOURCES)) == {"skipped": 12}
+    assert rows(test_db, "SELECT count(*), max(id) FROM evidence") == before
+
+
+def test_one_edit_changes_one_integration(ready, test_db):
+    pipeline.ingest(["elastic"])
+    before = rows(test_db, "SELECT count(*) FROM evidence")
+    unit = ready["elastic"].roots[0].root_dir / "packages" / "okta"
+    manifest = unit / "manifest.yml"
+    manifest.write_text(manifest.read_text("utf-8") + "\n# edited\n", "utf-8")
+    assert counts(pipeline.ingest(["elastic"])) == {"changed": 1, "skipped": 2}
+    assert rows(test_db, "SELECT count(*) FROM evidence") == before  # old rows are replaced
+
+
+def test_a_broken_unit_does_not_stop_the_rest(ready, test_db, monkeypatch):
+    real = pipeline.extract
+
+    def extract(profile, unit):
+        if unit.unit_key.endswith("okta"):
+            raise RuntimeError("boom")
+        return real(profile, unit)
+
+    monkeypatch.setattr(pipeline, "extract", extract)
+    assert counts(pipeline.ingest(["elastic"])) == {"new": 2, "failed": 1}
+    assert rows(test_db, "SELECT unit_key, error FROM integration WHERE status = 'failed'") == [
+        ("packages/okta", "RuntimeError: boom")
+    ]
+    monkeypatch.setattr(pipeline, "extract", real)
+    assert counts(pipeline.ingest(["elastic"])) == {"changed": 1, "skipped": 2}
+
+
+def test_removed_unit_is_marked_and_can_return(ready, test_db, tmp_path):
+    pipeline.ingest(["elastic"])
+    unit = ready["elastic"].roots[0].root_dir / "packages" / "okta"
+    shutil.move(unit, tmp_path / "aside")
+    assert counts(pipeline.ingest(["elastic"])) == {"skipped": 2, "removed": 1}
+    assert counts(pipeline.ingest(["elastic"])) == {"skipped": 2}
+    shutil.move(tmp_path / "aside", unit)
+    assert counts(pipeline.ingest(["elastic"])) == {"changed": 1, "skipped": 2}
+
+
+def test_a_repo_that_failed_to_download_is_not_removed(ready):
+    pipeline.ingest(["splunk_soar"])
+    gone = ready["splunk_soar"].roots.pop(0)
+    ready["splunk_soar"].failures[gone.prefix.rstrip("/")] = "timeout"
+    assert counts(pipeline.ingest(["splunk_soar"])) == {"skipped": 2}
+
+
+def test_one_source_failing_leaves_the_others(ready, monkeypatch):
+    def fetch(profile, data_dir):
+        if profile.id == "elastic":
+            raise FetchError("offline")
+        return ready[profile.id]
+
+    monkeypatch.setattr(pipeline, "fetch", fetch)
+    summary = pipeline.ingest(["elastic", "datadog"])
+    assert summary.sources["elastic"] == {"error": "FetchError: offline"}
+    assert counts(summary) == {"new": 3}
+
+
+def test_unknown_source_is_refused():
+    with pytest.raises(ValueError, match="unknown source: nope"):
+        pipeline.ingest(["nope"])
+
+
+@pytest.mark.network
+def test_real_sources(test_db):
+    summary = pipeline.ingest()
+    assert not summary.counts.get("failed_sources")
+    assert summary.counts["new"] > 2000
+    assert summary.counts["failed"] == 0

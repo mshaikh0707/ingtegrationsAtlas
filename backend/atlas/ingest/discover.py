@@ -1,6 +1,7 @@
 """List the integrations ("units") in a fetched source."""
 
 import os
+import re
 from fnmatch import fnmatchcase
 from pathlib import Path
 
@@ -40,6 +41,15 @@ def _walk(root: Path) -> list[str]:
     return out
 
 
+def _is_template(profile: SourceProfile, folder: Path, files: list[str]) -> bool:
+    return any(
+        re.search(pattern, (folder / f).read_text("utf-8", errors="replace"))
+        for glob, pattern in profile.unit.skip_if.items()
+        for f in files
+        if globs.matches(f, glob)
+    )
+
+
 def discover(profile: SourceProfile, fetched: FetchedSource) -> list[Unit]:
     units: list[Unit] = []
     for root in fetched.roots:
@@ -58,6 +68,8 @@ def discover(profile: SourceProfile, fetched: FetchedSource) -> list[Unit]:
             if profile.unit.include and not any(fnmatchcase(name, p) for p in profile.unit.include):
                 continue
             if any(fnmatchcase(name, p) for p in profile.unit.exclude):
+                continue
+            if _is_template(profile, root.root_dir / folder, files):
                 continue
             roles: dict[str, list[str]] = {}
             for f in files:

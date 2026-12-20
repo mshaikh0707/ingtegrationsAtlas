@@ -35,11 +35,15 @@ The Elastic draft matched the fixtures: `manifest.yml`, `changelog.yml`, `data_s
 
 ## Elastic cannot be checked out on Windows
 
-Some Elastic test files have `:` in their names (for example `packages/kolide/.../check-1__2026-06-02T15:28:49Z.json`). Git for Windows refuses the whole checkout, even when sparse paths exclude those files.
+Some Elastic file names contain `:`. The fetcher therefore never checks out: it reads files from a bare clone, so this now works on Windows too (plan §6.2).
 
-- **Recommended:** run ingestion in the `api` container, which is Linux.
-- **Also works:** list files with `git ls-tree` and read them with `git show`, as was done for these fixtures.
-- **Avoid:** `core.protectNTFS=false`. It turns off a protection against malicious repositories.
+## Found while ingesting everything (20 Dec 2026)
+
+- **Splunk SOAR has three ways to register an action**: `@app.action(...)`, `app.register_action(...)` and `app.action(...)(function)`. The profile reads all three, plus the older JSON manifests.
+- **Unfinished SOAR repos:** 23 repos hold only the untouched connector template ("Example App Name") and are skipped. Another 11 have no code.
+- **SOAR product names** can be generic ("Firewall", "ITM"); the app name is used instead.
+- **Elastic `httpjson` and `cel` inputs** state their request URL when it is fixed. 123 calls in 55 packages are read without a model. Where a template has an if/else with two URLs, only the last is read.
+- **Datadog** lists data types only for tiles that declare them, so some checks have no use cases until deep extraction.
 
 ## Open question: Datadog SaaS integrations
 

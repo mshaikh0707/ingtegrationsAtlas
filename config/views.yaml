@@ -12,6 +12,7 @@ v_integration:
     publisher: Who publishes it.
     products: Array of canonical products it covers.
     evidence_id: Evidence for the integration itself.
+    field_evidence: "Object of evidence ids per descriptive field, e.g. {\"version\": 12}; cite these for version, publisher or description."
 v_use_case:
   description: One row per use case and linked product. Use count(DISTINCT use_case_id) to count.
   columns:

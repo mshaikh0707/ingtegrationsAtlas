@@ -54,19 +54,19 @@ def _selected(path: str, patterns: list[str]) -> bool:
 
 
 def _clone_or_update(repo: str, ref: str, git_dir: Path) -> str:
-    if (git_dir / "HEAD").exists():
+    # A marker file, not a rename, shows the clone finished: Windows may lock a new folder.
+    done = git_dir / "atlas-cloned"
+    if done.exists():
         git(git_dir, "fetch", "-q", "--no-tags", "--filter=blob:none", "origin", f"+{ref}:atlas")
     else:
         remove_tree(git_dir)
-        partial = git_dir.with_name(git_dir.name + ".partial")
-        remove_tree(partial)
-        partial.parent.mkdir(parents=True, exist_ok=True)
+        git_dir.parent.mkdir(parents=True, exist_ok=True)
         clone = ["clone", "-q", "--bare", "--filter=blob:none", "--single-branch", "--no-tags"]
         if ref != "HEAD":
             clone += ["--branch", ref]
-        git(None, *clone, "--", repo, str(partial))
-        git(partial, "update-ref", "refs/heads/atlas", "HEAD")
-        partial.rename(git_dir)
+        git(None, *clone, "--", repo, str(git_dir))
+        git(git_dir, "update-ref", "refs/heads/atlas", "HEAD")
+        done.touch()
     return git(git_dir, "rev-parse", "refs/heads/atlas").decode().strip()
 
 
@@ -121,7 +121,7 @@ def sync_repo(
     if not root.exists():
         index = {}
     for path in index.keys() - files.keys():
-        (root / path).unlink(oids_ok=True)
+        (root / path).unlink(missing_ok=True)
     changed = {p: oid for p, oid in files.items() if index.get(p) != oid}
     # The index goes first: an interrupted run must not believe stale files are current.
     index_path.unlink(missing_ok=True)

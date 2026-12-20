@@ -7,23 +7,41 @@ VAR = "\x00"  # stands for any template variable while parsing
 _TEMPLATES = re.compile(
     r"\$\{[^}]*\}|\{\{[^}]*\}\}|\{[^}/]*\}|<[^>/]+>|%\([^)]*\)[sd]|%[sd]|__var__"
 )
-_CONCAT_PART = re.compile(r"'((?:[^']|'')*)'|\w+\((?:[^()]|\([^()]*\))*\)")
 _VARIABLE_SEGMENT = re.compile(
     r"\d+|[0-9a-fA-F]{16,}|[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
     r"|\d{4}-\d{2}-\d{2}.*|:[A-Za-z_]\w*"
 )
 
 
+def _arguments(text: str) -> list[str]:
+    """Split the arguments of a call whose opening bracket was just read."""
+    args, depth, quoted, start = [], 0, False, 0
+    for i, ch in enumerate(text):
+        if ch == "'":
+            quoted = not quoted
+        elif quoted:
+            continue
+        elif ch == "(":
+            depth += 1
+        elif ch == ")" and depth:
+            depth -= 1
+        elif ch in ",)" and depth == 0:
+            args.append(text[start:i].strip())
+            start = i + 1
+            if ch == ")":
+                break
+    return args
+
+
 def _unwrap_expression(text: str) -> str:
     """Template expressions such as [concat(parameters('x'), '/api')]: join the literal parts."""
     if not re.fullmatch(r"\[+.*\]", text, re.DOTALL):
         return text
-    found = re.search(r"concat\((.*)\)", text, re.DOTALL)
-    if not found:
+    _, call, rest = text.partition("concat(")
+    if not call:
         return VAR
-    return "".join(
-        VAR if m[1] is None else m[1].replace("''", "'") for m in _CONCAT_PART.finditer(found[1])
-    )
+    parts = [a[1:-1].replace("''", "'") if a[:1] == "'" else VAR for a in _arguments(rest)]
+    return re.sub(f"{VAR}+", VAR, "".join(parts))
 
 
 def normalise_endpoint(method: str | None, url_or_path: str) -> tuple[str | None, str | None, str]:

@@ -1,6 +1,8 @@
 """Find the lines that prove a value."""
 
-from atlas.ingest.readers.base import ReadResult, json_escaped, squash
+import re
+
+from atlas.ingest.readers.base import TEMPLATE_VAR, ReadResult, json_escaped, squash
 
 RECORD_SPAN = 12  # fields of one record sit within this many lines of each other
 
@@ -10,9 +12,17 @@ def _needles(value: str) -> list[str]:
     return [n for n in dict.fromkeys((plain, squash(json_escaped(value)))) if n]
 
 
+def _contains(line: str, needle: str) -> bool:
+    if TEMPLATE_VAR not in needle:
+        return needle in line
+    # Variables were replaced while parsing, so match the text around them.
+    pieces = [re.escape(p) for p in needle.split(TEMPLATE_VAR)]
+    return any(pieces) and re.search(r"\{\{.*?\}\}".join(pieces), line) is not None
+
+
 def _find(lines: list[str], needles: list[str], near_key: str | None) -> int | None:
     for i, line in enumerate(lines):
-        if (near_key is None or near_key in line) and any(n in line for n in needles):
+        if (near_key is None or near_key in line) and any(_contains(line, n) for n in needles):
             return i + 1
     return None
 
@@ -45,7 +55,7 @@ def locate_record(rr: ReadResult, fields: dict[str, str]) -> tuple[int, int, str
         found = [
             i + 1
             for i, line in enumerate(rr.squashed)
-            if key in line and any(n in line for n in needles)
+            if key in line and any(_contains(line, n) for n in needles)
         ]
         if not found:
             key, value = next(iter(fields.items()))

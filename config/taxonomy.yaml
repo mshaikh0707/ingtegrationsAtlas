@@ -1,12 +1,12 @@
 types:
   log_ingestion:           {category: SIEM, keywords: [log, logs, event, events, audit, ingest, collect, input, data connector, stream]}
-  alert_ingestion:         {category: SIEM, keywords: [alert, alerts, detection, detections, incident fetch, fetch incidents]}
+  alert_ingestion:         {category: SIEM, keywords: [alert, alerts, on poll, detection, detections, incident fetch, fetch incidents]}
   threat_intel_ingestion:  {category: SIEM, keywords: [indicator, ioc, threat intel, feed]}
   asset_inventory:         {category: SIEM, keywords: [asset, inventory, device list, hosts list]}
   vulnerability_ingestion: {category: SIEM, keywords: [vulnerability, vulnerabilities, scan results, findings]}
-  alert_enrichment:        {category: SOAR, keywords: [get, lookup, enrich, reputation, details, search, query, list]}
-  incident_response:       {category: SOAR, keywords: [isolate, contain, block, quarantine, disable, kill, reset, delete, remove]}
-  case_management:         {category: SOAR, keywords: [ticket, case, incident create, update incident, comment]}
+  alert_enrichment:        {category: SOAR, keywords: [get, lookup, enrich, reputation, details, search, query, list, detonate, hunt, geolocate, whois, decode, find, check, analyze, scan, fetch, run query, describe, retrieve, download, report]}
+  incident_response:       {category: SOAR, keywords: [isolate, contain, block, quarantine, disable, kill, reset, delete, remove, unblock, unquarantine, unisolate, release, terminate, stop, restore, revoke, shutdown, allow]}
+  case_management:         {category: SOAR, keywords: [ticket, case, incident create, update incident, comment, issue, note, message, email, notify, post]}
   identity_management:     {category: SOAR, keywords: [user, group, password, mfa, session]}
   metrics_collection:      {category: Observability, keywords: [metric, metrics, gauge, counter, service check, performance]}
   other:                   {category: null, keywords: []}
@@ -20,7 +20,7 @@ actions:
   disable_user:    [disable user, suspend user, deactivate user]
   reset_password:  [reset password, force password reset, expire password]
   kill_process:    [kill process, terminate process]
-  run_scan:        [run scan, start scan, on-demand scan, scan host]
+  run_scan:        [run scan, start scan, on-demand scan, scan host, scan endpoint, scan device]
 vocab:
   auth:       [api_key, basic, bearer_token, oauth2_client_credentials, oauth2_auth_code, jwt, aws_sigv4, azure_ad, none, other, unknown]
   pagination: [none, offset, page, cursor, link_header, next_url, time_window, unknown]
