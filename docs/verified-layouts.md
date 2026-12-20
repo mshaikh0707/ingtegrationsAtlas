@@ -1,0 +1,46 @@
+# Verified source layouts (T07)
+
+Checked on 20 Dec 2026 against the live repositories. Splunk add-ons are **not verified**: the Splunkbase downloads (H2) are still missing.
+
+| Source | Commit | Units found | Fixtures |
+|---|---|---|---|
+| Elastic | `2719e5ef` | 525 folders in `packages/` | okta, sentinel_one, jamf_pro |
+| Microsoft Sentinel | `718b23c` | 616 entries in `Solutions/` | Okta Single Sign-On, SentinelOne, Cloudflare |
+| Datadog core | `881d4fa` | 353 folders with `manifest.json` | jamf_pro, tenable, palo_alto_panorama |
+| Datadog extras | `567afe8` | 257 folders with `manifest.json` | none |
+| Splunk SOAR | per repo | 545 public repos, including archived ones | okta, sentinelone, crowdstrikeoauth |
+
+That is about 2,300 units before filtering, so the 1,000+ catalog target is realistic.
+
+Fixtures leave out images, dashboards, workbooks, deployment packages, test data and files over 200 KB. Each has a `fixture_meta.json` with its repo, path and commit.
+
+## Changes needed in the profiles (for T13)
+
+| # | Source | Draft assumption | What is really there | Fix |
+|---|---|---|---|---|
+| 1 | Splunk SOAR | Every connector has a JSON manifest at the repo root | `crowdstrikeoauth` uses the newer SDK layout: `pyproject.toml` plus `src/actions/*.py`, with no root JSON | Drop `require: ["*.json"]`. Add `pyproject.toml` as a manifest and `src/**/*.py` as code. Read actions with a regex on `@app.action(...)` |
+| 2 | Splunk SOAR | `name` is always given | SDK actions may leave out `name=` (for example `assign_hosts.py`), so it has to come from the function name | Regex must fall back to the `def` name |
+| 3 | Splunk SOAR | All repos are current | `crowdstrike` is archived and replaced by `crowdstrikeoauth` | Skip archived repos in the `git_org` fetcher, or the product is counted twice |
+| 4 | Datadog | Focus products are in `integrations-core` | By folder name, only Jamf Pro, Tenable and Palo Alto Panorama match in core, and Zscaler in extras. Okta, CrowdStrike, SentinelOne, GitHub and Cloudflare have no folder in either | Add a `datadog_saas` docs profile, or accept thin focus-product coverage. See the open question below |
+| 5 | Datadog | Name, version and description are top-level keys | Manifest v2 keeps them under `tile` (`tile.title`, `tile.description`, `tile.classifier_tags`) and has no version | Rules for `tile.*`; take the version from the changelog |
+| 6 | Datadog | Changelog headings look like `## 1.2.3 - date` | `## 3.2.0 / 2025-11-26 / Agent 7.74.0` | The `markdown_headings` regex in plan §6.4 must also accept `/` before the date |
+| 7 | Sentinel | The folder is `Data/` | Okta's is `data/` (lower case) | List both; globs are case-sensitive on Linux |
+| 8 | Sentinel | Release-note dates are ISO | The column is `DD-MM-YYYY` | The `markdown_table` parser needs a date format setting. Guessing would swap days and months |
+| 9 | Sentinel | Every connector file is one use case | `Data Connectors/` also holds tables, data collection rules, polling settings and deployment templates | Only files with `properties.connectorUiConfig.title` or a top-level `title` are use cases |
+| 10 | Sentinel | Endpoints need the LLM | Codeless connectors state them in polling files: `[].properties.request` has `apiEndpoint`, `httpMethod`, `retryCount` and `rateLimitQPS` | Add an `endpoints` rule. `apiEndpoint` can be an ARM `concat(...)` expression, so endpoint normalisation must handle that |
+| 11 | Sentinel | `version` from either manifest | SentinelOne has both `SolutionVersion: 1.0.1` and `version: 3.2.3`; the second matches the release notes | Use `version` from `SolutionMetadata.json` first |
+| 12 | Sentinel | Old connectors are gone | Titles include `[DEPRECATED] ...` | Keep them, but decide whether they count as use cases |
+
+The Elastic draft matched the fixtures: `manifest.yml`, `changelog.yml`, `data_stream/*/manifest.yml`, and `rename` processors in the ingest pipelines. The comments inside `.yml.hbs` files (`{{! ... }}`) must also be removed before parsing.
+
+## Elastic cannot be checked out on Windows
+
+Some Elastic test files have `:` in their names (for example `packages/kolide/.../check-1__2026-06-02T15:28:49Z.json`). Git for Windows refuses the whole checkout, even when sparse paths exclude those files.
+
+- **Recommended:** run ingestion in the `api` container, which is Linux.
+- **Also works:** list files with `git ls-tree` and read them with `git show`, as was done for these fixtures.
+- **Avoid:** `core.protectNTFS=false`. It turns off a protection against malicious repositories.
+
+## Open question: Datadog SaaS integrations
+
+`owner: saas-integrations` appears in the Jamf Pro manifest, so some SaaS integrations do live in `integrations-core`. Okta, CrowdStrike and similar products are missing from both repos. Their public documentation pages are the likely source, but that has not been checked yet.

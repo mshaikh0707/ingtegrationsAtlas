@@ -1,0 +1,134 @@
+v_integration:
+  description: One row per indexed integration.
+  columns:
+    integration_id: Id of the integration; use it with get_integration.
+    platform: Platform the integration is built for.
+    source_id: Source profile it was read from.
+    name: Display name.
+    version: Latest indexed version.
+    layer: "'catalog' (listed without an LLM) or 'deep' (fully extracted)."
+    url: Link to the integration at the indexed commit.
+    categories: Categories declared by its manifest (free text, not SIEM/SOAR/Observability).
+    publisher: Who publishes it.
+    products: Array of canonical products it covers.
+    evidence_id: Evidence for the integration itself.
+v_use_case:
+  description: One row per use case and linked product. Use count(DISTINCT use_case_id) to count.
+  columns:
+    use_case_id: Id of the use case.
+    integration_id: Integration that implements it.
+    platform: Platform name.
+    integration: Integration name.
+    product: Canonical product; NULL when not resolved.
+    raw_name: The real command, action, data stream or input name.
+    name: Readable name.
+    type: Use-case type from the taxonomy.
+    action: Canonical response action such as isolate_host; NULL when none applies.
+    category: SIEM, SOAR or Observability.
+    data_objects: Array of the kinds of data it reads or changes.
+    version_added: Integration version that added it.
+    date_added: Date it was added.
+    date_source: "How the date is known: changelog, git, package or inferred."
+    layer: "'catalog' or 'deep'."
+    evidence_id: Evidence for the use case.
+v_endpoint:
+  description: One row per API endpoint called by an integration, with that integration's error handling.
+  columns:
+    endpoint_id: Id of the endpoint.
+    integration_id: Integration that calls it.
+    platform: Platform name.
+    integration: Integration name.
+    products: Array of canonical products.
+    method: HTTP method; NULL when unknown.
+    host: API host; NULL when configurable.
+    path_template: Path with variable parts written as {id}.
+    auth: Authentication type.
+    pagination: Paging style.
+    rate_limit: "Rate-limit handling; none_found means the code was read and has none."
+    use_cases: Array of raw names of the use cases that call it.
+    has_retry: Whether the integration retries; NULL means unknown, not false.
+    backoff: Backoff style.
+    handles_429: Whether it handles HTTP 429; NULL means unknown.
+    logs_errors: Whether it logs errors; NULL means unknown.
+    evidence_id: Evidence for the endpoint.
+    error_handling_evidence_id: Evidence for the retry, backoff and logging columns.
+v_field_mapping:
+  description: One row per field mapping and linked product.
+  columns:
+    mapping_id: Id of the mapping.
+    platform: Platform name.
+    integration: Integration name.
+    product: Canonical product.
+    source_field: Field name in the product's data.
+    target_field: Field name it becomes on the platform.
+    target_schema: Schema of the target field, such as CIM, ECS, OCSF or ASIM.
+    transform: How the value changes, if it does.
+    use_case: Raw name of the use case it belongs to.
+    evidence_id: Evidence for the mapping.
+v_permission:
+  description: One row per permission an integration says it needs, and linked product.
+  columns:
+    permission_id: Id of the permission row.
+    platform: Platform name.
+    integration: Integration name.
+    product: Canonical product.
+    use_case: Raw name of the use case that needs it; NULL when it applies to all.
+    scope_or_role: API scope or role.
+    evidence_id: Evidence for the permission.
+v_licence:
+  description: Licence facts per product, either a feature or a use-case requirement.
+  columns:
+    product: Canonical product.
+    kind: "'feature' (which editions include it) or 'requirement' (what a use case needs)."
+    name: Feature name, or the action or use-case type of the requirement.
+    free_trial: "yes, no or unknown; features only."
+    nfr: Not-for-resale edition, yes, no or unknown; features only.
+    licensed: "yes, no or unknown; features only."
+    min_tier: Cheapest edition that covers it.
+    use_case_type: Use-case type; requirements only.
+    access: How easy the licence is to get; requirements only.
+    evidence_id: Evidence for the licence fact.
+v_coverage:
+  description: One row per product, platform and category, with counts.
+  columns:
+    product: Canonical product.
+    is_focus: Whether it is a focus product with deep extraction.
+    platform: Platform name.
+    category: SIEM, SOAR or Observability; NULL when no use case is known.
+    integrations: Number of integrations.
+    use_cases: Number of use cases.
+    evidence_id: One example evidence id behind the counts.
+v_chronology:
+  description: Use cases in the order they were added, per product and platform.
+  columns:
+    product: Canonical product.
+    platform: Platform name.
+    integration: Integration name.
+    raw_name: The real command, action, data stream or input name.
+    name: Readable name.
+    type: Use-case type.
+    action: Canonical response action.
+    category: SIEM, SOAR or Observability.
+    version_added: Version that added it.
+    date_added: Date it was added.
+    date_source: "How the date is known: changelog, git, package or inferred."
+    evidence_id: Evidence for the use case.
+v_priority:
+  description: P1, P2 or P3 per product and use case. Has no evidence id; use the priorities tool to cite.
+  columns:
+    product: Canonical product.
+    use_case_type: Use-case type.
+    action: Canonical response action; NULL when none applies.
+    score: Score from 0 to 1.
+    tier: P1, P2 or P3.
+    components: The parts of the score (coverage, maturity, licence, depth) and weights.
+    computed_at: When it was computed.
+v_change:
+  description: Integrations that were new, changed or removed in an ingest run.
+  columns:
+    at: When the change was seen.
+    change: new, changed or removed.
+    detail: What changed.
+    platform: Platform name.
+    integration: Integration name.
+    run_id: Ingest run that saw it.

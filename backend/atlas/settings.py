@@ -1,0 +1,26 @@
+"""Process settings from the environment and `.env`."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from dotenv import load_dotenv
+from pydantic import Field
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    database_url: str = "postgresql+psycopg://atlas:atlas@localhost:5433/atlas"
+    agent_database_url: str = Field(
+        "postgresql+psycopg://atlas_agent:atlas_agent@localhost:5433/atlas",
+        validation_alias="ATLAS_AGENT_DATABASE_URL",
+    )
+    config_dir: Path = Field(Path("config"), validation_alias="ATLAS_CONFIG_DIR")
+    data_dir: Path = Field(Path("data"), validation_alias="ATLAS_DATA_DIR")
+    log_level: str = "INFO"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    # Provider keys must reach os.environ too, because the LLM library reads them there.
+    load_dotenv(".env")
+    return Settings()

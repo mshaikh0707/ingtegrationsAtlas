@@ -1,0 +1,18 @@
+id: splunk_addons
+platform: Splunk
+default_categories: [SIEM]
+fetch: {mode: archive_dir, path: splunk}
+unit: {glob: "*"}                  # one unpacked add-on folder per package
+roles:
+  manifest:  ["app.manifest", "default/app.conf"]
+  connector: ["default/inputs.conf", "README/inputs.conf.spec"]
+  mapping:   ["default/props.conf", "default/transforms.conf", "default/eventtypes.conf", "default/tags.conf"]
+  code:      ["bin/**/*.py"]
+  docs:      ["README*", "README/**"]
+rules:
+  version:   [{role: manifest, conf: {stanza: "launcher|id", key: "version"}}]
+  name:      [{role: manifest, conf: {stanza: "ui|package", key: "label|id"}}]
+  use_cases: [{role: connector, conf: {stanza: ".+", key: "^(index|sourcetype|interval)$"}, type: log_ingestion}]
+  field_mappings:
+    - {role: mapping, conf: {stanza: ".+", key: "^FIELDALIAS-.+", value: "(?P<source_field>\\S+)\\s+(?:AS|ASNEW)\\s+(?P<target_field>\\S+)"}, target_schema: CIM}
+llm: {hint: "A Splunk technology add-on: modular inputs ingest data; props/transforms map fields to the CIM; eventtypes and tags map to CIM data models."}

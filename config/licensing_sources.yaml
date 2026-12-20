@@ -1,0 +1,5 @@
+# 1-5 public URLs per focus product, filled in T21. Shape:
+# <canonical product name>:
+#   - {url: "https://...", kind: api_permissions}
+#   - {url: "https://...", kind: licence}
+{}

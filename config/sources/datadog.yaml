@@ -1,0 +1,17 @@
+id: datadog
+platform: Datadog
+default_categories: [Observability]
+fetch:
+  mode: git_org
+  repos:
+    - https://github.com/DataDog/integrations-core
+    - https://github.com/DataDog/integrations-extras
+unit: {glob: "*", require: ["manifest.json"]}
+roles:
+  manifest:  ["manifest.json"]
+  metrics:   ["metadata.csv"]
+  changelog: ["CHANGELOG.md"]
+  docs:      ["README.md"]
+  code:      ["datadog_checks/**/*.py"]
+changelog: {role: changelog, format: markdown_headings}
+llm: {hint: "A Datadog Agent check: collects metrics, logs and service checks from a product."}

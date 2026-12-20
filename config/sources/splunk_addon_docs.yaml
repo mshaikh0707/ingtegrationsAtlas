@@ -1,0 +1,5 @@
+id: splunk_addon_docs
+platform: Splunk
+default_categories: [SIEM]
+fetch: {mode: http_docs, urls: []}   # add-on doc pages, filled once the add-ons are chosen (T13)
+depth: {deep_if: none}

@@ -1,0 +1,23 @@
+focus:
+  - {name: Okta, vendor: Okta, aliases: [okta, okta identity cloud, okta sso]}
+  - {name: CrowdStrike Falcon, vendor: CrowdStrike, aliases: [crowdstrike, falcon, cs falcon, crowdstrike falcon]}
+  - {name: SentinelOne, vendor: SentinelOne, aliases: [sentinelone, sentinel one, s1]}
+  - {name: Microsoft Defender for Endpoint, vendor: Microsoft, aliases: [defender for endpoint, mde, microsoft defender atp, windows defender atp]}
+  - {name: Microsoft Entra ID, vendor: Microsoft, aliases: [entra id, azure active directory, azure ad, aad]}
+  - {name: Palo Alto Networks Firewall, vendor: Palo Alto Networks, aliases: [pan-os, palo alto, palo alto networks, pan firewall]}
+  - {name: Zscaler Internet Access, vendor: Zscaler, aliases: [zscaler, zia]}
+  - {name: Cisco Umbrella, vendor: Cisco, aliases: [umbrella, opendns]}
+  - {name: AWS CloudTrail, vendor: Amazon, aliases: [cloudtrail, aws cloudtrail]}
+  - {name: Google Workspace, vendor: Google, aliases: [g suite, gsuite, google workspace]}
+  - {name: GitHub, vendor: GitHub, aliases: [github, github enterprise]}
+  - {name: Proofpoint TAP, vendor: Proofpoint, aliases: [proofpoint, proofpoint tap]}
+  - {name: Mimecast, vendor: Mimecast, aliases: [mimecast]}
+  - {name: Netskope, vendor: Netskope, aliases: [netskope]}
+  - {name: Cloudflare, vendor: Cloudflare, aliases: [cloudflare]}
+  - {name: Jamf Pro, vendor: Jamf, aliases: [jamf, jamf pro]}
+  - {name: Tenable, vendor: Tenable, aliases: [tenable, tenable.io, tenable.sc, nessus]}
+  - {name: Qualys, vendor: Qualys, aliases: [qualys, qualys vmdr]}
+  - {name: ServiceNow, vendor: ServiceNow, aliases: [servicenow, service now]}
+  - {name: VirusTotal, vendor: Google, aliases: [virustotal, virus total]}
+fuzzy: {merge_at: 92, ask_llm_from: 75}
+strip_words: [app, addon, add-on, add on, connector, integration, pack, solution, ta, plugin, for, splunk, sentinel, elastic, datadog, soar]

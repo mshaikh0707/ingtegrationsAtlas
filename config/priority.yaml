@@ -1,0 +1,3 @@
+weights: {coverage: 0.40, maturity: 0.25, licence: 0.20, depth: 0.15}
+licence_access: {free_trial: 1.0, base: 1.0, licensed: 0.75, add_on: 0.4, enterprise_only: 0.2, unknown: 0.5}
+tiers: {p1_top_fraction: 0.3334, p2_top_fraction: 0.6667}

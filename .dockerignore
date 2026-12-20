@@ -1,0 +1,6 @@
+.env
+.venv
+data
+frontend/node_modules
+frontend/dist
+*.pdf

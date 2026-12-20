@@ -1,0 +1,1647 @@
+# IntegrationAtlas: Technical implementation plan
+
+*Crest Data Hackathon 2.0 · 20 to 24 Dec 2026 · v2 (technical)*
+
+This is the build spec for coding agents and developers. Use it with:
+- `docs/prd.md`: what and why (export of *IntegrationAtlas: PRD v2*)
+- `docs/hld-lld.md`: design and rationale (export of *IntegrationAtlas: HLD and LLD v2*)
+- `docs/architecture.md`: the one-page note
+
+**Amended 20 Dec 2026** after review, before any code was written. The changes are marked *(amended)* in §2, §4.1, §4.2, §4.5, §5.2, §6.2, §6.5, §6.8, §7.2, §7.4, §7.5, T15, T16, T25 and §10.
+
+If this plan and the HLD/LLD disagree on a contract (a model, table, tool or endpoint), **this plan wins**. Update the HLD/LLD afterwards.
+
+---
+
+## 0. Status: blockers and deferred questions
+
+**No open question blocks starting to code.** Start with Phase 0 now. The items below are human actions or inputs that specific tasks need later. Each has a default, so work does not stop.
+
+### Needed from the team (not code)
+
+| # | Item | Needed by | If not ready |
+|---|---|---|---|
+| H1 | Hosted LLM API key + chosen model ids in `.env` / `config/models.yaml` | T05 smoke test, T18 extraction, T25 agent | Develop on Ollama; extraction and answer quality will be lower until the key arrives |
+| H2 | Download the focus Splunk add-ons from Splunkbase (free account) into `data/splunk/` (one `.tgz`/`.spl` per add-on) | T07, T13 (Splunk profile) | Build and test the other 4 sources; Splunk joins when files land |
+| H3 | `GITHUB_TOKEN` (read-only, public repos) | T08 `git_org` fetch for Splunk SOAR | Unauthenticated GitHub API calls are rate-limited; listing may fail partway |
+| H4 | Ollama installed with one tool-capable model pulled (e.g. `qwen2.5:14b` or `llama3.1:8b`) | T05 local smoke test | Hosted model only; local-model support is untested |
+| H5 | 15–25 GB free disk for partial clones | T07, T08 | Narrow `sparse_paths` / `include` filters |
+
+### Deferred decisions (defaults are in this plan; change later through config)
+
+| ID | Question | Default used now | Changes |
+|---|---|---|---|
+| D3 | Catalog width | Every unit under each profile's paths | `config/sources/*.yaml` |
+| D4 | Focus products | The 20 products in §4.3 | `config/products.yaml` |
+| D5 | Model per role | §4.5 | `config/models.yaml` |
+| D6 | Taxonomy and priority weights | §4.4 and §6.9 | `config/taxonomy.yaml`, `config/priority.yaml` |
+| D7 | Submission time / hosted URL | Local Docker demo | — |
+| — | Work-stream owners | Unassigned | §10 |
+
+---
+
+## 1. Rules for every coding session
+
+Copy this section into `AGENTS.md` (or `CLAUDE.md`) at the repo root.
+
+1. **No platform or product names in `backend/`.** Platforms live in `config/sources/*.yaml`; products in `config/products.yaml`. Test `tests/test_no_platform_names.py` enforces this.
+2. **Evidence or it does not exist.** Every stored fact has an `evidence_id`. Every agent claim cites one. Never store an LLM value whose quote is not in the cited file.
+3. **Contracts are in this file (§4–§7).** Do not change a model, table, view, tool or endpoint without updating this file in the same change.
+4. **One task at a time** (§9). A task is done when its "Done when" tests pass and `make check` (ruff + pytest) is green.
+5. **No network in unit tests.** Use `tests/fixtures/`. Network tests are marked `@pytest.mark.network` and skipped by default.
+6. **Every LLM call goes through `atlas.llm`.** No direct provider SDK imports elsewhere.
+7. **Ingestion never imports from `atlas.agent`, and the agent never writes to fact tables.** The agent connects with the read-only `ATLAS_AGENT_DATABASE_URL`.
+8. **Unknown is a valid value.** Use `unknown` / `none_found` / `null`. Never guess.
+9. Write Python 3.12 with type hints, Pydantic v2 models, SQLAlchemy 2 Core or ORM, and `logging` (no prints in library code).
+
+---
+
+## 2. Tooling and conventions
+
+| Item | Choice |
+|---|---|
+| Python | 3.12, managed with **uv** (`uv sync`, `uv run`) |
+| Lint / format | ruff (`ruff check`, `ruff format`), line length 100 |
+| Types | Type hints everywhere; mypy optional (not a gate) |
+| Tests | pytest; `tests/` mirrors `backend/atlas/`; markers `network`, `llm`, `db` |
+| DB in tests | The docker compose `db` service; tests use database `atlas_test`, created by a fixture |
+| Front end | Node 20, Vite + React + TypeScript, Tailwind, TanStack Query, react-markdown |
+| Containers | `pgvector/pgvector:pg16` for Postgres; `api` (uvicorn); `web` (vite preview or nginx) |
+| Embeddings | **fastembed** with `BAAI/bge-small-en-v1.5` (384 dims, ONNX, no PyTorch) |
+| LLM | **LiteLLM** (library mode) wrapped by `atlas.llm` |
+| HTML to text | trafilatura |
+| Fuzzy matching | rapidfuzz |
+| JSON queries | jmespath |
+| YAML | PyYAML (`safe_load`), ruamel not needed |
+
+### Commands (Makefile)
+
+```text
+make setup      # uv sync; npm ci in frontend
+make up         # docker compose up -d db
+make migrate    # uv run alembic upgrade head
+make check      # ruff check + ruff format --check + pytest -m "not network and not llm"
+make test-all   # all tests incl. network and llm
+make serve      # uv run atlas serve  (FastAPI on :8010)
+make web        # cd frontend && npm run dev (:5173)
+```
+
+### Environment (`.env.example`)
+
+*(amended)* The database is published on 5433 and the API on 8010, so they do not clash with other local servers.
+
+```dotenv
+DATABASE_URL=postgresql+psycopg://atlas:atlas@localhost:5433/atlas
+ATLAS_AGENT_DATABASE_URL=postgresql+psycopg://atlas_agent:atlas_agent@localhost:5433/atlas
+ATLAS_CONFIG_DIR=./config
+ATLAS_DATA_DIR=./data            # clones, archives, snapshots
+ANTHROPIC_API_KEY=               # or OPENAI_API_KEY etc., as LiteLLM expects
+OLLAMA_API_BASE=http://localhost:11434
+GITHUB_TOKEN=
+LOG_LEVEL=INFO
+```
+
+---
+
+## 3. Repository layout
+
+```text
+integrationatlas/
+  AGENTS.md                      # §1
+  plan.md                        # this file
+  Makefile  pyproject.toml  uv.lock  docker-compose.yml  .env.example
+  docs/  prd.md  hld-lld.md  architecture.md  verified-layouts.md (T07)
+  config/
+    sources/  sentinel.yaml  splunk_addons.yaml  splunk_addon_docs.yaml  elastic.yaml
+              datadog.yaml  splunk_soar.yaml  vendor_licensing.yaml
+    products.yaml  taxonomy.yaml  licensing_sources.yaml  models.yaml
+    priority.yaml  views.yaml
+  backend/atlas/
+    __init__.py  settings.py  cli.py  trace.py
+    config/      models.py  loader.py                       # §4
+    ingest/
+      fetch/     base.py  git.py  git_org.py  archive.py  http_docs.py
+      discover.py  fingerprint.py
+      readers/   base.py  json_.py  yaml_.py  toml_.py  conf.py  markdown.py
+                 csv_.py  xml_.py  text.py  locate.py
+      rules.py  heuristics.py  trim.py  extract.py  prompts.py
+      normalise/ products.py  taxonomy.py  endpoints.py
+      licensing.py  chronology.py  records.py  writer.py  pipeline.py
+    store/       db.py  models.py  views.sql  search.py
+    derive/      priority.py  coverage.py  changes.py
+    llm/         gateway.py  embed.py  cost.py  cache.py
+    agent/       tools.py  args.py  loop.py  citations.py  prompts.py  sessions.py  brief.py
+    api/         app.py  schemas.py  routes_*.py
+    eval/        extraction.py  answers.py  report.py
+  migrations/    (alembic)
+  frontend/      src/{pages,components,api}/...
+  eval/          gold/extraction/*.json  gold/products.json  questions.yaml  report.md
+  tests/         fixtures/<source_id>/<unit>/...  test_*.py
+  data/          (git-ignored) repos/  archives/  snapshots/  splunk/
+```
+
+---
+
+## 4. Config contracts
+
+All config models live in `atlas/config/models.py`. `atlas config check` validates every file.
+
+### 4.1 Source profile (`config/sources/<id>.yaml`)
+
+```python
+# atlas/config/models.py
+from typing import Literal
+from pydantic import BaseModel, Field
+
+Role = str  # free text; common: manifest, connector, playbook, mapping, changelog, docs, code, metrics, other
+
+class DocUrl(BaseModel):
+    url: str
+    product: str | None = None        # canonical product name, for licensing docs
+    kind: Literal["licence", "api_permissions", "addon_doc", "other"] = "other"
+
+class FetchSpec(BaseModel):
+    mode: Literal["git", "git_org", "archive_dir", "http_docs"]
+    repo: str | None = None            # git
+    org: str | None = None             # git_org: GitHub organisation
+    repo_filter: str | None = None     # git_org: regex on repo name
+    repos: list[str] = []              # explicit repo URLs (alternative to org listing)
+    ref: str = "HEAD"
+    sparse_paths: list[str] = []       # git: sparse-checkout paths (no-cone patterns)
+    path: str | None = None            # archive_dir: folder under ATLAS_DATA_DIR
+    urls: list[DocUrl] = []            # http_docs
+    api_base: str | None = None        # git_org: API root for listing repos (amended)
+
+class NameRule(BaseModel):
+    from_: Literal["path", "rule"] = Field("path", alias="from")
+    part: int = -1                     # path component index
+
+class UnitSpec(BaseModel):
+    glob: str = "."                    # relative to source root; "." = whole repo is one unit
+    require: list[str] = []            # glob(s) that must exist inside the unit
+    include: list[str] = []            # fnmatch on unit name; empty = all
+    exclude: list[str] = []
+    name: NameRule = NameRule()
+    link: str | None = None            # "{repo_web}/blob/{commit}/{path}#L{start}-L{end}"
+
+class ConfSelector(BaseModel):
+    stanza: str = ".*"                 # regex on stanza name
+    key: str                           # regex on key
+    value: str | None = None           # optional regex on value with named groups
+
+class TableSelector(BaseModel):
+    heading: str | None = None         # regex on the section heading containing the table
+    columns: dict[str, int]            # field -> column index
+
+class Selector(BaseModel):
+    role: Role
+    jmespath: str | None = None        # JSON / YAML / TOML
+    regex: str | None = None           # text; named groups become fields
+    conf: ConfSelector | None = None   # .conf / .ini / .spec
+    table: TableSelector | None = None # Markdown tables
+    fields: dict[str, str] = {}        # record field -> jmespath relative to each selected item
+    many: bool = False                 # selection is a list of records
+    type: str | None = None            # use-case type hint (taxonomy key)
+    action: str | None = None
+    category: Literal["SIEM", "SOAR", "Observability"] | None = None
+    target_schema: str | None = None   # for field_mappings (CIM, ECS, ...)
+
+class ChangelogSpec(BaseModel):
+    role: Role = "changelog"
+    format: Literal["markdown_table", "markdown_headings", "yaml_list",
+                    "keep_a_changelog", "release_notes_dir"]
+    columns: dict[str, int] = {}       # markdown_table: version, date, notes
+    version_key: str = "version"       # yaml_list
+    date_key: str = "date"
+    notes_key: str = "changes"
+    filename_version: str | None = None  # release_notes_dir: regex with group 'version'
+
+ScalarField = Literal["name", "version", "publisher", "description", "categories", "product_hint"]
+ListField = Literal["use_cases", "endpoints", "field_mappings", "permissions"]
+
+class LLMSpec(BaseModel):
+    hint: str = ""
+    roles: list[Role] = ["connector", "playbook", "mapping", "docs", "code"]
+
+class DepthSpec(BaseModel):
+    deep_if: Literal["all", "none", "focus_product"] | list[str] = "focus_product"
+
+class SourceProfile(BaseModel):
+    id: str
+    platform: str
+    default_categories: list[Literal["SIEM", "SOAR", "Observability"]]
+    fetch: FetchSpec
+    unit: UnitSpec = UnitSpec()
+    roles: dict[Role, list[str]] = {}  # role -> globs relative to unit root; first match wins
+    rules: dict[str, list[Selector]] = {}   # keys: ScalarField | ListField
+    changelog: ChangelogSpec | None = None
+    llm: LLMSpec = LLMSpec()
+    depth: DepthSpec = DepthSpec()
+    max_file_bytes: int = 2_000_000
+```
+
+**Rule semantics.**
+- Scalar fields: the first selector that yields a non-empty value wins.
+- List fields: results from all selectors are appended.
+- A jmespath result that is a list with `many: true` gives one record per element; `fields` maps record attributes using jmespath relative to that element.
+- `regex` runs over the file text with `re.MULTILINE`; each match is one record, named groups are fields.
+- Evidence for a rule value is found by `readers.locate` (§6.3).
+
+### 4.2 Draft profiles
+
+These are starting points. **T07 verifies every path and key against the real repos** and records the results in `docs/verified-layouts.md`; T13 then corrects the profiles.
+
+```yaml
+# config/sources/elastic.yaml
+id: elastic
+platform: Elastic
+default_categories: [SIEM]
+fetch: {mode: git, repo: https://github.com/elastic/integrations, ref: main, sparse_paths: ["/packages/"]}
+unit: {glob: "packages/*", require: ["manifest.yml"]}
+roles:
+  manifest:  ["manifest.yml"]
+  changelog: ["changelog.yml"]
+  connector: ["data_stream/*/manifest.yml", "data_stream/*/agent/stream/*.yml.hbs"]
+  mapping:   ["data_stream/*/elasticsearch/ingest_pipeline/*.yml"]
+  docs:      ["docs/README.md", "_dev/build/docs/README.md"]
+  other:     ["**/*"]
+rules:
+  name:        [{role: manifest, jmespath: "title"}]
+  version:     [{role: manifest, jmespath: "version"}]
+  description: [{role: manifest, jmespath: "description"}]
+  categories:  [{role: manifest, jmespath: "categories"}]
+  product_hint: [{role: manifest, jmespath: "title"}]
+  use_cases:
+    - {role: connector, jmespath: "title", type: log_ingestion}
+  field_mappings:
+    - {role: mapping, jmespath: "processors[?rename].rename", many: true,
+       fields: {source_field: "field", target_field: "target_field"}, target_schema: ECS}
+changelog: {role: changelog, format: yaml_list, version_key: version, notes_key: changes}
+llm: {hint: "An Elastic package: data streams collect logs or metrics (inputs such as httpjson or cel define API calls); ingest pipelines map fields to ECS."}
+```
+
+```yaml
+# config/sources/sentinel.yaml
+id: sentinel
+platform: Microsoft Sentinel
+default_categories: [SIEM]
+fetch: {mode: git, repo: https://github.com/Azure/Azure-Sentinel, ref: master, sparse_paths: ["/Solutions/"]}
+unit: {glob: "Solutions/*"}
+roles:
+  manifest:  ["SolutionMetadata.json", "Data/Solution_*.json"]
+  connector: ["Data Connectors/**/*.json"]
+  playbook:  ["Playbooks/**/azuredeploy.json"]
+  mapping:   ["Parsers/**/*.yaml", "Parsers/**/*.kql", "Parsers/**/*.txt"]
+  changelog: ["ReleaseNotes.md"]
+  docs:      ["README.md", "**/*.md"]
+  code:      ["**/*.py", "**/*.ps1"]
+rules:
+  version:   [{role: manifest, jmespath: "Version || version"}]
+  publisher: [{role: manifest, jmespath: "publisherId || Author"}]
+  use_cases:
+    - {role: connector, jmespath: "properties.connectorUiConfig.title || connectorUiConfig.title || title", type: log_ingestion}
+changelog: {role: changelog, format: markdown_table, columns: {version: 0, date: 1, notes: 2}}
+llm: {hint: "A Sentinel solution bundles data connectors (SIEM ingestion), parsers (field mappings, often ASIM), analytics rules and Logic App playbooks (SOAR response actions)."}
+```
+
+```yaml
+# config/sources/splunk_soar.yaml
+id: splunk_soar
+platform: Splunk SOAR
+default_categories: [SOAR]
+fetch: {mode: git_org, api_base: https://api.github.com, org: splunk-soar-connectors, ref: HEAD}
+unit: {glob: ".", require: ["*.json"]}
+roles:
+  manifest:  ["*.json"]            # app JSON at repo root; T07 confirms the name pattern
+  changelog: ["release_notes/*.md"]
+  code:      ["*_connector.py", "**/*.py"]
+  docs:      ["README.md"]
+rules:
+  name:      [{role: manifest, jmespath: "name"}]
+  version:   [{role: manifest, jmespath: "app_version"}]
+  publisher: [{role: manifest, jmespath: "publisher"}]
+  product_hint: [{role: manifest, jmespath: "product_name || product_vendor"}]
+  use_cases:
+    - {role: manifest, jmespath: "actions", many: true,
+       fields: {raw_name: "action", name: "action", description: "description"}}
+changelog: {role: changelog, format: release_notes_dir, filename_version: "(?P<version>\\d+\\.\\d+\\.\\d+)"}
+llm: {hint: "A Splunk SOAR connector: each action (investigate, contain, correct, generic) is a SOAR use case calling the product's API."}
+```
+
+```yaml
+# config/sources/datadog.yaml
+id: datadog
+platform: Datadog
+default_categories: [Observability]
+fetch:                             # amended: integrations-extras added
+  mode: git_org
+  repos:
+    - https://github.com/DataDog/integrations-core
+    - https://github.com/DataDog/integrations-extras
+unit: {glob: "*", require: ["manifest.json"]}
+roles:
+  manifest:  ["manifest.json"]
+  metrics:   ["metadata.csv"]
+  changelog: ["CHANGELOG.md"]
+  docs:      ["README.md"]
+  code:      ["datadog_checks/**/*.py"]
+changelog: {role: changelog, format: markdown_headings}
+llm: {hint: "A Datadog Agent check: collects metrics, logs and service checks from a product."}
+```
+
+```yaml
+# config/sources/splunk_addons.yaml
+id: splunk_addons
+platform: Splunk
+default_categories: [SIEM]
+fetch: {mode: archive_dir, path: splunk}
+unit: {glob: "*"}                  # one unpacked add-on folder per package
+roles:
+  manifest:  ["app.manifest", "default/app.conf"]
+  connector: ["default/inputs.conf", "README/inputs.conf.spec"]
+  mapping:   ["default/props.conf", "default/transforms.conf", "default/eventtypes.conf", "default/tags.conf"]
+  code:      ["bin/**/*.py"]
+  docs:      ["README*", "README/**"]
+rules:
+  version:   [{role: manifest, conf: {stanza: "launcher|id", key: "version"}}]
+  name:      [{role: manifest, conf: {stanza: "ui|package", key: "label|id"}}]
+  use_cases: [{role: connector, conf: {stanza: ".+", key: "^(index|sourcetype|interval)$"}, type: log_ingestion}]
+  field_mappings:
+    - {role: mapping, conf: {stanza: ".+", key: "^FIELDALIAS-.+", value: "(?P<source_field>\\S+)\\s+(?:AS|ASNEW)\\s+(?P<target_field>\\S+)"}, target_schema: CIM}
+llm: {hint: "A Splunk technology add-on: modular inputs ingest data; props/transforms map fields to the CIM; eventtypes and tags map to CIM data models."}
+```
+
+`splunk_addon_docs.yaml` and `vendor_licensing.yaml` are `http_docs` profiles that list URLs only. A Splunk add-on `inputs.conf` stanza name is the use-case `raw_name`: the conf selector's record uses the stanza as `raw_name` by default.
+
+### 4.3 `config/products.yaml`
+
+```yaml
+focus:
+  - {name: Okta, vendor: Okta, aliases: [okta, okta identity cloud, okta sso]}
+  - {name: CrowdStrike Falcon, vendor: CrowdStrike, aliases: [crowdstrike, falcon, cs falcon, crowdstrike falcon]}
+  - {name: SentinelOne, vendor: SentinelOne, aliases: [sentinelone, sentinel one, s1]}
+  - {name: Microsoft Defender for Endpoint, vendor: Microsoft, aliases: [defender for endpoint, mde, microsoft defender atp, windows defender atp]}
+  - {name: Microsoft Entra ID, vendor: Microsoft, aliases: [entra id, azure active directory, azure ad, aad]}
+  - {name: Palo Alto Networks Firewall, vendor: Palo Alto Networks, aliases: [pan-os, palo alto, palo alto networks, pan firewall]}
+  - {name: Zscaler Internet Access, vendor: Zscaler, aliases: [zscaler, zia]}
+  - {name: Cisco Umbrella, vendor: Cisco, aliases: [umbrella, opendns]}
+  - {name: AWS CloudTrail, vendor: Amazon, aliases: [cloudtrail, aws cloudtrail]}
+  - {name: Google Workspace, vendor: Google, aliases: [g suite, gsuite, google workspace]}
+  - {name: GitHub, vendor: GitHub, aliases: [github, github enterprise]}
+  - {name: Proofpoint TAP, vendor: Proofpoint, aliases: [proofpoint, proofpoint tap]}
+  - {name: Mimecast, vendor: Mimecast, aliases: [mimecast]}
+  - {name: Netskope, vendor: Netskope, aliases: [netskope]}
+  - {name: Cloudflare, vendor: Cloudflare, aliases: [cloudflare]}
+  - {name: Jamf Pro, vendor: Jamf, aliases: [jamf, jamf pro]}
+  - {name: Tenable, vendor: Tenable, aliases: [tenable, tenable.io, tenable.sc, nessus]}
+  - {name: Qualys, vendor: Qualys, aliases: [qualys, qualys vmdr]}
+  - {name: ServiceNow, vendor: ServiceNow, aliases: [servicenow, service now]}
+  - {name: VirusTotal, vendor: Google, aliases: [virustotal, virus total]}
+fuzzy: {merge_at: 92, ask_llm_from: 75}
+strip_words: [app, addon, add-on, add on, connector, integration, pack, solution, ta, plugin, for, splunk, sentinel, elastic, datadog, soar]
+```
+
+`strip_words` is config, not code, so principle 1 holds.
+
+### 4.4 `config/taxonomy.yaml`
+
+```yaml
+types:
+  log_ingestion:           {category: SIEM, keywords: [log, logs, event, events, audit, ingest, collect, input, data connector, stream]}
+  alert_ingestion:         {category: SIEM, keywords: [alert, alerts, detection, detections, incident fetch, fetch incidents]}
+  threat_intel_ingestion:  {category: SIEM, keywords: [indicator, ioc, threat intel, feed]}
+  asset_inventory:         {category: SIEM, keywords: [asset, inventory, device list, hosts list]}
+  vulnerability_ingestion: {category: SIEM, keywords: [vulnerability, vulnerabilities, scan results, findings]}
+  alert_enrichment:        {category: SOAR, keywords: [get, lookup, enrich, reputation, details, search, query, list]}
+  incident_response:       {category: SOAR, keywords: [isolate, contain, block, quarantine, disable, kill, reset, delete, remove]}
+  case_management:         {category: SOAR, keywords: [ticket, case, incident create, update incident, comment]}
+  identity_management:     {category: SOAR, keywords: [user, group, password, mfa, session]}
+  metrics_collection:      {category: Observability, keywords: [metric, metrics, gauge, counter, service check, performance]}
+  other:                   {category: null, keywords: []}
+actions:
+  isolate_host:    [isolate, contain host, quarantine device, network isolate, isolate endpoint, contain]
+  unisolate_host:  [unisolate, lift containment, release host, uncontain]
+  block_ip:        [block ip, block address, add ip to blocklist]
+  block_domain:    [block domain, block url, block fqdn]
+  block_hash:      [block hash, ban hash, block file hash]
+  quarantine_file: [quarantine file]
+  disable_user:    [disable user, suspend user, deactivate user]
+  reset_password:  [reset password, force password reset, expire password]
+  kill_process:    [kill process, terminate process]
+  run_scan:        [run scan, start scan, on-demand scan, scan host]
+vocab:
+  auth:       [api_key, basic, bearer_token, oauth2_client_credentials, oauth2_auth_code, jwt, aws_sigv4, azure_ad, none, other, unknown]
+  pagination: [none, offset, page, cursor, link_header, next_url, time_window, unknown]
+  rate_limit: [retry_after, backoff, fixed_sleep, none_found, unknown]
+  schemas:    [CIM, ECS, OCSF, ASIM, Datadog, XSOAR, custom]
+```
+
+### 4.5 `config/models.yaml`
+
+```yaml
+roles:                    # LiteLLM model strings; any provider works
+  extract:  {model: "anthropic/claude-haiku-5-5",  temperature: 0, max_tokens: 4000, output: json_schema}
+  tiebreak: {model: "anthropic/claude-haiku-5-5",  temperature: 0, max_tokens: 2000, output: json_schema}
+  licence:  {model: "anthropic/claude-haiku-5-5",  temperature: 0, max_tokens: 4000, output: json_schema}
+  suggest:  {model: "anthropic/claude-sonnet-5-5", temperature: 0, max_tokens: 4000, output: text}
+  agent:    {model: "anthropic/claude-sonnet-5-5", temperature: 0, max_tokens: 2000, tool_mode: native}
+  judge:    {model: "anthropic/claude-sonnet-5-5", temperature: 0, max_tokens: 500,  output: json_schema}
+  # local example:  agent: {model: "ollama_chat/qwen2.5:3b", tool_mode: json_actions}
+embeddings: {provider: fastembed, model: "BAAI/bge-small-en-v1.5", dim: 384}
+prices:                   # USD per million tokens; fill from provider price pages
+  "anthropic/claude-haiku-5-5":  {input: 0.0, output: 0.0}
+  "anthropic/claude-sonnet-5-5": {input: 0.0, output: 0.0}
+  "ollama_chat/*":               {input: 0.0, output: 0.0}
+limits: {extract_input_chars: 24000, agent_max_tool_calls: 10, tool_max_rows: 50}
+```
+
+The price values are placeholders. Fill them in before the eval report.
+
+### 4.6 `config/priority.yaml`, `config/licensing_sources.yaml`, `config/views.yaml`
+
+```yaml
+# priority.yaml
+weights: {coverage: 0.40, maturity: 0.25, licence: 0.20, depth: 0.15}
+licence_access: {free_trial: 1.0, base: 1.0, licensed: 0.75, add_on: 0.4, enterprise_only: 0.2, unknown: 0.5}
+tiers: {p1_top_fraction: 0.3334, p2_top_fraction: 0.6667}
+```
+
+```yaml
+# licensing_sources.yaml  (1–5 public URLs per product; filled during T21)
+CrowdStrike Falcon:
+  - {url: "https://...", kind: api_permissions}
+  - {url: "https://...", kind: licence}
+```
+
+`views.yaml` holds one description per view and column. Its exact text is written in T03, from §5.2.
+
+---
+
+## 5. Database contract
+
+### 5.1 Tables (migration `0001_initial`)
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+
+CREATE TABLE source (
+  id TEXT PRIMARY KEY, platform TEXT NOT NULL, default_categories TEXT[] NOT NULL,
+  fetch_mode TEXT NOT NULL, location TEXT NOT NULL, ref TEXT, last_commit TEXT,
+  profile_hash TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+
+CREATE TABLE evidence (
+  id BIGSERIAL PRIMARY KEY, source_id TEXT NOT NULL REFERENCES source(id),
+  path TEXT NOT NULL, line_start INT NOT NULL, line_end INT NOT NULL,
+  commit_or_version TEXT NOT NULL, url TEXT, quote TEXT NOT NULL,
+  fetched_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE INDEX ON evidence (source_id, path);
+
+CREATE TABLE integration (
+  id BIGSERIAL PRIMARY KEY, source_id TEXT NOT NULL REFERENCES source(id),
+  unit_key TEXT NOT NULL, name TEXT NOT NULL, raw_name TEXT NOT NULL, version TEXT,
+  publisher TEXT, description TEXT, categories TEXT[] NOT NULL DEFAULT '{}',
+  layer TEXT NOT NULL CHECK (layer IN ('catalog','deep')),
+  path TEXT NOT NULL, url TEXT, commit_or_version TEXT NOT NULL, fingerprint TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'ok' CHECK (status IN ('ok','failed','removed')), error TEXT,
+  evidence_id BIGINT REFERENCES evidence(id),
+  first_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (source_id, unit_key));
+
+CREATE TABLE product (
+  id BIGSERIAL PRIMARY KEY, canonical_name TEXT NOT NULL UNIQUE, vendor TEXT,
+  is_focus BOOLEAN NOT NULL DEFAULT false);
+
+CREATE TABLE product_alias (
+  alias_norm TEXT PRIMARY KEY, product_id BIGINT NOT NULL REFERENCES product(id) ON DELETE CASCADE,
+  method TEXT NOT NULL CHECK (method IN ('config','exact','fuzzy','llm','new')),
+  confidence REAL NOT NULL);
+
+CREATE TABLE integration_product (
+  integration_id BIGINT NOT NULL REFERENCES integration(id) ON DELETE CASCADE,
+  product_id BIGINT NOT NULL REFERENCES product(id),
+  role TEXT NOT NULL DEFAULT 'primary' CHECK (role IN ('primary','secondary')),
+  PRIMARY KEY (integration_id, product_id));
+
+CREATE TABLE use_case (
+  id BIGSERIAL PRIMARY KEY, integration_id BIGINT NOT NULL REFERENCES integration(id) ON DELETE CASCADE,
+  raw_name TEXT NOT NULL, name TEXT, description TEXT, type TEXT NOT NULL, action TEXT,
+  category TEXT CHECK (category IN ('SIEM','SOAR','Observability')),
+  data_objects TEXT[] NOT NULL DEFAULT '{}',
+  version_added TEXT, date_added DATE,
+  date_source TEXT CHECK (date_source IN ('changelog','git','package','inferred')),
+  via TEXT NOT NULL CHECK (via IN ('rule','heuristic','llm')), confidence REAL NOT NULL DEFAULT 1.0,
+  evidence_id BIGINT REFERENCES evidence(id),
+  UNIQUE (integration_id, raw_name));
+
+CREATE TABLE api_endpoint (
+  id BIGSERIAL PRIMARY KEY, integration_id BIGINT NOT NULL REFERENCES integration(id) ON DELETE CASCADE,
+  method TEXT, host TEXT, path_template TEXT NOT NULL,
+  auth TEXT NOT NULL DEFAULT 'unknown', pagination TEXT NOT NULL DEFAULT 'unknown',
+  rate_limit TEXT NOT NULL DEFAULT 'unknown',
+  via TEXT NOT NULL, evidence_id BIGINT REFERENCES evidence(id),
+  UNIQUE NULLS NOT DISTINCT (integration_id, method, host, path_template));
+
+CREATE TABLE use_case_endpoint (
+  use_case_id BIGINT NOT NULL REFERENCES use_case(id) ON DELETE CASCADE,
+  endpoint_id BIGINT NOT NULL REFERENCES api_endpoint(id) ON DELETE CASCADE,
+  PRIMARY KEY (use_case_id, endpoint_id));
+
+CREATE TABLE field_mapping (
+  id BIGSERIAL PRIMARY KEY, integration_id BIGINT NOT NULL REFERENCES integration(id) ON DELETE CASCADE,
+  use_case_id BIGINT REFERENCES use_case(id) ON DELETE SET NULL,
+  source_field TEXT NOT NULL, target_field TEXT NOT NULL, target_schema TEXT NOT NULL DEFAULT 'custom',
+  transform TEXT, via TEXT NOT NULL, evidence_id BIGINT REFERENCES evidence(id));
+CREATE INDEX ON field_mapping (source_field);
+
+CREATE TABLE error_handling (
+  integration_id BIGINT PRIMARY KEY REFERENCES integration(id) ON DELETE CASCADE,
+  has_retry BOOLEAN, backoff TEXT, max_retries INT, handles_429 BOOLEAN, logs_errors BOOLEAN,
+  via TEXT NOT NULL, evidence_id BIGINT REFERENCES evidence(id));
+
+CREATE TABLE permission (
+  id BIGSERIAL PRIMARY KEY, integration_id BIGINT NOT NULL REFERENCES integration(id) ON DELETE CASCADE,
+  use_case_id BIGINT REFERENCES use_case(id) ON DELETE SET NULL,
+  scope_or_role TEXT NOT NULL, via TEXT NOT NULL, evidence_id BIGINT REFERENCES evidence(id));
+
+CREATE TABLE licence_tier (
+  id BIGSERIAL PRIMARY KEY, product_id BIGINT NOT NULL REFERENCES product(id) ON DELETE CASCADE,
+  tier_name TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('free_trial','nfr','base','licensed','add_on','enterprise_only')),
+  rank INT NOT NULL DEFAULT 0,          -- cheapest = 0
+  evidence_id BIGINT REFERENCES evidence(id));
+
+CREATE TABLE licence_feature (
+  id BIGSERIAL PRIMARY KEY, product_id BIGINT NOT NULL REFERENCES product(id) ON DELETE CASCADE,
+  feature TEXT NOT NULL,                -- feature or API scope name
+  free_trial TEXT NOT NULL DEFAULT 'unknown' CHECK (free_trial IN ('yes','no','unknown')),
+  nfr TEXT NOT NULL DEFAULT 'unknown' CHECK (nfr IN ('yes','no','unknown')),
+  licensed TEXT NOT NULL DEFAULT 'unknown' CHECK (licensed IN ('yes','no','unknown')),
+  min_tier_id BIGINT REFERENCES licence_tier(id),
+  evidence_id BIGINT REFERENCES evidence(id));
+
+CREATE TABLE licence_requirement (
+  id BIGSERIAL PRIMARY KEY, product_id BIGINT NOT NULL REFERENCES product(id) ON DELETE CASCADE,
+  use_case_type TEXT NOT NULL, action TEXT, tier_id BIGINT REFERENCES licence_tier(id),
+  access TEXT NOT NULL DEFAULT 'unknown',  -- key of priority.yaml licence_access
+  basis TEXT NOT NULL CHECK (basis IN ('scope_match','doc_statement','unknown')),
+  notes TEXT, evidence_id BIGINT REFERENCES evidence(id));
+
+CREATE TABLE priority_score (
+  product_id BIGINT NOT NULL REFERENCES product(id) ON DELETE CASCADE,
+  use_case_type TEXT NOT NULL, action TEXT NOT NULL DEFAULT '',
+  score REAL NOT NULL, tier TEXT NOT NULL CHECK (tier IN ('P1','P2','P3')),
+  components JSONB NOT NULL, computed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (product_id, use_case_type, action));
+
+CREATE TABLE integration_change (
+  id BIGSERIAL PRIMARY KEY, run_id TEXT NOT NULL, integration_id BIGINT REFERENCES integration(id) ON DELETE SET NULL,
+  change TEXT NOT NULL CHECK (change IN ('new','changed','removed')), detail JSONB,
+  at TIMESTAMPTZ NOT NULL DEFAULT now());
+
+CREATE TABLE chunk (
+  id BIGSERIAL PRIMARY KEY, integration_id BIGINT REFERENCES integration(id) ON DELETE CASCADE,
+  evidence_id BIGINT REFERENCES evidence(id), kind TEXT NOT NULL,   -- docs, code, mapping, licence
+  text TEXT NOT NULL,
+  tsv tsvector GENERATED ALWAYS AS (to_tsvector('english', text)) STORED,
+  embedding vector(384), embed_model TEXT NOT NULL);
+CREATE INDEX ON chunk USING GIN (tsv);
+CREATE INDEX ON chunk USING hnsw (embedding vector_cosine_ops);
+
+CREATE TABLE llm_cache (
+  key TEXT PRIMARY KEY, model TEXT NOT NULL, response JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+
+-- traces
+CREATE TABLE run (
+  id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('ingest','ask','eval','brief')),
+  started_at TIMESTAMPTZ NOT NULL DEFAULT now(), ended_at TIMESTAMPTZ,
+  status TEXT NOT NULL DEFAULT 'running', input JSONB, sources_read JSONB,
+  input_tokens INT NOT NULL DEFAULT 0, output_tokens INT NOT NULL DEFAULT 0,
+  cost_usd NUMERIC(12,6) NOT NULL DEFAULT 0, latency_ms INT, counts JSONB, error TEXT);
+
+CREATE TABLE llm_call (
+  id BIGSERIAL PRIMARY KEY, run_id TEXT NOT NULL REFERENCES run(id) ON DELETE CASCADE,
+  role TEXT NOT NULL, model TEXT NOT NULL, prompt JSONB NOT NULL, response JSONB,
+  input_tokens INT, output_tokens INT, cost_usd NUMERIC(12,6), latency_ms INT,
+  cache_hit BOOLEAN NOT NULL DEFAULT false, integration_id BIGINT, at TIMESTAMPTZ NOT NULL DEFAULT now());
+
+CREATE TABLE tool_call (
+  id BIGSERIAL PRIMARY KEY, run_id TEXT NOT NULL REFERENCES run(id) ON DELETE CASCADE,
+  seq INT NOT NULL, tool TEXT NOT NULL, args JSONB NOT NULL, row_count INT,
+  evidence_ids BIGINT[] NOT NULL DEFAULT '{}', latency_ms INT, error TEXT);
+```
+
+Run ids are `run_` + ULID. Embedding size is fixed at 384 for the default model; changing the model needs a migration and `atlas ingest --reembed`.
+
+### 5.2 Views (`store/views.sql`, applied by migration)
+
+```sql
+CREATE VIEW v_integration AS
+SELECT i.id AS integration_id, s.platform, i.source_id, i.name, i.version, i.layer, i.url,
+       i.categories, i.publisher,
+       COALESCE(array_agg(DISTINCT p.canonical_name) FILTER (WHERE p.id IS NOT NULL), '{}') AS products,
+       i.evidence_id
+FROM integration i JOIN source s ON s.id = i.source_id
+LEFT JOIN integration_product ip ON ip.integration_id = i.id
+LEFT JOIN product p ON p.id = ip.product_id
+WHERE i.status = 'ok'
+GROUP BY i.id, s.platform;
+
+CREATE VIEW v_use_case AS          -- one row per (use case, linked product)
+SELECT u.id AS use_case_id, u.integration_id, s.platform, i.name AS integration, p.canonical_name AS product,
+       u.raw_name, u.name, u.type, u.action, u.category, u.data_objects,
+       u.version_added, u.date_added, u.date_source, i.layer, u.evidence_id
+FROM use_case u JOIN integration i ON i.id = u.integration_id AND i.status = 'ok'
+JOIN source s ON s.id = i.source_id
+LEFT JOIN integration_product ip ON ip.integration_id = i.id
+LEFT JOIN product p ON p.id = ip.product_id;
+
+CREATE VIEW v_endpoint AS
+SELECT e.id AS endpoint_id, e.integration_id, s.platform, i.name AS integration,
+       COALESCE(array_agg(DISTINCT p.canonical_name) FILTER (WHERE p.id IS NOT NULL), '{}') AS products,
+       e.method, e.host, e.path_template, e.auth, e.pagination, e.rate_limit,
+       COALESCE(array_agg(DISTINCT u.raw_name) FILTER (WHERE u.id IS NOT NULL), '{}') AS use_cases,
+       eh.has_retry, eh.backoff, eh.handles_429, eh.logs_errors,
+       e.evidence_id, eh.evidence_id AS error_handling_evidence_id
+FROM api_endpoint e JOIN integration i ON i.id = e.integration_id AND i.status = 'ok'
+JOIN source s ON s.id = i.source_id
+LEFT JOIN integration_product ip ON ip.integration_id = i.id LEFT JOIN product p ON p.id = ip.product_id
+LEFT JOIN use_case_endpoint ue ON ue.endpoint_id = e.id LEFT JOIN use_case u ON u.id = ue.use_case_id
+LEFT JOIN error_handling eh ON eh.integration_id = i.id
+GROUP BY e.id, s.platform, i.name, eh.integration_id;
+
+CREATE VIEW v_field_mapping AS
+SELECT f.id AS mapping_id, s.platform, i.name AS integration, p.canonical_name AS product,
+       f.source_field, f.target_field, f.target_schema, f.transform, u.raw_name AS use_case, f.evidence_id
+FROM field_mapping f JOIN integration i ON i.id = f.integration_id AND i.status = 'ok'
+JOIN source s ON s.id = i.source_id
+LEFT JOIN integration_product ip ON ip.integration_id = i.id LEFT JOIN product p ON p.id = ip.product_id
+LEFT JOIN use_case u ON u.id = f.use_case_id;
+
+CREATE VIEW v_permission AS
+SELECT pm.id AS permission_id, s.platform, i.name AS integration, p.canonical_name AS product,
+       u.raw_name AS use_case, pm.scope_or_role, pm.evidence_id
+FROM permission pm JOIN integration i ON i.id = pm.integration_id AND i.status = 'ok'
+JOIN source s ON s.id = i.source_id
+LEFT JOIN integration_product ip ON ip.integration_id = i.id LEFT JOIN product p ON p.id = ip.product_id
+LEFT JOIN use_case u ON u.id = pm.use_case_id;
+
+CREATE VIEW v_licence AS
+SELECT p.canonical_name AS product, 'feature' AS kind, lf.feature AS name,
+       lf.free_trial, lf.nfr, lf.licensed, t.tier_name AS min_tier, NULL::text AS use_case_type,
+       NULL::text AS access, lf.evidence_id
+FROM licence_feature lf JOIN product p ON p.id = lf.product_id LEFT JOIN licence_tier t ON t.id = lf.min_tier_id
+UNION ALL
+SELECT p.canonical_name, 'requirement', COALESCE(lr.action, lr.use_case_type),
+       NULL, NULL, NULL, t.tier_name, lr.use_case_type, lr.access, lr.evidence_id
+FROM licence_requirement lr JOIN product p ON p.id = lr.product_id LEFT JOIN licence_tier t ON t.id = lr.tier_id;
+
+CREATE VIEW v_coverage AS
+SELECT p.canonical_name AS product, p.is_focus, s.platform, u.category,
+       count(DISTINCT i.id) AS integrations, count(DISTINCT u.id) AS use_cases,
+       min(u.evidence_id) AS evidence_id
+FROM product p JOIN integration_product ip ON ip.product_id = p.id
+JOIN integration i ON i.id = ip.integration_id AND i.status = 'ok'
+JOIN source s ON s.id = i.source_id
+LEFT JOIN use_case u ON u.integration_id = i.id
+GROUP BY p.canonical_name, p.is_focus, s.platform, u.category;
+
+CREATE VIEW v_chronology AS
+SELECT product, platform, integration, raw_name, name, type, action, category,
+       version_added, date_added, date_source, evidence_id
+FROM v_use_case ORDER BY product, platform, date_added NULLS LAST, version_added;
+
+CREATE VIEW v_priority AS
+SELECT p.canonical_name AS product, ps.use_case_type, NULLIF(ps.action, '') AS action,
+       ps.score, ps.tier, ps.components, ps.computed_at
+FROM priority_score ps JOIN product p ON p.id = ps.product_id;
+
+CREATE VIEW v_change AS
+SELECT c.at, c.change, c.detail, s.platform, i.name AS integration, c.run_id
+FROM integration_change c LEFT JOIN integration i ON i.id = c.integration_id
+LEFT JOIN source s ON s.id = i.source_id;
+
+-- agent role
+CREATE ROLE atlas_agent LOGIN PASSWORD 'atlas_agent';
+GRANT USAGE ON SCHEMA public TO atlas_agent;
+GRANT SELECT ON v_integration, v_use_case, v_endpoint, v_field_mapping, v_permission,
+  v_licence, v_coverage, v_chronology, v_priority, v_change TO atlas_agent;
+GRANT SELECT ON evidence, chunk TO atlas_agent;   -- read_source and search
+ALTER ROLE atlas_agent SET statement_timeout = '5s';
+```
+
+*(amended)* Roles belong to the whole server, so the migration creates `atlas_agent` only if it is missing, and a downgrade leaves it in place.
+
+`v_priority` carries no evidence id itself. The `priorities` tool attaches the evidence ids of the use cases behind each score.
+
+---
+
+## 6. Ingestion contracts and algorithms
+
+### 6.1 In-memory records (`ingest/records.py`)
+
+```python
+from typing import Literal
+from pydantic import BaseModel
+
+Via = Literal["rule", "heuristic", "llm"]
+Category = Literal["SIEM", "SOAR", "Observability"]
+
+class Ev(BaseModel):                 # evidence before it gets a DB id
+    path: str                        # relative to the source root (repo root / archive root)
+    line_start: int
+    line_end: int
+    quote: str                       # <= 500 chars
+
+class UseCaseRec(BaseModel):
+    raw_name: str
+    name: str | None = None
+    description: str | None = None
+    type: str | None = None
+    action: str | None = None
+    category: Category | None = None
+    data_objects: list[str] = []
+    endpoint_refs: list[str] = []    # "POST /path" strings, linked in the writer
+    ev: Ev
+    via: Via
+
+class EndpointRec(BaseModel):
+    method: str | None = None
+    url_or_path: str
+    auth: str = "unknown"
+    pagination: str = "unknown"
+    rate_limit: str = "unknown"
+    ev: Ev
+    via: Via
+
+class MappingRec(BaseModel):
+    source_field: str
+    target_field: str
+    target_schema: str = "custom"
+    transform: str | None = None
+    use_case_raw_name: str | None = None
+    ev: Ev
+    via: Via
+
+class ErrorHandlingRec(BaseModel):
+    has_retry: bool | None = None
+    backoff: str | None = None       # exponential | linear | fixed | none
+    max_retries: int | None = None
+    handles_429: bool | None = None
+    logs_errors: bool | None = None
+    ev: Ev
+    via: Via
+
+class PermissionRec(BaseModel):
+    scope_or_role: str
+    use_case_raw_name: str | None = None
+    ev: Ev
+    via: Via
+
+class ChangelogEntry(BaseModel):
+    version: str
+    date: str | None = None          # ISO date
+    notes: str = ""
+    ev: Ev
+
+class ChunkRec(BaseModel):
+    kind: Literal["docs", "code", "mapping", "licence"]
+    text: str
+    ev: Ev
+
+class Scalar(BaseModel):
+    value: str | list[str]
+    ev: Ev
+    via: Via
+
+class IntegrationRecord(BaseModel):
+    source_id: str
+    unit_key: str                    # stable id inside the source, e.g. "packages/okta"
+    unit_path: str                   # path relative to source root
+    commit_or_version: str
+    fingerprint: str
+    layer: Literal["catalog", "deep"] = "catalog"
+    scalars: dict[str, Scalar] = {}  # name, version, publisher, description, categories, product_hint
+    product_hints: list[str] = []
+    use_cases: list[UseCaseRec] = []
+    endpoints: list[EndpointRec] = []
+    field_mappings: list[MappingRec] = []
+    error_handling: ErrorHandlingRec | None = None
+    permissions: list[PermissionRec] = []
+    changelog: list[ChangelogEntry] = []
+    chunks: list[ChunkRec] = []
+```
+
+### 6.2 Fetch and discovery
+
+**Fetcher interface:**
+
+```python
+class FetchedSource(BaseModel):
+    source_id: str
+    roots: list[FetchedRoot]          # one per repo (git_org gives many)
+
+class FetchedRoot(BaseModel):
+    root_dir: Path                    # local checkout or unpack dir
+    commit_or_version: str            # git commit SHA, package version, or fetch date
+    web_base: str | None              # e.g. https://github.com/org/repo, for links
+
+def fetch(profile: SourceProfile, data_dir: Path) -> FetchedSource
+```
+
+**git:** clone into `data/repos/<source_id>/`:
+```text
+git clone --filter=blob:none --no-checkout <repo> <dir>
+git -C <dir> config core.sparseCheckout true      # amended
+# write sparse_paths, one per line, to <dir>/.git/info/sparse-checkout
+git -C <dir> checkout <ref>
+```
+*(amended)* Do not use `sparse-checkout set --no-cone`: Git before 2.35 silently treats the flag as a path. On Windows also set `core.longpaths=true`.
+
+Do not use `--depth`, because git history is needed for dates. On re-run: `git fetch origin <ref>` then `git checkout FETCH_HEAD`.
+
+*(amended)* **Windows:** some repositories contain file names with `:`, which Git for Windows cannot check out. Run ingestion in the `api` container there. See `docs/verified-layouts.md`.
+
+**git_org:**
+- List repos with `GET {api_base}/orgs/{org}/repos?per_page=100&page=N` (header `Authorization: Bearer $GITHUB_TOKEN` if set), filtered by `repo_filter`.
+- Clone each into `data/repos/<source_id>/<repo>/` as above, with 8 workers in parallel.
+- Each repo becomes one `FetchedRoot`.
+
+**archive_dir:** unpack each `.tgz`, `.tar.gz` or `.spl` under `data/<path>/` into `data/archives/<source_id>/<name>/`. Use `tarfile` with a member filter that rejects absolute paths and `..`. The version comes from `default/app.conf [launcher] version` when present, else the file name. There is no `web_base`; links use `/files/{source_id}/{path}`.
+
+**http_docs:** for each URL, fetch with httpx (timeout 30 s, user agent `IntegrationAtlas/0.1`) and extract text with trafilatura. Write `data/snapshots/<source_id>/<slug>.txt` with a header block:
+```text
+URL: <url>
+FETCHED: <ISO datetime>
+PRODUCT: <product or ->
+KIND: <kind>
+---
+<text>
+```
+`commit_or_version` = fetch date. Each URL is one unit.
+
+**Discovery (`discover.py`):**
+
+```python
+class Unit(BaseModel):
+    source_id: str
+    unit_key: str          # path relative to the source's top dir; for git_org: "<repo>", or "<repo>/<path>" when unit.glob is not "." (amended)
+    root: FetchedRoot
+    unit_dir: Path
+    files: list[Path]      # all files under unit_dir, excluding .git, sorted
+    name_guess: str
+
+def discover(profile, fetched) -> list[Unit]
+```
+
+Apply `unit.glob` (directories only), then `require`, then `include` / `exclude` (fnmatch on `name_guess`).
+
+**Fingerprint (`fingerprint.py`):**
+
+```python
+EXTRACTOR_VERSION = "1"   # bump when extraction logic or prompts change
+def fingerprint(unit, profile_hash: str, layer: str) -> str:
+    h = sha256()
+    for f in unit.files:  # sorted
+        h.update(f"{f.relative_to(unit.unit_dir)}:{sha256(f.read_bytes()).hexdigest()}\n".encode())
+    h.update(f"{profile_hash}|{layer}|{EXTRACTOR_VERSION}".encode())
+    return h.hexdigest()
+```
+
+`profile_hash` = sha256 of the profile file's canonical JSON dump. A unit is skipped when the stored fingerprint for `(source_id, unit_key)` equals the new one.
+
+### 6.3 Readers and evidence location (`ingest/readers/`)
+
+```python
+class ReadResult(BaseModel):
+    format: str                 # json, yaml, toml, conf, markdown, csv, xml, text
+    data: Any | None            # parsed tree (dict/list) or None for text
+    text: str
+    lines: list[str]
+    sections: list[Section] = []     # markdown: heading, level, line_start, line_end
+    tables: list[Table] = []         # markdown: heading, header, rows [(cells, line_no)]
+    stanzas: list[Stanza] = []       # conf: name, line_no, entries [(key, value, line_no)]
+
+def read(path: Path) -> ReadResult
+```
+
+| Extension / pattern | Reader | Notes |
+|---|---|---|
+| `.json` | json_ | Strip a UTF-8 BOM; on error fall back to text |
+| `.yml`, `.yaml` | yaml_ | `safe_load_all`; one doc gives a dict, several give a list |
+| `.yml.hbs`, `.yaml.hbs` | yaml_ (handlebars mode) | Remove lines that are only `{{#...}}`, `{{/...}}`, `{{else}}`; replace `{{...}}` with `"__var__"`; then YAML; on error fall back to text |
+| `.toml` | toml_ | tomllib |
+| `.conf`, `.ini`, `.spec`, `app.manifest` (JSON) | conf / json_ | conf: `[stanza]`, `key = value`, `\` continuations, `#` comments, duplicate keys kept |
+| `.md`, `README*` | markdown | Sections by ATX heading; pipe tables with line numbers |
+| `.csv` | csv_ | Header + rows with line numbers |
+| `.xml` | xml_ | ElementTree to dict |
+| everything else | text | Code, KQL, PowerShell |
+
+Files over `max_file_bytes` are read as text with only the first 2,000 lines.
+
+**`locate.py`** finds evidence for a value:
+
+```python
+def locate(rr: ReadResult, value: str, near_key: str | None = None) -> tuple[int, int, str]:
+    """Return (line_start, line_end, quote), 1-based. Strategy:
+    1. If near_key: the first line containing near_key AND value.
+    2. The first line containing value (whitespace-normalised, case-sensitive).
+    3. The first line containing value case-insensitively.
+    4. Fallback: (1, min(len(lines), 5), first 200 chars of value)."""
+```
+
+`quote_ok(file_lines, start, end, quote)` normalises whitespace and checks that the quote is a substring of lines `[start-2, end+2]`. If not, it searches the whole file and corrects the lines; if it is still not found, it returns False.
+
+### 6.4 Rules and heuristics
+
+`rules.apply(profile, unit, role_files: dict[Role, list[Path]], reads) -> IntegrationRecord (partial)`
+- For each `rules[field]` selector, iterate the files of `selector.role` in sorted order.
+- **jmespath:** `jmespath.search(expr, rr.data)`. With `many`, each element is a record; `fields` are evaluated per element.
+- **conf:** for each stanza matching `stanza` and each entry whose key matches `key`, make a record. The fields are `raw_name = stanza name`, `key`, `value`, plus the named groups of `value` if given. Evidence is the entry's line.
+- **table:** rows of tables under a heading matching `heading`; fields come from `columns`.
+- **regex:** each match is a record; evidence is the match's line span.
+- Records map onto `UseCaseRec` / `EndpointRec` / `MappingRec` / `PermissionRec` with `via="rule"`, plus the selector's `type`, `action`, `category` and `target_schema`.
+- If `raw_name` is missing, use `name`, then the value itself.
+
+`heuristics.apply(...)` runs only for fields still empty, with `via="heuristic"`:
+- **Manifest keys:** in manifest-role JSON/YAML/TOML, look up the first present key from:
+  - name: `title, display_name, displayName, name, Name`
+  - version: `version, Version, app_version`
+  - description: `description, Description`
+  - categories: `categories, category, Categories`
+  - publisher: `publisher, author, vendor, publisherId, Author`
+- **product_hint:** defaults to the name.
+- **Changelog** (when the profile has no `changelog` spec): Markdown headings matching `^#{1,3}\s*\[?v?(\d+(?:\.\d+){1,3})\]?(?:\s*[-–(]\s*(\d{4}-\d{2}-\d{2}))?`.
+- **Code signals:** these are used only by `trim.py`, never stored as facts:
+  - URL literals `https?://[^\s'"<>)]+`
+  - path literals `["'](/[A-Za-z0-9_\-{}./:]{3,})["']`
+  - HTTP verbs `\b(get|post|put|patch|delete|request)\s*\(` and `method\s*[=:]\s*["'](GET|POST|PUT|PATCH|DELETE)`
+  - retry words `retry|backoff|sleep|429|Retry-After|rate.?limit`
+  - paging words `next(_page|Link|Token)?|cursor|offset|page(_size)?|limit`
+
+The changelog parsers live in `chronology.py`, one function per `ChangelogSpec.format`:
+- `yaml_list`: a list of `{version, changes: [{description, type, link}]}`.
+- `markdown_table`: a table with version, date and notes columns.
+- `markdown_headings`: per the regex above; notes = the section body.
+- `keep_a_changelog`: like headings, `## [x.y.z] - date`.
+- `release_notes_dir`: one file per version; version from `filename_version`; date = git first-add date of the file.
+
+### 6.5 Layer decision and product resolution (`normalise/products.py`)
+
+```python
+def norm_name(raw: str, strip_words: list[str]) -> str:
+    # lower; replace [^a-z0-9.]+ with space; drop tokens in strip_words and
+    # version tokens (v\d+, \d+(\.\d+)+); collapse spaces; strip
+
+class ProductMatch(BaseModel):
+    product_id: int | None
+    canonical: str | None
+    method: Literal["config", "exact", "fuzzy", "llm", "new", "pending"]
+    score: float
+
+def resolve(raw_names: list[str]) -> list[ProductMatch]
+```
+
+Order of resolution:
+1. `product_alias` lookup (covers config, exact and earlier LLM decisions).
+2. *(amended)* rapidfuzz `token_sort_ratio` against all aliases: ≥ `merge_at` merges (`fuzzy`). Do not merge on `token_set_ratio`: it scores 100 whenever one name's words are contained in the other, so "aws" would absorb every AWS product.
+   - When `token_set_ratio` is ≥ `merge_at` but `token_sort_ratio` is not, the name is `pending` and goes to the tiebreak.
+   - Look up the name before stripping first. A config alias that would lose a word to `strip_words` is stored unstripped. Otherwise "Sentinel One" becomes "one" and matches "Vision One".
+3. `token_sort_ratio` between `ask_llm_from` and `merge_at`: `pending`. These are queued and resolved in one batched `tiebreak` call per 50 names at the end of the run. Decisions are written to `product_alias` with `method=llm`.
+4. Below `ask_llm_from`: a new product (`new`), with the alias inserted.
+
+Product hints come from `product_hint`, else `name`. **Multi-product:** a hint containing ` and `, `&` or `,` is split, and each part is resolved; the first is `primary`.
+
+**Layer:**
+- `deep_if: all`: every unit is deep.
+- `deep_if: none`: every unit is catalog.
+- `deep_if: focus_product`: deep if any resolved product has `is_focus`.
+- A list: deep if `unit_key` or the name is in the list.
+
+### 6.6 Trimming (`trim.py`)
+
+```python
+def build_excerpts(unit, role_files, reads, llm_roles, budget_chars) -> list[Excerpt]
+class Excerpt(BaseModel):
+    path: str; line_start: int; line_end: int; text: str   # text prefixed "N| " per line
+```
+
+Roles are visited in this order: connector, playbook, mapping, code, docs, manifest, metrics.
+- **JSON/YAML config files** (connector, playbook): the whole file if under 300 lines, else windows around URL and method keys.
+- **Code:** windows of ±20 lines around lines matching any code signal; overlapping windows are merged.
+- **Docs:** sections whose heading matches `permission|prerequisite|requirement|licen[cs]e|setup|configur|scope|role|data collected|supported|overview`.
+- **Mapping files:** whole if under 200 lines, else windows around lines containing `rename|alias|FIELDALIAS|EVAL-|extend|project-rename|target_field|map`.
+- Stop adding excerpts when `budget_chars` (from `models.yaml limits.extract_input_chars`) is reached. Log what was dropped.
+
+### 6.7 LLM extraction (`extract.py`, `prompts.py`)
+
+**Output schema (sent as JSON schema):**
+
+```python
+class ExEv(BaseModel):
+    path: str; line_start: int; line_end: int; quote: str   # quote copied verbatim, <= 200 chars
+
+class ExUseCase(BaseModel):
+    raw_name: str; name: str | None = None; type: str; action: str | None = None
+    category: Literal["SIEM", "SOAR", "Observability"] | None = None
+    data_objects: list[str] = []; endpoints: list[str] = []; ev: ExEv
+
+class ExEndpoint(BaseModel):
+    method: str | None = None; url_or_path: str; auth: str = "unknown"
+    pagination: str = "unknown"; rate_limit: str = "unknown"; ev: ExEv
+
+class ExMapping(BaseModel):
+    source_field: str; target_field: str; target_schema: str = "custom"
+    transform: str | None = None; use_case_raw_name: str | None = None; ev: ExEv
+
+class ExErrorHandling(BaseModel):
+    has_retry: bool | None = None; backoff: str | None = None; max_retries: int | None = None
+    handles_429: bool | None = None; logs_errors: bool | None = None; ev: ExEv
+
+class ExPermission(BaseModel):
+    scope_or_role: str; use_case_raw_name: str | None = None; ev: ExEv
+
+class ExtractionOutput(BaseModel):
+    products: list[str] = []
+    use_cases: list[ExUseCase] = []
+    endpoints: list[ExEndpoint] = []
+    field_mappings: list[ExMapping] = []
+    error_handling: ExErrorHandling | None = None
+    permissions: list[ExPermission] = []
+```
+
+**Prompt v1 (`prompts.EXTRACT_SYSTEM`):**
+
+```text
+You extract facts about ONE software integration from excerpts of its files.
+Return JSON that matches the schema exactly.
+
+Rules:
+1. Use only the excerpts. Never use outside knowledge about the product or platform.
+2. Every item needs ev: the file path, the line numbers shown before "|", and a quote
+   copied character for character from those lines (at most 200 characters).
+3. If a fact is not in the excerpts, leave it out. Do not guess.
+4. Use-case type must be one of: {types}. Use "other" if none fits.
+5. action: one of {actions} when the use case performs that action, else null.
+6. category: SIEM (ingesting logs, alerts, intel, assets, vulnerabilities),
+   SOAR (enrichment, response actions, case or identity management), Observability (metrics).
+7. auth: one of {auth}. pagination: one of {pagination}. rate_limit: one of {rate_limit}.
+   Use "unknown" if the excerpts do not show it; use "none_found" for rate_limit only when
+   the code that calls the API is shown and has no handling.
+8. Do not repeat anything listed under ALREADY FOUND; you may add endpoints to those use cases.
+9. data_objects: the kinds of data the use case reads or changes (e.g. "system log events",
+   "device", "user"), in a few words each.
+```
+
+**User message:**
+
+```text
+PLATFORM: {platform}
+ABOUT THIS PLATFORM: {profile.llm.hint}
+INTEGRATION: {name} (version {version})
+ALREADY FOUND:
+- use cases: {raw_names or "none"}
+- field mappings: {count}
+EXCERPTS:
+=== {path} lines {a}-{b} ===
+{a}| ...
+```
+
+**Flow:**
+1. Build excerpts. If there are none, skip the call.
+2. Cache key = sha256(model + prompt version + excerpts + already-found summary). On a hit, reuse the response with `cache_hit=true`.
+3. Call `llm.complete(role="extract", ..., json_schema=ExtractionOutput)`. On a validation error, make one repair call that includes the error. On a second failure, record `failed_extraction` and continue with rule data.
+4. For each item, run `quote_ok` against the real file. If it fails, drop the item and count `dropped_unverified`.
+5. Map the result to records with `via="llm"`.
+6. Large units (excerpt budget exceeded with 3 or more roles left over) are split into two calls by role group, and the outputs are merged.
+
+### 6.8 Normalisation of use cases and endpoints
+
+**`taxonomy.py`:**
+- `type`: keep it if it is a valid taxonomy key. Otherwise the type whose keywords best match `raw_name + name + description` (token overlap), else `other`.
+- `action`: keep it if it is a valid key. Otherwise *(amended)* the action with the longest synonym that appears as whole words in `raw_name`/`name` (normalised: lower case, `_`/`-` turned into spaces). Whole words keep "unisolate" from matching "isolate"; the longest match keeps "lift containment" from matching a shorter synonym.
+- `category`: the record's category if set, else the type's category, else the profile's `default_categories[0]`.
+- `atlas normalise` re-runs this over stored rows with no LLM.
+
+**`endpoints.py`:**
+
+```python
+def normalise_endpoint(method: str | None, url_or_path: str) -> tuple[str | None, str | None, str]:
+    # returns (METHOD upper or None, host or None, path_template)
+    # - parse a full URL: host = netloc, path = path; drop query and fragment
+    # - drop template prefixes like {{base_url}}, ${server}, <server_url>, {url}
+    # - segment rules -> "{id}": UUIDs, hex >= 16 chars, digit-only, ISO dates,
+    #   {var}, :var, <var>, %s, {0}
+    # - collapse "//", strip a trailing "/" (keep "/" for root)
+```
+
+Each `endpoint_refs` entry (`"POST /x"`) is matched to a stored endpoint by normalised method and path, and becomes a `use_case_endpoint` link.
+
+### 6.9 Writer, chronology, licensing, derived jobs
+
+**`writer.py`:** one transaction per unit.
+1. Upsert `source` and `integration`.
+2. Delete the integration's child rows (use cases, endpoints, mappings, error handling, permissions, chunks, product links).
+3. Insert the evidence rows, then the child rows with their evidence ids.
+4. Insert `integration_change` rows (`new` if not seen before; `changed` with a diff of use-case raw names otherwise).
+5. Embed chunks in batches of 64 via `llm.embed`.
+
+Units that disappeared from a source get `status='removed'` plus a change row.
+
+**`chronology.py`:**
+- Build `first_add: dict[path, date]` once per repo:
+  ```text
+  git -C <dir> log --diff-filter=A --name-only --format=%x00%as --reverse -- <unit paths>
+  ```
+- **Per use case:**
+  - The earliest changelog entry whose notes (lower case) contain `raw_name` or `name` (normalised): `changelog`.
+  - Else the `first_add` date of the use case's evidence file: `git`.
+  - Else, for archive sources, the package date from an add-on doc snapshot: `package`.
+  - Else the integration's earliest changelog version and date: `inferred`.
+- Versions are compared with `packaging.version.parse`; invalid versions fall back to date order.
+
+**`licensing.py`** runs after ingest for focus products that have `licensing_sources.yaml` entries:
+1. Read the product's snapshots plus its integrations' permission records.
+2. Make one `licence` LLM call with the schema `{tiers: [{tier_name, kind, rank, ev}], features: [{feature, free_trial, nfr, licensed, min_tier, ev}], requirements: [{use_case_type, action, tier_name, access, basis, notes, ev}]}`.
+3. Quote-check every item and write the rows.
+4. Then link each use case to the cheapest tier whose features cover all its permissions (exact match on normalised scope text), with `basis='scope_match'` and `access` from that tier's kind.
+5. Anything unmatched gets `basis='unknown'` and `access='unknown'`.
+
+**`derive/priority.py`**, for each (product, type, action) found in `use_case` for that product:
+- **C** = platforms with it ÷ platforms with any integration for the product.
+- **M** = per platform, `1 - rank(version_added among the integration's versions) / max(1, n_versions-1)`, averaged. Missing versions count as 0.5.
+- **L** = `licence_access[access]` from the `licence_requirement` for (product, type, action), falling back to (product, type), else `unknown`.
+- **D** = (endpoints + mappings + use_case rows behind it) ÷ the product's maximum.
+- S = Σ weights. Within a product, sort by S (ties by C): the first ⌈n·0.3334⌉ are P1, the next up to ⌈n·0.6667⌉ are P2, the rest P3.
+- Write `components = {C, M, L, D, weights, licence_basis}`.
+
+**`derive/coverage.py`** needs nothing beyond the view. **`derive/changes.py`** has nothing beyond the writer for now.
+
+### 6.10 Pipeline and CLI
+
+```python
+def ingest(source_ids: list[str] | None, reextract: bool = False,
+           product: str | None = None, layer: str | None = None) -> RunSummary:
+    with trace.run("ingest") as run:
+        for profile in selected_profiles:
+            fetched = fetch(profile)
+            units = discover(profile, fetched)
+            # per unit (ThreadPoolExecutor, 4 workers; DB writes serialised per unit):
+            #   classify -> read -> rules -> heuristics -> resolve products (no LLM)
+            #   -> choose layer -> fingerprint -> skip if unchanged (unless reextract)
+            #   -> if deep: trim -> extract (LLM) -> normalise -> write
+            #   errors: integration.status='failed', error=str(e); continue
+            mark_removed(profile, units)
+        tiebreak_pending_products(); relink_products()
+        run_chronology(); run_licensing(); derive_priority()
+        run.counts = {new, changed, skipped, failed, removed, catalog, deep, dropped_unverified}
+```
+
+CLI (Typer):
+
+```text
+atlas config check
+atlas db upgrade
+atlas ingest [--source ID ...] [--reextract] [--product NAME] [--layer catalog|deep] [--limit N]
+atlas profile test ID [--sample 3] [--unit KEY]      # dry run, prints records + evidence, no DB writes
+atlas profile suggest --repo URL [--path DIR] [--org ORG] > config/sources/new.yaml
+atlas normalise                                       # taxonomy + endpoints over stored rows, no LLM
+atlas products review [--method llm|fuzzy]
+atlas derive                                          # chronology, licensing join, priority
+atlas llm smoke                                       # JSON + tool call on agent and extract roles
+atlas ask "question" [--session ID]
+atlas eval [--extraction] [--answers] [--cost]
+atlas serve [--port 8010]
+```
+
+---
+
+## 7. LLM gateway, agent and API contracts
+
+### 7.1 Gateway (`llm/gateway.py`)
+
+```python
+class LLMResult(BaseModel):
+    text: str | None
+    data: dict | None              # parsed JSON when json_schema was given
+    tool_calls: list[ToolCall]     # [{id, name, args}]
+    input_tokens: int; output_tokens: int; cost_usd: float; latency_ms: int
+    model: str; cache_hit: bool = False
+
+def complete(role: str, messages: list[dict], *, tools: list[dict] | None = None,
+             json_schema: type[BaseModel] | None = None, cache_key: str | None = None,
+             integration_id: int | None = None) -> LLMResult
+
+def embed(texts: list[str]) -> list[list[float]]
+```
+
+- Reads the role from `models.yaml` and calls `litellm.completion`.
+- `output: json_schema` uses the provider's JSON schema `response_format` when supported, else JSON mode plus a schema in the system prompt. Validates with Pydantic.
+- `tool_mode: native` passes `tools`. `json_actions` adds an instruction for the model to reply only with `{"tool": "<name>", "args": {...}}` or `{"final": "<answer>"}` and parses that.
+- Every call writes an `llm_call` row in the current trace run. Cost comes from the `prices` table (glob match on the model string).
+- Retries: 3 tries with exponential backoff on rate-limit and 5xx errors.
+
+### 7.2 Agent tools (`agent/args.py`, `agent/tools.py`)
+
+Every tool returns:
+
+```json
+{"rows": [{"...": "...", "evidence_ids": [123, 456]}], "total": 17, "truncated": false, "note": null}
+```
+
+Rows are capped at `tool_max_rows` (50). Evidence ids are database ids; the model cites them as `[E123]`.
+
+*(amended)* **Query citations.** Counts, sums and empty results have no single source line, so every tool result also carries `"query_id": "Q<seq>"`, where `seq` is its `tool_call.seq`. The model cites `[Q3]` for a count or for "none found", and adds `[E…]` examples when there are any. `sql` rows return an `evidence_ids` list only when the query selects evidence ids. An empty result sets `note` to what was searched (platforms, layer), so the model can say "none in the indexed data".
+
+```python
+class ResolveArgs(BaseModel):          text: str
+class FindIntegrationsArgs(BaseModel):
+    product: str | None = None; platform: str | None = None
+    category: Literal["SIEM","SOAR","Observability"] | None = None
+    use_case_type: str | None = None; action: str | None = None
+    auth: str | None = None; has_retry: bool | None = None; pagination: str | None = None
+    path_contains: str | None = None; target_schema: str | None = None
+    added_after: str | None = None    # ISO date
+    layer: Literal["catalog","deep"] | None = None
+    group_by: Literal["none","platform","product"] = "none"
+class GetIntegrationArgs(BaseModel):   integration_id: int
+class CompareMappingsArgs(BaseModel):  product: str; source_field: str | None = None; platforms: list[str] = []
+class CoverageArgs(BaseModel):
+    have: Literal["SIEM","SOAR","Observability"] | None = None
+    missing: Literal["SIEM","SOAR","Observability"] | None = None
+    product: str | None = None; platform: str | None = None; focus_only: bool = False
+class ChronologyArgs(BaseModel):       product: str | None = None; platform: str | None = None; use_case_type: str | None = None
+class PrioritiesArgs(BaseModel):       product: str | None = None; platform: str | None = None
+class LicensingArgs(BaseModel):        product: str; use_case_type: str | None = None; action: str | None = None
+class SqlArgs(BaseModel):              query: str   # SELECT only, views only
+class SearchArgs(BaseModel):           query: str; product: str | None = None; platform: str | None = None; kind: str | None = None
+class ReadSourceArgs(BaseModel):       evidence_id: int | None = None; path: str | None = None; source_id: str | None = None; line_start: int | None = None; line_end: int | None = None
+```
+
+| Tool | Query notes |
+|---|---|
+| `resolve` | Product aliases (exact, then fuzzy ≥ 80), platform names from `source.platform`, taxonomy types and actions by synonym |
+| `find_integrations` | Built on `v_use_case` ⋈ `v_endpoint` with the given filters; `has_retry=false` matches `has_retry IS NOT TRUE` and reports how many rows are NULL (unknown). `group_by` returns counts plus up to 10 example rows per group |
+| `get_integration` | All child rows of one integration, each with its evidence id |
+| `compare_mappings` | `v_field_mapping` filtered by product and `source_field ILIKE`, grouped by platform |
+| `coverage` | `v_coverage` pivot; with `have` and `missing`, the products having the first category but not the second, with platform lists |
+| `chronology` | `v_chronology` with filters |
+| `priorities` | `v_priority` plus evidence ids of the use cases behind each row |
+| `licensing` | `v_licence` plus `v_permission` for the product |
+| `sql` | Rejects anything but a single `SELECT`/`WITH` (sqlglot parse); rejects tables not in the view list; appends `LIMIT 200`; runs as `atlas_agent` |
+| `search` | §7.3 |
+| `read_source` | Returns the evidence row and ±5 lines from the stored file (local clone or snapshot) |
+
+Every tool resolves `product` and `platform` through `resolve` internally, so any spelling works.
+
+### 7.3 Hybrid search (`store/search.py`)
+
+- Full-text: `ts_rank_cd(tsv, websearch_to_tsquery('english', :q))`, top 30.
+- Vector: `embedding <=> :qvec`, top 30.
+- Merge with reciprocal rank fusion, `score = Σ 1/(60 + rank)`, and return the top 8 with chunk text (first 800 chars), integration, platform and evidence id.
+
+### 7.4 Agent loop (`agent/loop.py`)
+
+```python
+def ask(question: str, session_id: str | None = None) -> AskResult:
+    with trace.run("ask", input={"question": question, "session_id": session_id}) as run:
+        messages = [system_prompt(), *session_summary(session_id), user(question)]
+        seen_evidence: set[int] = set()
+        for step in range(limits.agent_max_tool_calls):
+            r = llm.complete("agent", messages, tools=TOOL_SCHEMAS)
+            if not r.tool_calls: break
+            for call in r.tool_calls:
+                result = run_tool(call)           # traced in tool_call
+                seen_evidence |= evidence_ids(result)
+                messages += [assistant_tool_call(call), tool_result(call.id, result)]
+        answer = r.text
+        answer, citations, problems = citations.resolve(answer, seen_evidence)
+        if problems.uncited_sentences:
+            answer = repair(messages, answer, problems)   # one round: cite or remove
+        # amended: [Q…] counts as a citation, so counts and "none found" answers survive
+        if not citations and not problems.explicit_not_covered:
+            answer = not_covered_message(question)
+        sessions.append(session_id, question, answer)
+        return AskResult(answer=answer, citations=citations, run_id=run.id, usage=run.usage())
+```
+
+`citations.resolve`:
+- Finds `\[E(\d+)\]` markers and drops those not in `seen_evidence`. *(amended)* Finds `\[Q(\d+)\]` markers and drops those that are not a successful tool call of this run.
+- Renumbers the rest `[1]`, `[2]`, … in order of first use.
+- Builds `Citation` objects from `evidence` rows:
+  - `url` = the evidence url, or `/files/{source_id}/{path}#L{a}-L{b}`.
+  - `title` = integration name + path tail.
+- An "uncited sentence" is a sentence with a digit, a product name or a platform name and no marker.
+
+**Agent system prompt v1 (`agent/prompts.py`):**
+
+```text
+You answer questions about security and observability integrations, using ONLY the
+IntegrationAtlas tools. Today's index: {stats}.
+
+Rules:
+- Call tools to get facts. Never state a fact that no tool returned in this conversation.
+- After every factual claim, cite the evidence ids from the tool rows, like [E123].
+- For a count, or when nothing was found, cite the tool result itself, like [Q3], and add a few
+  [E123] examples if the rows have them.
+- Lead with the direct answer (a count, a list, yes or no), then the detail.
+- Use a table when comparing platforms or fields.
+- Say "unknown" when a value is unknown, and "inferred" when a date is inferred.
+- If the tools return nothing relevant, say the indexed data does not cover the question,
+  and say what is indexed (platforms, layer) instead. Do not guess.
+- Start with `resolve` when the question names products, platforms or actions.
+- Prefer the specific tools; use `sql` for questions they cannot express; use `search`
+  for free-text questions about docs or code; use `read_source` to quote exact lines.
+- Count products by canonical product; one integration can cover several products.
+
+Platforms: {platforms}
+Use-case types: {types}
+Actions: {actions}
+Views available to `sql` (columns and meaning):
+{views_yaml_rendered}
+```
+
+`sessions.py` is in-memory (a dict) keyed by session id. It keeps the last 4 Q/A pairs, summarised as plain text with the citations stripped.
+
+**`brief.py`:** `build_brief(product, target_platform)`:
+- Gathers the product's use cases, endpoints, mappings, error handling, permissions and licence rows on all platforms except the target.
+- Groups them by use-case type.
+- Makes one `agent`-role call (no tools) to write a summary that must cite the supplied evidence ids.
+- Returns the structured rows plus the summary.
+
+### 7.5 API (`api/schemas.py`)
+
+```python
+class AskRequest(BaseModel):  question: str; session_id: str | None = None
+class Citation(BaseModel):
+    kind: Literal["source", "query"] = "source"   # amended; a query links to /runs/{run_id}, with no evidence_id or lines
+    id: int; evidence_id: int | None; title: str; platform: str | None; path: str
+    url: str; line_start: int | None; line_end: int | None; quote: str
+class Usage(BaseModel): input_tokens: int; output_tokens: int; cost_usd: float; latency_ms: int
+class AskResponse(BaseModel): answer: str; citations: list[Citation]; run_id: str; usage: Usage
+
+class BriefRequest(BaseModel): product: str; platform: str
+class BriefResponse(BaseModel): summary: str; sections: dict[str, list[dict]]; citations: list[Citation]; run_id: str
+
+class CoverageCell(BaseModel): product: str; platform: str; category: str | None; integrations: int; use_cases: int
+class CoverageResponse(BaseModel): platforms: list[str]; products: list[str]; cells: list[CoverageCell]; totals: dict
+
+class RunSummary(BaseModel): id: str; kind: str; started_at: datetime; status: str; input_tokens: int; output_tokens: int; cost_usd: float; latency_ms: int | None; counts: dict | None
+class RunDetail(RunSummary): input: dict | None; sources_read: list | None; llm_calls: list[dict]; tool_calls: list[dict]
+```
+
+| Route | Body / params | Returns |
+|---|---|---|
+| `POST /ask` | AskRequest | AskResponse |
+| `POST /brief` | BriefRequest | BriefResponse |
+| `GET /coverage` | `?focus_only=true&category=` | CoverageResponse |
+| `GET /runs` | `?kind=&limit=50` | list[RunSummary] |
+| `GET /runs/{id}` | — | RunDetail |
+| `GET /stats` | — | counts by platform, layer, category; products; integrations |
+| `GET /files/{source_id}/{path:path}` | `?start=&end=` | `text/plain` file slice; paths resolved inside the source's data dir only (reject `..`) |
+| `POST /ingest` | `{source_ids?: [], reextract?: bool}` | `{run_id}`; runs in a background thread |
+| `GET /health` | — | `{status: "ok", db: true}` |
+
+CORS allows `http://localhost:5173`.
+
+---
+
+## 8. Front end
+
+| Page | Route | Data | Components |
+|---|---|---|---|
+| Chat | `/` | `POST /ask` | `AskInput` (6 example questions), `MessageList`, `AnswerMarkdown` (replaces `[n]` with `CitationChip`), `CitationList`, "Why this answer" link to `/runs/:id` |
+| Coverage | `/coverage` | `GET /coverage`, `GET /stats` | `StatsCards`, `CoverageMatrix` (rows = products, columns = platforms, cell coloured by categories present, click shows integrations), `GapFilter` (have / missing), `PriorityList` |
+| Runs | `/runs`, `/runs/:id` | `GET /runs`, `GET /runs/{id}` | `RunsTable`, `RunTrace` (ordered `StepCard`s: LLM call with prompt toggle, tool call with args and evidence) |
+| Build brief | `/brief` | `POST /brief` | Product and platform pickers, brief sections, citations |
+
+The API base URL comes from `VITE_API_URL` (default `http://localhost:8010`). There is no state library beyond TanStack Query; sessions use a `session_id` in `localStorage`.
+
+---
+
+## 9. Task list
+
+Work in order within a stream. "Deps" must be done first. Every task ends with `make check` green.
+
+### Phase 0: foundation (Sun 20 Dec)
+
+**T01 · Repo skeleton and tooling** · stream A · deps: none
+- Create the layout in §3, `pyproject.toml` (uv), ruff config, Makefile (§2), `.env.example`, `docker-compose.yml` (db `pgvector/pgvector:pg16` with a healthcheck, api, web), `AGENTS.md` (copy of §1), and empty packages.
+- Add `tests/test_no_platform_names.py`. It reads every `source.platform` and product alias from `config/`, scans `backend/**/*.py` case-insensitively for whole-word matches, and fails on any.
+- **Done when:** `make setup && make up && make check` passes; `docker compose ps` shows db healthy.
+
+**T02 · Config models and loader** · A · deps T01
+- Implement §4 models, `loader.load_all(config_dir) -> Config` (profiles, products, taxonomy, models, priority, licensing, views) and `atlas config check`.
+- Write the config files from §4.2–§4.6.
+- **Done when:** tests load every file; invalid fixtures (missing `fetch.mode`, unknown taxonomy key in a selector) raise clear errors; `atlas config check` exits 0.
+
+**T03 · Database schema and views** · C · deps T01
+- Alembic setup and migration `0001_initial` with §5.1 and §5.2 (views and role).
+- `store/db.py` with engines for the writer and agent URLs.
+- Write `config/views.yaml` describing every view column.
+- **Done when:** upgrade and downgrade work on `atlas_test`; a test shows `atlas_agent` can `SELECT` from `v_integration` and cannot `INSERT` into `integration` or read `run`.
+
+**T04 · Tracer** · C · deps T03
+- `trace.run(kind, input)` context manager: creates a `run` row and sets a contextvar; `trace.llm_call(...)` and `trace.tool_call(...)` write rows; on exit it writes totals, status and latency.
+- **Done when:** a test with nested calls shows correct totals; an exception sets `status='failed'` and `error`.
+
+**T05 · LLM gateway** · C · deps T02, T04
+- Implement §7.1 with litellm, the cost table, retries, `json_schema` and both tool modes, the `llm_cache` table and `atlas llm smoke`.
+- **Done when:** unit tests with `litellm.completion` mocked cover JSON validation and repair, native tool calls, json_actions parsing, cost calculation and cache hits. `atlas llm smoke` passes on the hosted model (H1) and on Ollama (H4) when available (`@pytest.mark.llm`).
+
+**T06 · Embeddings** · C · deps T02
+- `llm/embed.py` with fastembed; batch size 64; returns 384-dim vectors.
+- **Done when:** a test embeds 3 strings and checks the dims and that similar texts score higher.
+
+**T07 · Verify real layouts and collect fixtures** · A · deps T08 (fetchers can be stubbed with plain `git clone` for this task) · network
+- Clone each source (§4.2) with sparse paths. For each, record in `docs/verified-layouts.md`:
+  - the real folder structure for 3 focus-product units
+  - manifest file names and the keys present
+  - changelog format
+  - where connectors, mappings and actions live
+- Copy 3 units per source into `tests/fixtures/<source_id>/<unit>/`, trimming files over 200 KB but keeping their structure. For Splunk, use H2 downloads; for git sources, also save `fixture_meta.json` (`{"commit": "..."}`).
+- For Datadog, record where SaaS integrations such as Okta are described. If not in integrations-core or -extras, note the repo or doc site and add a second Datadog profile entry (`datadog_saas`, likely `http_docs`).
+- **Done when:** `verified-layouts.md` covers all 5 sources; fixtures are committed; the differences from the §4.2 drafts are listed for T13.
+
+### Phase 1: ingestion core (Sun 20 – Mon 21 Dec)
+
+**T08 · Fetchers** · A · deps T02
+- Implement §6.2 for git, git_org, archive_dir and http_docs. *(amended)* Skip archived repos in git_org.
+- **Done when:**
+  - Tests against a local bare repo made in a temp dir (sparse checkout, re-fetch, commit SHA recorded)
+  - A git_org test with a mocked GitHub API and local repos
+  - An archive test (tgz with a path-traversal member is rejected)
+  - An http_docs test with httpx mocked (snapshot header written)
+
+**T09 · Discovery and fingerprint** · A · deps T08
+- Implement §6.2 discovery and fingerprint.
+- **Done when:** on fixtures, the unit count matches; the same files give the same fingerprint; changing one byte, the profile or the layer changes it.
+
+**T10 · Readers and locate** · A · deps T01
+- Implement §6.3 for all formats.
+- **Done when:** tests per reader on fixture files, including:
+  - a handlebars YAML file from Elastic
+  - a `.conf` with continuations and duplicate keys
+  - a Markdown table with line numbers
+  - `locate` and `quote_ok` on positive and negative cases
+
+**T11 · Rule engine** · A · deps T10
+- Implement §6.4 rules (jmespath, conf, table, regex, `many`, `fields`).
+- **Done when:** table-driven tests for each selector kind produce records with correct evidence lines.
+
+**T12 · Heuristics and changelog parsers** · A · deps T10
+- Manifest keys, changelog formats (5) and code signals (exposed for trim).
+- **Done when:** tests parse a changelog of each format into ordered `ChangelogEntry` lists; manifest heuristics fill name and version on a fixture with no rules.
+
+**T13 · Five source profiles + `atlas profile test`** · A · deps T07, T09, T11, T12
+- Fix the §4.2 drafts using `verified-layouts.md` *(amended: it lists 12 differences)*. Implement `profile test` (dry run, pretty printed).
+- **Done when:** for every source, `atlas profile test <id> --sample 3` on fixtures shows the right name and version, ≥1 product hint, and ≥1 use case for each unit where the source has structured use cases (Elastic data streams, Splunk SOAR actions, Splunk inputs, Sentinel data connectors). Datadog may show 0 use cases (filled by LLM in deep mode).
+
+**T14 · Pipeline: catalog path, writer, run report** · A+C · deps T03, T04, T09, T11, T12, T15
+- Implement §6.10 without the deep branch: writer (§6.9), removed units, counts, `atlas ingest`.
+- **Done when:**
+  - On fixtures: ingest writes integrations, use cases and evidence.
+  - A second run reports all units `skipped`.
+  - Editing one fixture file reports exactly 1 `changed`.
+  - A unit that raises is `failed` while the others succeed.
+  - A network smoke test (`@network`) runs catalog ingest on all 5 real sources and records counts and time in the run.
+
+### Phase 2: normalisation and deep extraction (Mon 21 – Tue 22 Dec)
+
+**T15 · Product resolution** · B · deps T03, T05
+- Implement §6.5: seed from `products.yaml` into `product` and `product_alias`, fuzzy matching, the pending queue, the batched tiebreak (`tiebreak` role, schema `{decisions: [{name, same_as: str|null}]}`), multi-product splitting and `atlas products review`.
+- **Done when:** table tests show
+  - "Falcon" and "CrowdStrike" resolve to CrowdStrike Falcon; "CrowdStrike Falcon Endpoint Protection" does so through the (mocked) tiebreak *(amended)*
+  - "Okta Identity Cloud Add-on for Splunk" resolves to Okta
+  - "Microsoft Defender XDR and Entra" gives 2 products
+  - an unknown name creates a product
+  - *(amended)* "Sentinel One" resolves to SentinelOne; "Trend Micro Vision One" does not
+  - tiebreak with a mocked LLM writes `method=llm` aliases
+
+**T16 · Taxonomy and endpoint normalisation** · B · deps T02
+- Implement §6.8 and `atlas normalise`.
+- **Done when:** tests map "cs-falcon-contain-host" to `incident_response` / `isolate_host`; `https://{{url}}/api/v1/devices/12345/actions?x=1` gives `(None, None, "/api/v1/devices/{id}/actions")`; a Splunk SOAR action named "get system info" maps to `alert_enrichment`; *(amended)* "unisolate device" and "lift containment" map to `unisolate_host`, never `isolate_host`.
+
+**T17 · Trimmer** · B · deps T12
+- Implement §6.6.
+- **Done when:** on a fixture connector `.py`, excerpts include the retry and paging lines and exclude unrelated functions; the budget is respected; line prefixes are correct.
+
+**T18 · LLM extractor** · B · deps T05, T16, T17
+- Implement §6.7 (prompt v1, schema, cache, repair, quote check, splitting).
+- **Done when:**
+  - Tests with recorded responses in `tests/fixtures/llm/*.json`: a valid response becomes records; a response with a fabricated quote has that item dropped and counted; a cache hit makes no call.
+  - An `@llm` test on one real fixture unit per source produces ≥1 verified use case or endpoint.
+
+**T19 · Pipeline: deep path, chunks, embeddings** · A+B · deps T14, T18, T06
+- Layer decision, the deep branch and chunk creation (docs sections, code excerpts and mapping files used for extraction, ≤1,500 chars each, with evidence).
+- **Done when:** on fixtures with the CrowdStrike/Okta units marked focus, deep tables fill (endpoints, mappings, error handling, permissions) with evidence; chunks have embeddings; `--layer catalog` forces catalog only.
+
+**T20 · Chronology** · B · deps T12, T14
+- Implement §6.9 chronology.
+- **Done when:** a fixture repo with 3 commits adding files gives the correct `first_add` map; a use case mentioned in a changelog gets `date_source=changelog`; others get `git` or `inferred`.
+
+**T21 · Licensing** · B · deps T08 (http_docs), T05, T15
+- Fill `licensing_sources.yaml` for the focus products (1–5 public URLs each: API permission or scope docs, edition or pricing pages, trial pages). Implement §6.9 licensing and the scope join.
+- **Done when:** with a fixture snapshot and mocked LLM, tiers, features and requirements are written with evidence; a use case whose permissions match a feature gets `basis=scope_match`; others get `unknown`.
+
+**T22 · Priority and derive command** · B · deps T20, T21
+- Implement §6.9 priority and `atlas derive`.
+- **Done when:** a hand-computed example of 3 use cases on 3 platforms gives the expected S, tiers and components; unknown licence gives L=0.5.
+
+### Phase 3: agent and API (Mon 21 – Wed 23 Dec)
+
+**T23 · Hybrid search** · C · deps T03, T06
+- Implement §7.3.
+- **Done when:** on seeded chunks, keyword-only and meaning-only queries both return the right chunk in the top 3.
+
+**T24 · Agent tools** · C · deps T03, T15, T16, T23
+- Implement §7.2 with arg models, auto-generated JSON schemas and the SQL guard (sqlglot).
+- **Done when:** each tool has a test on a seeded DB (`tests/fixtures/seed.sql` with 3 products × 3 platforms × use cases, endpoints, mappings, licences); the `sql` tool rejects `DELETE`, multiple statements and non-view tables; every row has `evidence_ids`.
+
+**T25 · Agent loop and citations** · C · deps T05, T24
+- Implement §7.4 (native and json_actions), citations, repair, not-covered and sessions.
+- **Done when:**
+  - Scripted fake-LLM tests: correct citation renumbering; an unknown `[E999]` is removed; an uncited answer triggers one repair; no evidence gives the not-covered message; *(amended)* a count cited only as `[Q1]`, and a "none found" answer, are kept.
+  - An `@llm` test answers the 7 sample questions on the seeded DB with ≥1 valid citation each.
+
+**T26 · API** · C/D · deps T25
+- Implement §7.5 routes with FastAPI TestClient tests.
+- **Done when:** every route has a test; `/files` rejects `..`; `/ask` returns the full schema.
+
+**T27 · Build brief** · C · deps T24, T05
+- Implement `brief.py` and `/brief`.
+- **Done when:** on the seeded DB, a brief for a product missing on one platform lists the other platforms' use cases and endpoints, with citations only from supplied evidence.
+
+### Phase 4: front end (Mon 21 – Wed 23 Dec)
+
+**T28 · Chat page** · D · deps T26 (mock until ready)
+- **Done when:** asking shows a loading state, then the answer with chips; a chip opens the citation URL in a new tab; "Why this answer" navigates to the run.
+
+**T29 · Coverage page** · D · deps T26
+- **Done when:** the matrix renders from `/coverage`; the gap filter "SIEM but no SOAR" shows only matching products; a cell click lists its integrations.
+
+**T30 · Runs pages** · D · deps T26
+- **Done when:** the list shows tokens, cost and latency; the detail shows LLM calls (prompt collapsible) and tool calls with evidence in order.
+
+**T31 · Build brief page** · D · deps T27
+- **Done when:** choosing a product and platform shows the brief with citations.
+
+### Phase 5: evaluation and delivery (Tue 22 – Thu 24 Dec)
+
+**T32 · Gold sets and extraction eval** · D · deps T19
+- Formats:
+  - `eval/gold/extraction/<source>__<unit>.json`: expected use cases (raw_name, type, action, category), endpoints (method, path_template), mappings (source to target), error handling flags, permissions.
+  - `eval/gold/products.json`: a list of `{raw_name, product}` for 100 sampled catalog names.
+- `atlas eval --extraction` computes precision and recall per field type (matching on normalised keys) and the product-grouping accuracy.
+- **Done when:** it runs on the 20 labelled integrations and prints a table.
+
+**T33 · Answer eval, cost and report** · D · deps T25, T32
+- Format of `eval/questions.yaml`: `{id, group, question, expect: {type: count|set|contains|free, value}, evidence_paths: [..]}`.
+- Scoring:
+  - `count` and `set` by exact comparison on parsed answers (the agent is asked for a JSON tail when `ATLAS_EVAL=1`)
+  - `contains` by substring
+  - `free` by the `judge` role with a rubric
+- Citation validity: re-read each citation's file lines and check its quote.
+- Cost: from `llm_call`, total and per deep integration, plus 10 units re-run with rules disabled (`--no-rules` flag on ingest).
+- Latency: median and p95.
+- `atlas eval` writes `eval/report.md` with the method, numbers and the product merge log.
+- **Done when:** the report generates end to end on the real index.
+
+**T34 · Onboarding demo profile** · A · deps T13
+- Write the sixth source profile (Cortex XSOAR, `demisto/content`, sparse `Packs/<focus packs>`, or Netskope Cloud Exchange plugins) from scratch using `profile suggest` and `profile test`. No code changes.
+- **Done when:** ingest of that source works; a second run is all skipped; `git diff backend/` is empty for this task.
+
+**T35 · `atlas profile suggest`** · A · deps T05, T13
+- Sample 3 units, then send their file trees (paths only) and the first 60 lines of each likely manifest to the `suggest` role. The model returns YAML validated against `SourceProfile`; print it.
+- **Done when:** on the Elastic fixture, the suggested profile validates and `profile test` with it finds name and version.
+
+**T36 · Docs and README** · D · deps all
+- Put the final `docs/architecture.md` (from the one-page note, with measured numbers) and `docs/prd.md` / `docs/hld-lld.md` exports in the repo. Write a README with setup, the run commands and the demo script.
+- **Done when:** a fresh clone can follow the README to a working demo.
+
+**T37 · Demo rehearsal and recording** · all · deps all
+- Run the 5-minute script from the HLD/LLD twice, record the backup video, then submit.
+
+---
+
+## 10. Schedule, streams and gates
+
+| Day | A · Ingestion & profiles | B · Extraction & normalisation | C · Store, agent, API | D · UI, eval, docs | Gate at end of day |
+|---|---|---|---|---|---|
+| Sun 20 | T01, T02, T08, T07 (start) | T16 | T03, T04, T05, T06 | Frontend scaffold, gold labelling starts | `make check` green; DB migrated; `atlas llm smoke` passes on one model |
+| Mon 21 | T07, T10, T09, T11, T13 | T12 (after T10), T15, T17 | T14 (catalog path), T24 (first 4 tools), T25 (minimal loop) | T28 on mocks | *(amended)* **Thin slice:** catalog ingest of Elastic; `atlas ask` answers "How many integrations exist for Okta?" with citations, using a minimal T25 loop |
+| Tue 22 | T14 (finish), T19 | T18, T20, T21 | T23, T24 (all), T25, T26 | T29, T30, gold sets done | *(amended)* Catalog ingest of all 5 sources; deep extraction works on fixtures; all 7 sample questions answer with citations; Coverage shows 5 platforms and 3 categories |
+| Wed 23 | T34, T35, profile fixes from eval | T22, extraction fixes from eval | T27, agent fixes from eval | T31, T32, T33 run #1 | **Feature freeze:** eval near target; sixth source onboarded with no code |
+| Thu 24 | Bug fixes | Bug fixes | Bug fixes | T33 final report, T36, T37 | Deliverables submitted |
+
+Owners: A ____ · B ____ · C ____ · D ____
+
+**Triggers:**
+- **Mon 21 gate missed:** everyone joins the slice.
+- **A source's profile test still failing on Tue 22:** that source goes catalog-only, and Coverage says so.
+- **Tokens above 10,000 per deep integration on Mon 21:** tighten trimming before widening.
+- **Local model fails the smoke test:** the demo uses the hosted model.
+
+**Cut list, in order:** change feed UI → `profile suggest` (T35) → Build brief page (T31; keep the API) → follow-up sessions → licensing beyond 10 products → deep Splunk add-ons beyond 5 products.
+
+**Never cut:** citation check, catalog layer, config-only onboarding, eval report, the 7 sample questions.

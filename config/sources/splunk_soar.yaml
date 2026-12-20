@@ -1,0 +1,20 @@
+id: splunk_soar
+platform: Splunk SOAR
+default_categories: [SOAR]
+fetch: {mode: git_org, api_base: https://api.github.com, org: splunk-soar-connectors, ref: HEAD}
+unit: {glob: ".", require: ["*.json"]}
+roles:
+  manifest:  ["*.json"]            # app JSON at repo root; T07 confirms the name pattern
+  changelog: ["release_notes/*.md"]
+  code:      ["*_connector.py", "**/*.py"]
+  docs:      ["README.md"]
+rules:
+  name:      [{role: manifest, jmespath: "name"}]
+  version:   [{role: manifest, jmespath: "app_version"}]
+  publisher: [{role: manifest, jmespath: "publisher"}]
+  product_hint: [{role: manifest, jmespath: "product_name || product_vendor"}]
+  use_cases:
+    - {role: manifest, jmespath: "actions", many: true,
+       fields: {raw_name: "action", name: "action", description: "description"}}
+changelog: {role: changelog, format: release_notes_dir, filename_version: "(?P<version>\\d+\\.\\d+\\.\\d+)"}
+llm: {hint: "A Splunk SOAR connector: each action (investigate, contain, correct, generic) is a SOAR use case calling the product's API."}
