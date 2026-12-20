@@ -11,15 +11,21 @@ app = typer.Typer(no_args_is_help=True, pretty_exceptions_show_locals=False)
 config_app = typer.Typer(no_args_is_help=True, help="Config files")
 db_app = typer.Typer(no_args_is_help=True, help="Database")
 llm_app = typer.Typer(no_args_is_help=True, help="Models")
+profile_app = typer.Typer(no_args_is_help=True, help="Source profiles")
+products_app = typer.Typer(no_args_is_help=True, help="Products")
 app.add_typer(config_app, name="config")
 app.add_typer(db_app, name="db")
 app.add_typer(llm_app, name="llm")
+app.add_typer(profile_app, name="profile")
+app.add_typer(products_app, name="products")
 
 
 @app.callback()
 def main() -> None:
     """IntegrationAtlas."""
     logging.basicConfig(level=get_settings().log_level)
+    for noisy in ("httpx", "LiteLLM"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
 @config_app.command("check")
@@ -58,6 +64,75 @@ def llm_smoke(
         typer.echo(f"{check}: {problems.get(check, 'ok')}")
     if problems:
         raise typer.Exit(1)
+
+
+@app.command("ingest")
+def ingest_command(
+    source: list[str] = typer.Option(None, help="Source id; repeat for several. Default: all"),
+    reextract: bool = typer.Option(False, help="Read unchanged integrations again"),
+    limit: int = typer.Option(None, help="Only the first N integrations of each source"),
+) -> None:
+    """Fetch the sources and store what is new or changed."""
+    from atlas.ingest.pipeline import ingest
+
+    summary = ingest(source or None, reextract=reextract, limit=limit)
+    for name, counts in summary.sources.items():
+        typer.echo(f"{name}: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
+    typer.echo(f"{summary.run_id}: " + ", ".join(f"{k} {v}" for k, v in summary.counts.items()))
+    if summary.counts.get("failed_sources"):
+        raise typer.Exit(1)
+
+
+@profile_app.command("test")
+def profile_test(
+    source: str,
+    sample: int = typer.Option(3, help="How many integrations to read"),
+    unit: str = typer.Option(None, help="Read only this integration (its unit key)"),
+) -> None:
+    """Show what a profile extracts, with evidence. Stores nothing."""
+    from atlas.ingest.discover import discover
+    from atlas.ingest.fetch import fetch
+    from atlas.ingest.pipeline import extract
+
+    profile = get_config().profiles.get(source)
+    if profile is None:
+        raise typer.BadParameter(f"no profile named {source}")
+    units = discover(profile, fetch(profile, get_settings().data_dir))
+    typer.echo(f"{len(units)} integrations found")
+    step = max(1, len(units) // sample)
+    chosen = [u for u in units if u.unit_key == unit] if unit else units[::step][:sample]
+    for u in chosen:
+        rec = extract(profile, u)
+        typer.echo(f"\n== {u.unit_key}")
+        for field, s in rec.scalars.items():
+            typer.echo(f"  {field}: {str(s.value)[:90]}  [{s.via} {s.ev.path}:{s.ev.line_start}]")
+        typer.echo(f"  product hints: {rec.product_hints}")
+        for title, items in (
+            ("use cases", [(x.raw_name, x.ev) for x in rec.use_cases]),
+            ("endpoints", [(f"{x.method} {x.url_or_path}", x.ev) for x in rec.endpoints]),
+            (
+                "field mappings",
+                [(f"{x.source_field} -> {x.target_field}", x.ev) for x in rec.field_mappings],
+            ),
+            ("changelog", [(f"{x.version} {x.date or ''}", x.ev) for x in rec.changelog]),
+        ):
+            typer.echo(f"  {title}: {len(items)}")
+            for label, ev in items[:5]:
+                typer.echo(f"    {label[:80]}  [{ev.path}:{ev.line_start}-{ev.line_end}]")
+
+
+@products_app.command("review")
+def products_review(
+    method: str = typer.Option(None, help="fuzzy, llm or pending"),
+) -> None:
+    """List product merges and undecided names."""
+    from atlas.ingest.normalise.products import review
+    from atlas.store.db import writer_engine
+
+    with writer_engine().connect() as c:
+        for r in review(c, get_config().products, method):
+            maybe = f"  maybe: {', '.join(r['maybe'])}" if r["maybe"] else ""
+            typer.echo(f"{r['method']:8} {r['alias']} -> {r['product']}{maybe}")
 
 
 @app.command()

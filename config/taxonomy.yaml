@@ -12,7 +12,7 @@ types:
   other:                   {category: null, keywords: []}
 actions:
   isolate_host:    [isolate, contain host, quarantine device, network isolate, isolate endpoint, contain]
-  unisolate_host:  [unisolate, lift containment, release host, uncontain]
+  unisolate_host:  [unisolate, unquarantine device, lift containment, release host, uncontain]
   block_ip:        [block ip, block address, add ip to blocklist]
   block_domain:    [block domain, block url, block fqdn]
   block_hash:      [block hash, ban hash, block file hash]

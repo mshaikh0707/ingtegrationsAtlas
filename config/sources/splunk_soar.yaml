@@ -2,19 +2,36 @@ id: splunk_soar
 platform: Splunk SOAR
 default_categories: [SOAR]
 fetch: {mode: git_org, api_base: https://api.github.com, org: splunk-soar-connectors, ref: HEAD}
-unit: {glob: ".", require: ["*.json"]}
-roles:
-  manifest:  ["*.json"]            # app JSON at repo root; T07 confirms the name pattern
+unit: {glob: ".", require: ["pyproject.toml"]}
+roles:   # older apps keep a JSON manifest at the root, newer ones are Python (src/)
+  manifest:  ["*.json", "pyproject.toml", "src/app.py"]
   changelog: ["release_notes/*.md"]
-  code:      ["*_connector.py", "**/*.py"]
-  docs:      ["README.md"]
+  code:      ["*.py", "src/**/*.py"]
+  docs:      ["README.md", "manual_readme_content.md"]
 rules:
-  name:      [{role: manifest, jmespath: "name"}]
-  version:   [{role: manifest, jmespath: "app_version"}]
-  publisher: [{role: manifest, jmespath: "publisher"}]
-  product_hint: [{role: manifest, jmespath: "product_name || product_vendor"}]
+  name:
+    - {role: manifest, file: "*.json", jmespath: "appid && name"}
+    - {role: manifest, file: "src/app.py", regex: "^app = App\\(\\s+name=\"(?P<value>[^\"]+)\""}
+  version:
+    - {role: manifest, file: "*.json", jmespath: "appid && app_version"}
+    - {role: manifest, file: "pyproject.toml", jmespath: "project.version"}
+  description:
+    - {role: manifest, file: "*.json", jmespath: "appid && description"}
+    - {role: manifest, file: "pyproject.toml", jmespath: "project.description"}
+  publisher:
+    - {role: manifest, file: "*.json", jmespath: "appid && publisher"}
+    - {role: manifest, file: "src/app.py", regex: "^    publisher=\"(?P<value>[^\"]+)\""}
+  categories:
+    - {role: manifest, file: "*.json", jmespath: "appid && type"}
+    - {role: manifest, file: "src/app.py", regex: "^    app_type=\"(?P<value>[^\"]+)\""}
+  product_hint:
+    - {role: manifest, file: "*.json", jmespath: "appid && product_name"}
+    - {role: manifest, file: "src/app.py", regex: "^    product_name=\"(?P<value>[^\"]+)\""}
   use_cases:
-    - {role: manifest, jmespath: "actions", many: true,
-       fields: {raw_name: "action", name: "action", description: "description"}}
+    - {role: manifest, file: "*.json", jmespath: "appid && actions", many: true,
+       fields: {raw_name: "action", description: "description"}}
+    # @app.action(...) above a function; without name= the function name is the action name.
+    - role: code
+      regex: "^@app\\.action\\((?:(?=(?:(?!^\\))[\\s\\S])*?\\bname=\"(?P<raw_name>[^\"]+)\")|)(?:(?=(?:(?!^\\))[\\s\\S])*?\\bdescription=\"(?P<description>[^\"]+)\")|)(?:(?!^\\))[\\s\\S])*^\\)\\s*(?:async )?def (?P<name>\\w+)"
 changelog: {role: changelog, format: release_notes_dir, filename_version: "(?P<version>\\d+\\.\\d+\\.\\d+)"}
 llm: {hint: "A Splunk SOAR connector: each action (investigate, contain, correct, generic) is a SOAR use case calling the product's API."}

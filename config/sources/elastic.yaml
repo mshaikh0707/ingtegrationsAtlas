@@ -1,6 +1,7 @@
 id: elastic
 platform: Elastic
 default_categories: [SIEM]
+category_map: {security: SIEM, observability: Observability}
 fetch: {mode: git, repo: https://github.com/elastic/integrations, ref: main, sparse_paths: ["/packages/"]}
 unit: {glob: "packages/*", require: ["manifest.yml"]}
 roles:
@@ -8,16 +9,18 @@ roles:
   changelog: ["changelog.yml"]
   connector: ["data_stream/*/manifest.yml", "data_stream/*/agent/stream/*.yml.hbs"]
   mapping:   ["data_stream/*/elasticsearch/ingest_pipeline/*.yml"]
-  docs:      ["docs/README.md", "_dev/build/docs/README.md"]
-  other:     ["**/*"]
+  docs:      ["docs/README.md"]
 rules:
   name:        [{role: manifest, jmespath: "title"}]
   version:     [{role: manifest, jmespath: "version"}]
   description: [{role: manifest, jmespath: "description"}]
   categories:  [{role: manifest, jmespath: "categories"}]
-  product_hint: [{role: manifest, jmespath: "title"}]
-  use_cases:
-    - {role: connector, jmespath: "title", type: log_ingestion}
+  publisher:   [{role: manifest, jmespath: "owner.github"}]
+  use_cases:   # one per data stream; the folder is the data stream's real name
+    - {role: connector, file: "data_stream/*/manifest.yml", name_from_path: 1, type: metrics_collection,
+       jmespath: "type == 'metrics' && {name: title, description: streams[0].description}"}
+    - {role: connector, file: "data_stream/*/manifest.yml", name_from_path: 1, type: log_ingestion,
+       jmespath: "type != 'metrics' && {name: title, description: streams[0].description}"}
   field_mappings:
     - {role: mapping, jmespath: "processors[?rename].rename", many: true,
        fields: {source_field: "field", target_field: "target_field"}, target_schema: ECS}

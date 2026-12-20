@@ -3,18 +3,36 @@ platform: Microsoft Sentinel
 default_categories: [SIEM]
 fetch: {mode: git, repo: https://github.com/Azure/Azure-Sentinel, ref: master, sparse_paths: ["/Solutions/"]}
 unit: {glob: "Solutions/*"}
-roles:
-  manifest:  ["SolutionMetadata.json", "Data/Solution_*.json"]
-  connector: ["Data Connectors/**/*.json"]
+roles:   # folder names vary in case between solutions
+  manifest:  ["SolutionMetadata.json", "Data/Solution_*.json", "data/Solution_*.json"]
+  connector: ["Data Connectors/**/*.json", "DataConnectors/**/*.json"]
   playbook:  ["Playbooks/**/azuredeploy.json"]
-  mapping:   ["Parsers/**/*.yaml", "Parsers/**/*.kql", "Parsers/**/*.txt"]
-  changelog: ["ReleaseNotes.md"]
-  docs:      ["README.md", "**/*.md"]
-  code:      ["**/*.py", "**/*.ps1"]
+  mapping:   ["Parsers/**/*.yaml", "Parsers/**/*.yml", "Parsers/**/*.kql", "Parsers/**/*.txt"]
+  changelog: ["ReleaseNotes.md", "releaseNotes.md"]
+  docs:      ["*.md", "Data Connectors/**/*.md", "Playbooks/**/*.md"]
+  code:      ["Data Connectors/**/*.py", "Data Connectors/**/*.ps1"]
 rules:
-  version:   [{role: manifest, jmespath: "Version || version"}]
-  publisher: [{role: manifest, jmespath: "publisherId || Author"}]
+  name:
+    - {role: manifest, file: "?ata/*.json", jmespath: "Name"}
+  version:
+    - {role: manifest, file: "SolutionMetadata.json", jmespath: "version"}
+    - {role: manifest, file: "?ata/*.json", jmespath: "Version"}
+  description:
+    - {role: manifest, file: "?ata/*.json", jmespath: "Description"}
+  publisher:
+    - {role: manifest, file: "SolutionMetadata.json", jmespath: "support.name"}
+    - {role: manifest, jmespath: "publisherId || Author"}
+  categories:
+    - {role: manifest, file: "SolutionMetadata.json", jmespath: "categories.domains"}
   use_cases:
-    - {role: connector, jmespath: "properties.connectorUiConfig.title || connectorUiConfig.title || title", type: log_ingestion}
-changelog: {role: changelog, format: markdown_table, columns: {version: 0, date: 1, notes: 2}}
+    # Only connector definitions have these; tables, rules and templates do not.
+    - {role: connector, type: log_ingestion, jmespath: "properties.connectorUiConfig.{raw_name: title, description: descriptionMarkdown}"}
+    - {role: connector, type: log_ingestion, jmespath: "connectivityCriterias && {raw_name: title, description: descriptionMarkdown}"}
+    - {role: playbook, category: SOAR, jmespath: "parameters.PlaybookName && {raw_name: parameters.PlaybookName.defaultValue, name: metadata.title, description: metadata.description}"}
+  endpoints:     # codeless connectors state their API calls
+    - {role: connector, many: true, jmespath: "[?properties.request.apiEndpoint]",
+       fields: {url_or_path: properties.request.apiEndpoint, method: properties.request.httpMethod, auth: properties.auth.type}}
+    - {role: connector, jmespath: "properties.request.apiEndpoint && @",
+       fields: {url_or_path: properties.request.apiEndpoint, method: properties.request.httpMethod, auth: properties.auth.type}}
+changelog: {role: changelog, format: markdown_table, columns: {version: 0, date: 1, notes: 2}, date_format: "%d-%m-%Y"}
 llm: {hint: "A Sentinel solution bundles data connectors (SIEM ingestion), parsers (field mappings, often ASIM), analytics rules and Logic App playbooks (SOAR response actions)."}

@@ -13,5 +13,14 @@ roles:
   changelog: ["CHANGELOG.md"]
   docs:      ["README.md"]
   code:      ["datadog_checks/**/*.py"]
+rules:
+  name:        [{role: manifest, jmespath: "tile.title || display_name"}]
+  description: [{role: manifest, jmespath: "tile.description || short_description"}]
+  publisher:   [{role: manifest, jmespath: "author.name"}]
+  categories:  [{role: manifest, jmespath: "tile.classifier_tags[?starts_with(@, 'Category::')]"}]
+  use_cases:
+    - {role: manifest, type: metrics_collection, category: Observability, jmespath: "contains(tile.classifier_tags || `[]`, 'Submitted Data Type::Metrics') && 'Submitted Data Type::Metrics'"}
+    - {role: manifest, type: log_ingestion, category: Observability, jmespath: "contains(tile.classifier_tags || `[]`, 'Submitted Data Type::Logs') && 'Submitted Data Type::Logs'"}
+    - {role: manifest, type: log_ingestion, category: Observability, jmespath: "contains(tile.classifier_tags || `[]`, 'Submitted Data Type::Events') && 'Submitted Data Type::Events'"}
 changelog: {role: changelog, format: markdown_headings}
 llm: {hint: "A Datadog Agent check: collects metrics, logs and service checks from a product."}

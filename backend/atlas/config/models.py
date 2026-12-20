@@ -82,6 +82,8 @@ class Selector(BaseModel):
     action: str | None = None
     category: Literal["SIEM", "SOAR", "Observability"] | None = None
     target_schema: str | None = None  # for field_mappings (CIM, ECS, ...)
+    file: str | None = None  # only files matching this glob (relative to the unit)
+    name_from_path: int | None = None  # use this path component as the use case's raw name
 
     @model_validator(mode="after")
     def _one_kind(self) -> Self:
@@ -99,6 +101,7 @@ class ChangelogSpec(BaseModel):
     version_key: str = "version"  # yaml_list
     date_key: str = "date"
     notes_key: str = "changes"
+    date_format: str | None = None  # strptime format; without it only ISO dates are read
     filename_version: str | None = None  # release_notes_dir: regex with group 'version'
 
 
@@ -126,6 +129,8 @@ class SourceProfile(BaseModel):
     changelog: ChangelogSpec | None = None
     llm: LLMSpec = LLMSpec()
     depth: DepthSpec = DepthSpec()
+    # Manifest category -> category of its log ingestion, when the manifest names only one of them.
+    category_map: dict[str, Literal["SIEM", "SOAR", "Observability"]] = {}
     max_file_bytes: int = 2_000_000
 
 
