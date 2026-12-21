@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Boxes, Database, CircleAlert, CircleCheck, Compass, LayoutGrid, type LucideIcon, MessageSquare } from "lucide-react";
+import { Activity, Boxes, Database, CircleAlert, CircleCheck, Compass, LayoutGrid, LoaderCircle, type LucideIcon, MessageSquare } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { getJson } from "@/api/client";
 import type { Stats } from "@/api/types";
+import { useChat } from "@/components/chat-store";
 import {
   Sidebar,
   SidebarContent,
@@ -12,6 +13,7 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
@@ -43,6 +45,26 @@ export const GROUPS: { label: string; places: Place[] }[] = [
 export function placeOf(path: string): Place {
   const all = GROUPS.flatMap((g) => g.places);
   return all.find((p) => p.to !== "/" && path.startsWith(p.to)) ?? all[0];
+}
+
+/** On the Ask entry: a question being answered, or an answer not seen yet. */
+function ChatBadge() {
+  const { pending, unseen } = useChat();
+  if (pending)
+    return (
+      <SidebarMenuBadge title="Answering a question">
+        <LoaderCircle className="size-3.5 text-primary motion-safe:animate-spin" />
+        <span className="sr-only">Answering a question</span>
+      </SidebarMenuBadge>
+    );
+  if (unseen)
+    return (
+      <SidebarMenuBadge title="A new answer">
+        <span className="size-2 rounded-full bg-primary" />
+        <span className="sr-only">A new answer</span>
+      </SidebarMenuBadge>
+    );
+  return null;
 }
 
 function IndexCard() {
@@ -117,6 +139,7 @@ export function AppSidebar() {
                         <span>{p.label}</span>
                       </NavLink>
                     </SidebarMenuButton>
+                    {p.to === "/" && <ChatBadge />}
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>

@@ -1,10 +1,11 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowUp, Braces, ChevronRight, Compass, Copy, FileSearch, LoaderCircle, Plus, ScanSearch, TriangleAlert } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ApiError, getJson, postJson } from "@/api/client";
+import { getJson } from "@/api/client";
 import type { AskResponse, Stats } from "@/api/types";
 import { AnswerMarkdown } from "@/components/AnswerMarkdown";
+import { MAX_QUESTION, useChat } from "@/components/chat-store";
 import { fromCitation, lines, useOpenSource } from "@/components/evidence";
 import { PlatformChip } from "@/components/platform";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -20,29 +21,6 @@ const EXAMPLES = [
   "Which integrations can block an IP address on Splunk SOAR?",
   "What API endpoints does the Elastic SentinelOne integration call?",
 ];
-
-type Turn = { question: string; answer?: AskResponse; error?: { message: string; runId: string | null } };
-
-const SESSION_KEY = "atlas.session";
-const TURNS_KEY = "atlas.turns";
-const MAX_QUESTION = 1000;
-
-function newSession(): string {
-  const id = crypto.randomUUID();
-  localStorage.setItem(SESSION_KEY, id);
-  return id;
-}
-
-function savedTurns(): Turn[] {
-  try {
-    const turns = JSON.parse(sessionStorage.getItem(TURNS_KEY) ?? "[]") as Turn[];
-    // A question still open when the page was left has no answer to wait for.
-    const interrupted = { message: "This question was interrupted. Ask it again.", runId: null };
-    return turns.map((t) => (t.answer || t.error ? t : { ...t, error: interrupted }));
-  } catch {
-    return [];
-  }
-}
 
 /** The answer as plain text with its sources listed, for pasting elsewhere. */
 function plainText(a: AskResponse): string {
@@ -202,34 +180,20 @@ function Welcome({ onAsk }: { onAsk: (q: string) => void }) {
 }
 
 export function Chat() {
-  const [turns, setTurns] = useState<Turn[]>(savedTurns);
-  const [question, setQuestion] = useState("");
-  const [started, setStarted] = useState(0);
-  const session = useRef(localStorage.getItem(SESSION_KEY) ?? newSession());
+  // The conversation lives above the routes, so a question keeps going on other pages.
+  const { turns, pending, draft: question, setDraft: setQuestion, ask, restart, setVisible } = useChat();
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    sessionStorage.setItem(TURNS_KEY, JSON.stringify(turns));
+    setVisible(true);
+    return () => setVisible(false);
+  }, [setVisible]);
+
+  useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [turns]);
 
-  const ask = useMutation({
-    mutationFn: (q: string) => postJson<AskResponse>("/ask", { question: q, session_id: session.current }),
-    onSuccess: (answer) => setTurns((t) => [...t.slice(0, -1), { ...t[t.length - 1], answer }]),
-    onError: (e) => {
-      const error = { message: e.message, runId: e instanceof ApiError ? e.runId : null };
-      setTurns((t) => [...t.slice(0, -1), { ...t[t.length - 1], error }]);
-    },
-  });
-
-  function submit(q: string) {
-    const text = q.trim();
-    if (!text || ask.isPending) return;
-    setTurns((t) => [...t, { question: text }]);
-    setQuestion("");
-    setStarted(Date.now());
-    ask.mutate(text);
-  }
+  const submit = ask;
 
   // A link such as /?q=... asks its question once, then the address is cleared.
   const [params, setParams] = useSearchParams();
@@ -255,11 +219,6 @@ export function Chat() {
     }
   }
 
-  function restart() {
-    session.current = newSession();
-    setTurns([]);
-  }
-
   const empty = turns.length === 0;
   const unasked = EXAMPLES.filter((q) => !turns.some((t) => t.question === q));
 
@@ -270,8 +229,8 @@ export function Chat() {
           {empty ? (
             <Welcome onAsk={submit} />
           ) : (
-            turns.map((turn, i) => (
-              <div key={i} className="space-y-6">
+            turns.map((turn) => (
+              <div key={turn.id} className="space-y-6">
                 <div className="flex justify-end">
                   <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-[15px] leading-6 text-primary-foreground">
                     {turn.question}
@@ -296,7 +255,7 @@ export function Chat() {
                     </Alert>
                   </div>
                 ) : (
-                  <Waiting since={started} />
+                  <Waiting since={turn.askedAt} />
                 )}
               </div>
             ))
@@ -313,7 +272,7 @@ export function Chat() {
                 <button
                   key={q}
                   type="button"
-                  disabled={ask.isPending}
+                  disabled={pending}
                   onClick={() => submit(q)}
                   className="shrink-0 rounded-full border bg-background px-3 py-1.5 text-xs hover:bg-accent disabled:opacity-50"
                 >
@@ -344,12 +303,12 @@ export function Chat() {
               </span>
               <span className="flex-1" />
               {!empty && (
-                <Button type="button" variant="ghost" size="sm" onClick={restart} disabled={ask.isPending}>
+                <Button type="button" variant="ghost" size="sm" onClick={restart} disabled={pending}>
                   <Plus />
                   New chat
                 </Button>
               )}
-              <Button type="submit" size="icon" aria-label="Send" disabled={ask.isPending || !question.trim()}>
+              <Button type="submit" size="icon" aria-label="Send" disabled={pending || !question.trim()}>
                 <ArrowUp />
               </Button>
             </div>

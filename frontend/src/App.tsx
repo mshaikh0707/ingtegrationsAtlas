@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from "react-router-dom";
 import { getJson } from "@/api/client";
 import type { Health } from "@/api/types";
 import { AppSidebar, placeOf } from "@/components/app-sidebar";
+import { ChatProvider } from "@/components/chat-store";
 import { EvidenceProvider } from "@/components/evidence";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -52,33 +53,35 @@ export function App() {
   const chat = place.to === "/";
   return (
     <TooltipProvider delayDuration={300}>
-      <EvidenceProvider>
-        <SidebarProvider>
-          <AppSidebar />
-          <SidebarInset className={chat ? "h-svh overflow-hidden" : "min-h-svh"}>
-            <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b bg-background px-4">
-              <SidebarTrigger className="-ml-1" />
-              <Separator orientation="vertical" className="h-5!" />
-              <div className="min-w-0 flex-1">
-                <h1 className="truncate text-base leading-tight font-semibold">{place.label}</h1>
-                <p className="hidden truncate text-xs text-muted-foreground sm:block">{place.about}</p>
-              </div>
-              <ApiStatus />
-            </header>
-            <main className={chat ? "min-h-0 flex-1" : "flex-1"}>
-              <Routes>
-                <Route path="/" element={<Chat />} />
-                <Route path="/integrations" element={<Integrations />} />
-                <Route path="/coverage" element={<Coverage />} />
-                <Route path="/runs" element={<Runs />} />
-                <Route path="/sources" element={<Sources />} />
-                <Route path="/runs/:id" element={<RunDetail />} />
-                <Route path="*" element={<NotFound />} />
-              </Routes>
-            </main>
-          </SidebarInset>
-        </SidebarProvider>
-      </EvidenceProvider>
+      <ChatProvider>
+        <EvidenceProvider>
+          <SidebarProvider>
+            <AppSidebar />
+            <SidebarInset className={chat ? "h-svh overflow-hidden" : "min-h-svh"}>
+              <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b bg-background px-4">
+                <SidebarTrigger className="-ml-1" />
+                <Separator orientation="vertical" className="h-5!" />
+                <div className="min-w-0 flex-1">
+                  <h1 className="truncate text-base leading-tight font-semibold">{place.label}</h1>
+                  <p className="hidden truncate text-xs text-muted-foreground sm:block">{place.about}</p>
+                </div>
+                <ApiStatus />
+              </header>
+              <main className={chat ? "min-h-0 flex-1" : "flex-1"}>
+                <Routes>
+                  <Route path="/" element={<Chat />} />
+                  <Route path="/integrations" element={<Integrations />} />
+                  <Route path="/coverage" element={<Coverage />} />
+                  <Route path="/runs" element={<Runs />} />
+                  <Route path="/sources" element={<Sources />} />
+                  <Route path="/runs/:id" element={<RunDetail />} />
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </main>
+            </SidebarInset>
+          </SidebarProvider>
+        </EvidenceProvider>
+      </ChatProvider>
     </TooltipProvider>
   );
 }
