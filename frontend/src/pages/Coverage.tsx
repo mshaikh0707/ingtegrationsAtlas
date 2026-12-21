@@ -3,16 +3,10 @@ import { ArrowLeftRight, Boxes, ExternalLink, FileText, Layers, MessageSquare, P
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getJson, sourceHref } from "@/api/client";
-import {
-  CATEGORIES,
-  type Category,
-  type CoverageCell,
-  type CoverageResponse,
-  type IntegrationList,
-  type Stats,
-} from "@/api/types";
+import { CATEGORIES, type Category, type CoverageCell, type CoverageResponse, type IntegrationList, type Stats } from "@/api/types";
 import { CategoryBadge, categoryColour, PlatformChip, PlatformDot, platformColour, shortName } from "@/components/platform";
 import { StatCard } from "@/components/stat-card";
+import { productPath } from "@/paths";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,12 +20,7 @@ const SHOWN = 200; // product rows drawn at once
 type Picked = { product: string; platform: string };
 type Gap = { have: Category | "any"; missing: Category | "none" };
 
-function Choice<T extends string>(props: {
-  label: string;
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (v: T) => void;
-}) {
+function Choice<T extends string>(props: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
     <label className="flex items-center gap-2 text-sm">
       <span className="text-muted-foreground">{props.label}</span>
@@ -64,7 +53,10 @@ function IntegrationsSheet({ picked, onClose }: { picked: Picked | null; onClose
           <>
             <SheetHeader className="border-b">
               <SheetTitle>
-                {picked.product} on {picked.platform}
+                <Link to={productPath(picked.product)} className="hover:underline">
+                  {picked.product}
+                </Link>{" "}
+                on {picked.platform}
               </SheetTitle>
               <SheetDescription>
                 {rows.data ? plural(rows.data.total, "integration") : "The integrations behind this cell"}
@@ -102,18 +94,18 @@ function IntegrationsSheet({ picked, onClose }: { picked: Picked | null; onClose
                 </Card>
               ))}
               <div className="mt-2 flex flex-wrap gap-2">
-              <Button asChild variant={rows.data?.total ? "default" : "outline"}>
-                <Link to={`/?q=${encodeURIComponent(`What does ${picked.product} do on ${picked.platform}, and which version?`)}`}>
-                  <MessageSquare />
-                  Ask about {picked.product} on {shortName(picked.platform)}
-                </Link>
-              </Button>
-              <Button asChild variant={rows.data?.total ? "outline" : "default"}>
-                <Link to={`/brief?${new URLSearchParams({ product: picked.product, platform: picked.platform })}`}>
-                  <FileText />
-                  Build brief
-                </Link>
-              </Button>
+                <Button asChild variant={rows.data?.total ? "default" : "outline"}>
+                  <Link to={`/?q=${encodeURIComponent(`What does ${picked.product} do on ${picked.platform}, and which version?`)}`}>
+                    <MessageSquare />
+                    Ask about {picked.product} on {shortName(picked.platform)}
+                  </Link>
+                </Button>
+                <Button asChild variant={rows.data?.total ? "outline" : "default"}>
+                  <Link to={`/brief?${new URLSearchParams({ product: picked.product, platform: picked.platform })}`}>
+                    <FileText />
+                    Build brief
+                  </Link>
+                </Button>
               </div>
             </div>
           </>
@@ -268,7 +260,9 @@ export function Coverage() {
               {gaps.map(([product, e]) => (
                 <li key={product} className="flex items-center justify-between gap-3 py-2.5">
                   <div>
-                    <div className="font-medium">{product}</div>
+                    <Link to={productPath(product)} className="font-medium hover:underline">
+                      {product}
+                    </Link>
                     <div className="text-xs text-muted-foreground">SIEM on {[...e.platforms].map(shortName).join(", ")}</div>
                   </div>
                   <span className="flex gap-1">
@@ -317,7 +311,12 @@ export function Coverage() {
               ]}
               onChange={(v) => setFocusOnly(v === "focus")}
             />
-            <Choice label="With" value={gap.have} options={categories("any") as { value: Gap["have"]; label: string }[]} onChange={(have) => setGap({ ...gap, have })} />
+            <Choice
+              label="With"
+              value={gap.have}
+              options={categories("any") as { value: Gap["have"]; label: string }[]}
+              onChange={(have) => setGap({ ...gap, have })}
+            />
             <Choice
               label="Without"
               value={gap.missing}
@@ -369,7 +368,11 @@ export function Coverage() {
                       const cats = [...(view.has.get(product) ?? [])].filter((c): c is Category => c !== null);
                       return (
                         <tr key={product} className="border-b last:border-0 hover:bg-muted/50">
-                          <td className="sticky left-0 bg-card px-3 py-2.5 font-medium whitespace-nowrap">{product}</td>
+                          <td className="sticky left-0 bg-card px-3 py-2.5 font-medium whitespace-nowrap">
+                            <Link to={productPath(product)} className="hover:underline">
+                              {product}
+                            </Link>
+                          </td>
                           {view.platforms.map((platform) => {
                             const cells = view.at.get(`${product}\u0000${platform}`) ?? [];
                             const n = useCases(cells);

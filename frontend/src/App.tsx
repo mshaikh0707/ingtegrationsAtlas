@@ -14,6 +14,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Chat } from "@/pages/Chat";
 import { Brief } from "@/pages/Brief";
 import { Coverage } from "@/pages/Coverage";
+import { Product } from "@/pages/Product";
 import { DeepParse } from "@/pages/DeepParse";
 import { Integrations } from "@/pages/Integrations";
 import { RunDetail } from "@/pages/RunDetail";
@@ -79,6 +80,7 @@ export function App() {
                   <Route path="/" element={<Chat />} />
                   <Route path="/integrations" element={<Integrations />} />
                   <Route path="/coverage" element={<Coverage />} />
+                  <Route path="/coverage/products/:name" element={<Product />} />
                   <Route path="/brief" element={<Brief />} />
                   <Route path="/runs" element={<Runs />} />
                   <Route path="/sources" element={<Sources />} />

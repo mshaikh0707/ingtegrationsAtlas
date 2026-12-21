@@ -20,6 +20,7 @@ import { AnswerMarkdown, CitationChip } from "@/components/AnswerMarkdown";
 import { fromCitation, lines, useOpenSource } from "@/components/evidence";
 import { CategoryBadge, PlatformChip, shortName } from "@/components/platform";
 import { StatCard } from "@/components/stat-card";
+import { productPath } from "@/paths";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,10 +46,17 @@ function useProducts() {
   const coverage = useQuery({ queryKey: ["coverage", "brief"], queryFn: () => getJson<CoverageResponse>("/coverage") });
   return useMemo(() => {
     const d = coverage.data;
-    if (!d) return { platforms: [] as string[], products: [] as { name: string; on: Set<string> }[], coverage };
+    if (!d) return { platforms: [] as string[], indexed: new Set<string>(), products: [] as { name: string; on: Set<string> }[], coverage };
     const on = new Map<string, Set<string>>();
     for (const c of d.cells) if (c.integrations > 0) on.set(c.product, (on.get(c.product) ?? new Set()).add(c.platform));
-    return { platforms: d.platforms, products: d.products.map((name) => ({ name, on: on.get(name) ?? new Set<string>() })), coverage };
+    // A platform with nothing indexed yet is not a gap: whether it has the product is not known.
+    const indexed = new Set(d.platforms.filter((p) => d.totals[p]));
+    return {
+      platforms: d.platforms,
+      indexed,
+      products: d.products.map((name) => ({ name, on: on.get(name) ?? new Set<string>() })),
+      coverage,
+    };
   }, [coverage]);
 }
 
@@ -71,7 +79,7 @@ function Platforms({ refs, byId }: { refs: BriefPlatform[]; byId: Map<number, Ci
 }
 
 function Picker(props: { product: string; platform: string; onPick: (product: string, platform: string) => void; busy: boolean }) {
-  const { products, platforms } = useProducts();
+  const { products, platforms, indexed } = useProducts();
   const [product, setProduct] = useState(props.product);
   const [platform, setPlatform] = useState(props.platform);
   useEffect(() => {
@@ -82,10 +90,10 @@ function Picker(props: { product: string; platform: string; onPick: (product: st
   // Start with the first product that is missing somewhere, on the first platform it lacks.
   useEffect(() => {
     if (product || !products.length) return;
-    const first = products.find((p) => p.on.size > 0 && p.on.size < platforms.length) ?? products[0];
+    const first = products.find((p) => p.on.size > 0 && p.on.size < indexed.size) ?? products[0];
     setProduct(first.name);
-    setPlatform(platforms.find((x) => !first.on.has(x)) ?? platforms[0]);
-  }, [product, products, platforms]);
+    setPlatform([...indexed].find((x) => !first.on.has(x)) ?? platforms[0]);
+  }, [product, products, platforms, indexed]);
 
   const on = products.find((p) => p.name === product)?.on ?? new Set<string>();
   return (
@@ -102,7 +110,7 @@ function Picker(props: { product: string; platform: string; onPick: (product: st
                 <SelectItem key={p.name} value={p.name}>
                   {p.name}
                   <span className="text-muted-foreground">
-                    {p.on.size === 0 ? "· not indexed" : `· missing on ${platforms.length - p.on.size}`}
+                    {p.on.size === 0 ? "· not indexed" : `· missing on ${[...indexed].filter((x) => !p.on.has(x)).length}`}
                   </span>
                 </SelectItem>
               ))}
@@ -119,7 +127,9 @@ function Picker(props: { product: string; platform: string; onPick: (product: st
               {platforms.map((p) => (
                 <SelectItem key={p} value={p}>
                   <PlatformChip platform={p} />
-                  <span className="text-muted-foreground">{on.has(p) ? "· exists" : "· not built"}</span>
+                  <span className="text-muted-foreground">
+                    {on.has(p) ? "· exists" : indexed.has(p) ? "· not built" : "· not indexed yet"}
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>
@@ -174,8 +184,8 @@ function Empty({ product, platform }: { product: string; platform: string }) {
         {product && platform ? `Brief for ${product} on ${platform}` : "Choose a product and a platform"}
       </h2>
       <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-        The brief lists the use cases, API calls, field mappings and error handling that other platforms already have for
-        this product, each linked to the file it came from.
+        The brief lists the use cases, API calls, field mappings and error handling that other platforms already have for this product, each
+        linked to the file it came from.
       </p>
     </div>
   );
@@ -196,7 +206,8 @@ function markdown(b: BriefResponse): string {
   }
   if (b.mappings.length) {
     out.push("## Field mappings to reuse", "");
-    for (const m of b.mappings) out.push(`- ${m.platform}: \`${m.source_field}\` → \`${m.target_field}\` (${m.target_schema})${ref(m.cite)}`);
+    for (const m of b.mappings)
+      out.push(`- ${m.platform}: \`${m.source_field}\` → \`${m.target_field}\` (${m.target_schema})${ref(m.cite)}`);
     out.push("");
   }
   out.push("## Sources", "");
@@ -301,15 +312,9 @@ function Result({ b }: { b: BriefResponse }) {
               <AnswerMarkdown text={b.summary} citations={b.citations} />
             </div>
           ) : (
-            <p className="text-muted-foreground">
-              No other platform has {b.product} indexed, so there is nothing to build from yet.
-            </p>
+            <p className="text-muted-foreground">No other platform has {b.product} indexed, so there is nothing to build from yet.</p>
           )}
-          {b.summary_note && (
-            <p className="text-xs text-muted-foreground">
-              Summary written from the rows below. {b.summary_note}
-            </p>
-          )}
+          {b.summary_note && <p className="text-xs text-muted-foreground">Summary written from the rows below. {b.summary_note}</p>}
           <div className="flex flex-wrap items-center gap-1">
             <Button variant="ghost" size="sm" asChild>
               <Link to={`/runs/${b.run_id}`}>
@@ -334,7 +339,7 @@ function Result({ b }: { b: BriefResponse }) {
               {copied ? "Copied" : "Copy as Markdown"}
             </Button>
             <Button variant="ghost" size="sm" asChild>
-              <Link to={`/integrations?q=${encodeURIComponent(b.product)}`}>
+              <Link to={productPath(b.product)}>
                 <Package />
                 Open product
               </Link>
@@ -366,8 +371,8 @@ function Result({ b }: { b: BriefResponse }) {
           <TriangleAlert />
           <AlertTitle>Outside what {b.platform} usually does</AlertTitle>
           <AlertDescription>
-            {b.platform} has no {unusual.join(", ")} use cases for any product yet. Check that the platform can do them before
-            planning that work.
+            {b.platform} has no {unusual.join(", ")} use cases for any product yet. Check that the platform can do them before planning that
+            work.
           </AlertDescription>
         </Alert>
       )}
@@ -419,8 +424,8 @@ function Result({ b }: { b: BriefResponse }) {
             <CardTitle>Field mappings to reuse</CardTitle>
             <CardDescription>
               How the other platforms map {b.product}'s fields
-              {b.truncated.mappings ? `; first ${b.mappings.length} of ${count(b.mappings.length + b.truncated.mappings)}` : ""}.
-              Standard schemas first.
+              {b.truncated.mappings ? `; first ${b.mappings.length} of ${count(b.mappings.length + b.truncated.mappings)}` : ""}. Standard
+              schemas first.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -550,9 +555,7 @@ function Result({ b }: { b: BriefResponse }) {
             <DialogTitle>POST /brief</DialogTitle>
             <DialogDescription>The same brief as API clients receive it.</DialogDescription>
           </DialogHeader>
-          <pre className="max-h-[60vh] overflow-auto rounded-lg bg-muted p-4 font-mono text-xs leading-5">
-            {JSON.stringify(b, null, 2)}
-          </pre>
+          <pre className="max-h-[60vh] overflow-auto rounded-lg bg-muted p-4 font-mono text-xs leading-5">{JSON.stringify(b, null, 2)}</pre>
         </DialogContent>
       </Dialog>
     </div>
@@ -576,8 +579,8 @@ export function Brief() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <p className="max-w-3xl text-muted-foreground">
-        Pick a product and the platform you want to build on. The brief lists what the other platforms already implement, so
-        engineers start from evidence instead of a blank page.
+        Pick a product and the platform you want to build on. The brief lists what the other platforms already implement, so engineers start
+        from evidence instead of a blank page.
       </p>
       <Picker
         product={product}

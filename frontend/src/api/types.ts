@@ -347,3 +347,40 @@ export type BriefResponse = {
   run_id: string;
   usage: Usage;
 };
+
+// GET /products/{name}
+export type ProductDetail = {
+  product: string;
+  vendor: string | null;
+  is_focus: boolean;
+  aliases: string[];
+  platforms: string[];
+  indexed: string[];
+  integrations: { integration_id: number; platform: string; name: string; version: string | null; layer: string; evidence_id: number | null }[];
+  use_cases: {
+    use_case_id: number;
+    integration_id: number;
+    platform: string;
+    name: string;
+    type: string;
+    action: string | null;
+    category: Category | null;
+    version_added: string | null;
+    date_added: string | null;
+    date_source: string | null;
+    evidence_id: number | null;
+  }[];
+  licence: {
+    kind: "feature" | "requirement";
+    name: string | null;
+    free_trial: string | null;
+    nfr: string | null;
+    licensed: string | null;
+    min_tier: string | null;
+    use_case_type: string | null;
+    access: string | null;
+    evidence_id: number | null;
+  }[];
+  priorities: { use_case_type: string; action: string | null; score: number; tier: string }[];
+  evidence: Record<string, Evidence>;
+};

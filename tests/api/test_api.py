@@ -498,3 +498,28 @@ def test_a_brief_needs_a_known_product_and_platform(client):
     r = client.post("/brief", json={"product": "Okta", "platform": "Nowhere"})
     assert r.status_code == 422 and "Platforms:" in r.json()["detail"]
     assert client.post("/brief", json={"product": "", "platform": "Elastic"}).status_code == 422
+
+
+# --- GET /products/{name} -------------------------------------------------------------------
+
+
+def test_a_product_lists_its_integrations_and_use_cases_on_every_platform(client):
+    r = client.get("/products/crowdstrike")  # any alias
+    assert r.status_code == 200
+    p = r.json()
+    assert (p["product"], p["vendor"], p["is_focus"]) == ("CrowdStrike Falcon", "CrowdStrike", True)
+    assert {"falcon", "crowdstrike"} <= set(p["aliases"])
+    assert [i["platform"] for i in p["integrations"]] == [
+        "Elastic",
+        "Microsoft Sentinel",
+        "Splunk SOAR",
+    ]
+    isolate = [u for u in p["use_cases"] if u["action"] == "isolate_host"]
+    assert {u["platform"] for u in isolate} == {"Microsoft Sentinel", "Splunk SOAR"}
+    assert all(str(u["evidence_id"]) in p["evidence"] for u in p["use_cases"])
+    assert p["licence"] == [] and p["priorities"] == []
+    assert "Datadog" in p["platforms"] and "Datadog" not in p["indexed"]
+
+
+def test_an_unknown_product_is_a_404(client):
+    assert client.get("/products/Nope Corp").status_code == 404
