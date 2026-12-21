@@ -96,6 +96,11 @@ def start_ingest(body: IngestRequest) -> IngestStarted:
         raise HTTPException(
             422, f"Unknown source: {', '.join(unknown)}. Sources: {', '.join(sorted(known))}."
         )
+    if body.selected_only:
+        with writer_engine().connect() as c:
+            chosen = c.execute(text("SELECT DISTINCT source_id FROM deep_selection")).scalars()
+            if not set(chosen) & (set(body.source_ids) or known.keys()):
+                raise HTTPException(422, "No integration is chosen for a deep read.")
     started: queue.Queue[str | Exception] = queue.Queue(maxsize=1)
 
     def report(outcome: str | Exception) -> None:
@@ -106,7 +111,12 @@ def start_ingest(body: IngestRequest) -> IngestStarted:
 
     def work() -> None:
         try:
-            ingest(body.source_ids or None, reextract=body.reextract, on_start=report)
+            ingest(
+                body.source_ids or None,
+                reextract=body.reextract,
+                selected_only=body.selected_only,
+                on_start=report,
+            )
         except IngestBusy as e:
             report(e)
         except Exception as e:

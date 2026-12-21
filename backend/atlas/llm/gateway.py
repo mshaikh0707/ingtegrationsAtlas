@@ -11,12 +11,15 @@ from pydantic import BaseModel, ValidationError
 from atlas import trace
 from atlas.config.loader import get_config
 from atlas.config.models import ModelsConfig, RoleSpec
-from atlas.llm import cache
+from atlas.llm import cache, outbox
 from atlas.llm.cost import cost_usd
 
 log = logging.getLogger(__name__)
 
 MAX_TRIES = 3
+# Models under this prefix answer only from llm_cache, where prepared answers are stored.
+OFFLINE_PREFIX = "session/"
+WAITING = "Waiting for an answer"  # starts the error of an offline request not yet answered
 RETRYABLE = (
     litellm.RateLimitError,
     litellm.InternalServerError,
@@ -133,6 +136,15 @@ class Gateway:
                 integration_id=integration_id,
             )
             return result
+
+        if spec.model.startswith(OFFLINE_PREFIX):
+            if not cache_key:
+                raise LLMUnavailable(f"{spec.model} answers only requests with a cache key.")
+            saved = outbox.save(spec.model, role, cache_key, messages, json_schema)
+            raise LLMUnavailable(
+                f"{WAITING} from {spec.model}: request {saved.name.split('.')[0]} "
+                "is in the outbox. Answer it, then run `atlas extract answers`."
+            )
 
         kwargs: dict[str, Any] = {}
         kwargs.update(spec.options)

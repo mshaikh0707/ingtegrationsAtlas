@@ -44,8 +44,11 @@ def list_repos(spec: FetchSpec) -> list[str]:
             page += 1
 
 
-def fetch(profile: SourceProfile, data_dir: Path) -> FetchedSource:
+def fetch(profile: SourceProfile, data_dir: Path, only: set[str] | None = None) -> FetchedSource:
     repos = profile.fetch.repos or list_repos(profile.fetch)
+    if only is not None:
+        wanted = {key.split("/", 1)[0] for key in only}
+        repos = [r for r in repos if slug(r) in wanted]
     out = FetchedSource(source_id=profile.id, roots=[])
     with ThreadPoolExecutor(WORKERS) as pool:
         jobs = {

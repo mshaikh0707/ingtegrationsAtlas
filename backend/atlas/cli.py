@@ -18,6 +18,8 @@ app.add_typer(db_app, name="db")
 app.add_typer(llm_app, name="llm")
 app.add_typer(profile_app, name="profile")
 app.add_typer(products_app, name="products")
+extract_app = typer.Typer(no_args_is_help=True, help="Answers for an offline extraction model")
+app.add_typer(extract_app, name="extract")
 
 
 @app.callback()
@@ -71,12 +73,13 @@ def ingest_command(
     source: list[str] = typer.Option(None, help="Source id; repeat for several. Default: all"),
     reextract: bool = typer.Option(False, help="Read unchanged integrations again"),
     limit: int = typer.Option(None, help="Only the first N integrations of each source"),
+    selected: bool = typer.Option(False, help="Only the integrations chosen for a deep read"),
 ) -> None:
     """Fetch the sources and store what is new or changed."""
     from atlas.ingest.pipeline import IngestBusy, ingest
 
     try:
-        summary = ingest(source or None, reextract=reextract, limit=limit)
+        summary = ingest(source or None, reextract=reextract, limit=limit, selected_only=selected)
     except (IngestBusy, ValueError) as e:
         typer.echo(str(e), err=True)
         raise typer.Exit(1) from None
@@ -137,6 +140,33 @@ def products_review(
         for r in review(c, get_config().products, method):
             maybe = f"  maybe: {', '.join(r['maybe'])}" if r["maybe"] else ""
             typer.echo(f"{r['method']:8} {r['alias']} -> {r['product']}{maybe}")
+
+
+@extract_app.command("pending")
+def extract_pending() -> None:
+    """List requests in the outbox that have no answer yet."""
+    from atlas.llm import outbox
+
+    waiting = outbox.pending()
+    for r in waiting:
+        user = next((m["content"] for m in r["messages"] if m["role"] == "user"), "")
+        about = next((x for x in user.splitlines() if x.startswith("INTEGRATION:")), "")
+        typer.echo(f"{r['id']}  {r['role']}  {about.removeprefix('INTEGRATION: ')}")
+    typer.echo(f"{len(waiting)} waiting in {outbox.folder()}")
+
+
+@extract_app.command("answers")
+def extract_answers() -> None:
+    """Check the written answers against their schema and store them for the next ingest."""
+    from atlas.ingest.prompts import ExtractionOutput
+    from atlas.llm import outbox
+
+    stored, problems = outbox.store({"ExtractionOutput": ExtractionOutput})
+    for p in problems:
+        typer.echo(p, err=True)
+    typer.echo(f"{len(stored)} answers stored; run `atlas ingest --selected` to use them")
+    if problems:
+        raise typer.Exit(1)
 
 
 @app.command("ask")

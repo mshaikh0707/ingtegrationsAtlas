@@ -118,7 +118,8 @@ class LLMSpec(BaseModel):
 
 
 class DepthSpec(BaseModel):
-    deep_if: Literal["all", "none", "focus_product"] | list[str] = "focus_product"
+    # selected: the integrations chosen in the app (deep_selection); a list: unit keys or names.
+    deep_if: Literal["selected", "all", "none", "focus_product"] | list[str] = "selected"
 
 
 class SourceProfile(BaseModel):
@@ -186,6 +187,7 @@ class RoleSpec(BaseModel):
     output: Literal["text", "json_schema"] = "text"
     tool_mode: Literal["native", "json_actions"] = "native"
     options: dict[str, Any] = {}  # passed to the provider as they are
+    max_input_chars: int | None = None  # extraction excerpts; default limits.extract_input_chars
 
 
 class Price(BaseModel):
@@ -208,7 +210,17 @@ class Limits(BaseModel):
 
 class ModelsConfig(BaseModel):
     roles: dict[
-        Literal["extract", "tiebreak", "licence", "suggest", "agent", "agent_local", "judge"],
+        Literal[
+            "extract",
+            "extract_local",
+            "extract_session",
+            "tiebreak",
+            "licence",
+            "suggest",
+            "agent",
+            "agent_local",
+            "judge",
+        ],
         RoleSpec,
     ]
     embeddings: EmbeddingSpec

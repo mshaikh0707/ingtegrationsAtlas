@@ -1,7 +1,7 @@
 """Request and response bodies of the HTTP API (plan.md §7.5)."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -170,6 +170,7 @@ class StatsResponse(BaseModel):
 class IngestRequest(BaseModel):
     source_ids: list[str] = []  # empty: every source
     reextract: bool = False
+    selected_only: bool = False  # only the integrations chosen for a deep read
 
 
 class IngestStarted(BaseModel):
@@ -227,3 +228,44 @@ class ProfileCheck(BaseModel):
     id: str | None
     exists: bool  # a source with this id is configured; saving replaces it
     problems: list[str]
+
+
+SelectionStatus = Literal["queued", "parsed", "waiting", "failed"]
+
+
+class SelectionRow(BaseModel):
+    """An integration chosen for a deep read, and how its last read went."""
+
+    integration_id: int | None  # None: no longer in the index
+    source_id: str
+    unit_key: str
+    name: str | None
+    platform: str | None
+    products: list[str]
+    layer: str | None
+    use_cases: int
+    endpoints: int
+    mappings: int
+    selected_at: datetime
+    parsed_at: datetime | None
+    status: SelectionStatus  # waiting: an offline model has not answered yet
+    last_error: str | None
+    last_counts: dict | None  # what the last deep read added
+
+
+class SelectionResponse(BaseModel):
+    extract_role: str
+    extract_model: str
+    offline: bool  # the model answers only through `atlas extract answers`
+    waiting_answers: int  # requests in the outbox with no answer yet
+    running: RunSummary | None  # an ingest in progress
+    rows: list[SelectionRow]
+
+
+class SelectionRequest(BaseModel):
+    integration_ids: list[int] = Field(min_length=1, max_length=500)
+
+
+class SelectionChange(BaseModel):
+    added: int
+    unknown: list[int]  # ids not in the index

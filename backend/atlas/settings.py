@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     agent_role: Literal["agent", "agent_local"] = Field(
         "agent", validation_alias="ATLAS_AGENT_ROLE"
     )
+    extract_role: Literal["extract", "extract_local", "extract_session"] = Field(
+        "extract", validation_alias="ATLAS_EXTRACT_ROLE"
+    )
     log_level: str = "INFO"
 
 

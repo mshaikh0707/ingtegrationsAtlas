@@ -1,5 +1,7 @@
 """Run ingestion: fetch, discover, read, resolve, store (plan.md section 6.10)."""
 
+import contextvars
+import json
 import logging
 import time
 from collections import Counter
@@ -8,18 +10,21 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 
 from pydantic import BaseModel
-from sqlalchemy import text
+from sqlalchemy import Connection, text
 
 from atlas import trace
 from atlas.config.loader import Config, get_config, profile_hash
 from atlas.config.models import SourceProfile
 from atlas.ingest import chronology, heuristics, rules, writer
 from atlas.ingest.discover import Unit, discover
+from atlas.ingest.extract import deep_extract
 from atlas.ingest.fetch import FetchedSource, fetch
 from atlas.ingest.fingerprint import fingerprint
 from atlas.ingest.normalise.products import relink
+from atlas.ingest.prompts import PROMPT_VERSION
 from atlas.ingest.readers import read
 from atlas.ingest.records import IntegrationRecord, Scalar
+from atlas.llm.gateway import LLMUnavailable
 from atlas.settings import get_settings
 from atlas.store.db import writer_engine
 
@@ -63,21 +68,81 @@ def extract(profile: SourceProfile, unit: Unit) -> IntegrationRecord:
     return rec
 
 
+class Outcome(BaseModel):
+    """What reading one unit gave: a record, nothing new, or an error; plus the deep read."""
+
+    model_config = {"arbitrary_types_allowed": True}
+    record: IntegrationRecord | None = None
+    error: Exception | None = None
+    deep: dict[str, int] | None = None  # the deep read's counts, when one was made
+    deep_error: str | None = None  # why a wanted deep read did not happen
+
+
 def _process(
-    profile: SourceProfile, unit: Unit, phash: str, known: str | None
-) -> IntegrationRecord | Exception | None:
-    """The record, None when nothing changed, or the error."""
+    cfg: Config, profile: SourceProfile, unit: Unit, phash: str, known: str | None, deep: bool
+) -> Outcome:
     try:
-        # Deep extraction arrives in T19; until then every unit is read as catalog.
-        fp = fingerprint(unit, phash, "catalog")
+        role = get_settings().extract_role
+        # The model and prompt are part of a deep fingerprint: another model reads it again.
+        deep_hash = f"{phash}|{cfg.models.roles[role].model}|{PROMPT_VERSION}"
+        fp = fingerprint(unit, deep_hash, "deep") if deep else fingerprint(unit, phash, "catalog")
         if fp == known:
-            return None
+            return Outcome()
         rec = extract(profile, unit)
-        rec.fingerprint = fp
-        return rec
+        if not deep:
+            rec.fingerprint = fp
+            return Outcome(record=rec)
+        try:
+            stats = deep_extract(cfg, profile, unit, rec, role)
+        except LLMUnavailable as e:
+            # Keep what the rules found; the unit stays catalog and is tried again next run.
+            rec.fingerprint = fingerprint(unit, phash, "catalog")
+            return Outcome(record=rec, deep_error=str(e))
+        rec.layer, rec.fingerprint = "deep", fp
+        return Outcome(record=rec, deep=dict(stats))
     except Exception as e:
         log.exception("%s: %s could not be read", unit.source_id, unit.unit_key)
-        return e
+        return Outcome(error=e)
+
+
+def _deep_units(c: Connection, profile: SourceProfile) -> set[str] | None:
+    """Unit keys to read in depth; None means every unit (plan.md section 6.5)."""
+    rule = profile.depth.deep_if
+    if rule == "all":
+        return None
+    if rule == "none":
+        return set()
+    if rule == "selected":
+        sql = "SELECT unit_key FROM deep_selection WHERE source_id = :s"
+    elif rule == "focus_product":
+        sql = (
+            "SELECT i.unit_key FROM integration i JOIN integration_product ip "
+            "ON ip.integration_id = i.id JOIN product p ON p.id = ip.product_id "
+            "WHERE i.source_id = :s AND p.is_focus"
+        )
+    else:
+        names = [x.lower() for x in rule]
+        sql = "SELECT unit_key FROM integration WHERE source_id = :s AND lower(name) = ANY(:n)"
+        return set(rule) | set(c.execute(text(sql), {"s": profile.id, "n": names}).scalars())
+    return set(c.execute(text(sql), {"s": profile.id}).scalars())
+
+
+def _note_deep(unit: Unit, outcome: Outcome) -> None:
+    """Record how the deep read of a chosen unit went, for the app to show."""
+    with writer_engine().begin() as c:
+        c.execute(
+            text(
+                "UPDATE deep_selection SET parsed_at = CASE WHEN CAST(:err AS text) IS NULL "
+                "THEN now() ELSE parsed_at END, last_error = CAST(:err AS text), "
+                "last_counts = CAST(:counts AS jsonb) WHERE source_id = :s AND unit_key = :u"
+            ),
+            {
+                "s": unit.source_id,
+                "u": unit.unit_key,
+                "err": outcome.deep_error,
+                "counts": None if outcome.deep is None else json.dumps(outcome.deep),
+            },
+        )
 
 
 def _unfetched_units(source_id: str, fetched: FetchedSource) -> set[str]:
@@ -100,15 +165,20 @@ def _ingest_source(
     fetched: FetchedSource,
     reextract: bool,
     limit: int | None,
+    only: set[str] | None = None,
 ) -> Counter[str]:
     counts: Counter[str] = Counter()
     units = discover(profile, fetched)
     todo = units[:limit] if limit else units
+    if only is not None:
+        todo = [u for u in units if u.unit_key in only]
+        counts["not_found"] += len(only - {u.unit_key for u in todo})
     phash = profile_hash(profile)
     known: dict[str, str] = {}
     with writer_engine().begin() as c:
         commit = fetched.roots[0].commit_or_version if len(fetched.roots) == 1 else None
         writer.upsert_source(c, profile, phash, commit)
+        deep_keys = _deep_units(c, profile)
         if not reextract:
             stored = c.execute(
                 text(
@@ -119,28 +189,40 @@ def _ingest_source(
             )
             known = {r.unit_key: r.fingerprint for r in stored}
 
+    def task(u: Unit, ctx: contextvars.Context) -> Outcome:
+        deep = deep_keys is None or u.unit_key in deep_keys
+        # Each worker runs in a copy of this run's context, so its model calls are traced.
+        return ctx.run(_process, cfg, profile, u, phash, known.get(u.unit_key), deep)
+
+    contexts = [contextvars.copy_context() for _ in todo]
     with ThreadPoolExecutor(WORKERS) as pool:
-        results = pool.map(lambda u: _process(profile, u, phash, known.get(u.unit_key)), todo)
-        for unit, result in zip(todo, results, strict=True):
-            if result is None:
+        for unit, out in zip(todo, pool.map(task, todo, contexts), strict=True):
+            if out.deep is not None:
+                counts.update({k: v for k, v in out.deep.items() if v})
+            if out.deep_error:
+                counts["deep_unavailable"] += 1
+            if out.record is None and out.error is None:
                 counts["skipped"] += 1
                 continue
-            if isinstance(result, IntegrationRecord):
+            error = out.error
+            if out.record is not None:
                 try:
                     with writer_engine().begin() as c:
-                        outcome = writer.write(c, run.id, cfg, profile, unit, result)
+                        outcome = writer.write(c, run.id, cfg, profile, unit, out.record)
                     counts[outcome] += 1
-                    counts[result.layer] += 1
+                    counts[out.record.layer] += 1
+                    if out.deep is not None or out.deep_error:
+                        _note_deep(unit, out)
                     continue
                 except Exception as e:
                     log.exception("%s: %s could not be stored", profile.id, unit.unit_key)
-                    result = e
+                    error = e
             counts["failed"] += 1
             with writer_engine().begin() as c:
-                writer.mark_failed(c, unit, f"{type(result).__name__}: {result}")
+                writer.mark_failed(c, unit, f"{type(error).__name__}: {error}")
 
     # A partial or empty listing must not make the rest look deleted.
-    if units and not limit:
+    if units and not limit and only is None:
         present = {u.unit_key for u in units} | _unfetched_units(profile.id, fetched)
         with writer_engine().begin() as c:
             counts["removed"] = writer.mark_removed(c, run.id, profile.id, present)
@@ -173,10 +255,12 @@ def ingest(
     *,
     reextract: bool = False,
     limit: int | None = None,
+    selected_only: bool = False,
     on_start: Callable[[str], None] | None = None,
 ) -> RunSummary:
     """Ingest the sources, or all of them. Raises IngestBusy if another ingest is running.
 
+    `selected_only` reads just the integrations in deep_selection, nothing else.
     `on_start` gets the run id as soon as the run exists.
     """
     cfg = get_config()
@@ -184,22 +268,35 @@ def ingest(
     if unknown:
         raise ValueError(f"unknown source: {', '.join(sorted(unknown))}")
     profiles = [p for i, p in cfg.profiles.items() if not source_ids or i in source_ids]
+    chosen: dict[str, set[str]] = {}
+    if selected_only:
+        with writer_engine().connect() as c:
+            for sid, key in c.execute(text("SELECT source_id, unit_key FROM deep_selection")):
+                chosen.setdefault(sid, set()).add(key)
+        profiles = [p for p in profiles if p.id in chosen]
     total: Counter[str] = Counter(new=0, changed=0, skipped=0, failed=0, removed=0)
     sources: dict[str, dict] = {}
-    request = {"source_ids": source_ids, "reextract": reextract, "limit": limit}
+    request = {
+        "source_ids": source_ids,
+        "reextract": reextract,
+        "limit": limit,
+        "selected_only": selected_only,
+    }
     with _alone(), trace.run("ingest", request) as run:
         if on_start:
             on_start(run.id)
         for profile in profiles:
             started = time.perf_counter()
             try:
-                fetched = fetch(profile, get_settings().data_dir)
+                fetched = fetch(profile, get_settings().data_dir, chosen.get(profile.id))
                 fetched_s = time.perf_counter() - started
                 # Documentation pages back up facts; they are not integrations themselves.
                 counts = (
                     Counter(pages=len(profile.fetch.urls) - len(fetched.failures))
                     if profile.fetch.mode == "http_docs"
-                    else _ingest_source(run, cfg, profile, fetched, reextract, limit)
+                    else _ingest_source(
+                        run, cfg, profile, fetched, reextract, limit, chosen.get(profile.id)
+                    )
                 )
             except Exception as e:
                 log.exception("%s could not be ingested", profile.id)

@@ -216,8 +216,8 @@ def test_only_stored_files_of_a_known_source_are_served(client, stored, path, st
 
 
 def test_ingest_starts_in_the_background(client, monkeypatch):
-    def fake(source_ids, *, reextract, on_start):
-        assert (source_ids, reextract) == (["elastic"], True)
+    def fake(source_ids, *, reextract, selected_only, on_start):
+        assert (source_ids, reextract, selected_only) == (["elastic"], True, False)
         on_start("run_started")
 
     monkeypatch.setattr(routes_runs, "ingest", fake)
@@ -384,3 +384,58 @@ def test_checking_a_configured_profile_says_it_exists(client):
     body = client.post("/sources/check", json={"profile": profile}).json()
     assert (body["ok"], body["id"], body["exists"]) == (True, "elastic", True)
     assert client.post("/sources/check", json={"profile": "x" * 50_001}).status_code == 422
+
+
+@pytest.fixture
+def outbox_dir(tmp_path, monkeypatch):
+    monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ATLAS_EXTRACT_ROLE", "extract_session")
+    get_settings.cache_clear()
+    yield tmp_path
+    get_settings.cache_clear()
+
+
+def test_integrations_are_chosen_for_a_deep_read_and_shown_with_their_state(
+    client, seeded, outbox_dir
+):
+    body = client.get("/selection").json()
+    assert body["rows"] == [] and body["offline"] and body["waiting_answers"] == 0
+    assert body["extract_model"].startswith("session/")
+
+    r = client.post("/selection", json={"integration_ids": [6, 2, 6, 999]})
+    assert r.json() == {"added": 2, "unknown": [999]}
+    assert client.post("/selection", json={"integration_ids": [6]}).json()["added"] == 0
+    assert client.post("/selection", json={"integration_ids": [999]}).status_code == 404
+    assert client.post("/selection", json={"integration_ids": []}).status_code == 422
+
+    with seeded.writer_engine().begin() as c:
+        keys = dict(
+            c.execute(text("SELECT id, unit_key FROM integration WHERE id IN (2, 6)")).all()
+        )
+        c.execute(
+            text(
+                "UPDATE deep_selection SET last_error = 'Waiting for an answer from session/x' "
+                "WHERE unit_key = :u"
+            ),
+            {"u": keys[6]},
+        )
+    rows = {r["integration_id"]: r for r in client.get("/selection").json()["rows"]}
+    assert (rows[2]["status"], rows[6]["status"]) == ("queued", "waiting")
+    assert rows[6]["products"] == ["Okta"] and rows[6]["platform"] == "Splunk SOAR"
+
+    source = rows[6]["source_id"]
+    assert client.delete(f"/selection/{source}/{keys[6]}").status_code == 204
+    assert client.delete(f"/selection/{source}/{keys[6]}").status_code == 404
+    assert [r["integration_id"] for r in client.get("/selection").json()["rows"]] == [2]
+
+
+def test_a_selected_ingest_needs_a_selection(client, monkeypatch):
+    def fake(source_ids, *, reextract, selected_only, on_start):
+        assert selected_only
+        on_start("run_selected")
+
+    monkeypatch.setattr(routes_runs, "ingest", fake)
+    assert client.post("/ingest", json={"selected_only": True}).status_code == 422
+    client.post("/selection", json={"integration_ids": [6]})
+    r = client.post("/ingest", json={"selected_only": True})
+    assert (r.status_code, r.json()) == (202, {"run_id": "run_selected"})

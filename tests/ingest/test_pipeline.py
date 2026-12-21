@@ -1,8 +1,10 @@
 import shutil
+from collections import Counter
 
 import pytest
 from atlas.ingest import pipeline
 from atlas.ingest.fetch import FetchError
+from atlas.llm.gateway import LLMUnavailable
 from sqlalchemy import text
 
 SOURCES = ["elastic", "sentinel", "datadog", "splunk_soar"]
@@ -12,7 +14,7 @@ SOURCES = ["elastic", "sentinel", "datadog", "splunk_soar"]
 def ready(test_db, fetched, monkeypatch):
     """Fixture files in place of downloads; returns them by source for editing."""
     files = {s: fetched(s) for s in SOURCES}
-    monkeypatch.setattr(pipeline, "fetch", lambda profile, data_dir: files[profile.id])
+    monkeypatch.setattr(pipeline, "fetch", lambda profile, data_dir, only=None: files[profile.id])
     return files
 
 
@@ -113,7 +115,7 @@ def test_a_repo_that_failed_to_download_is_not_removed(ready):
 
 
 def test_one_source_failing_leaves_the_others(ready, monkeypatch):
-    def fetch(profile, data_dir):
+    def fetch(profile, data_dir, only=None):
         if profile.id == "elastic":
             raise FetchError("offline")
         return ready[profile.id]
@@ -127,6 +129,64 @@ def test_one_source_failing_leaves_the_others(ready, monkeypatch):
 def test_unknown_source_is_refused():
     with pytest.raises(ValueError, match="unknown source: nope"):
         pipeline.ingest(["nope"])
+
+
+def choose(db, unit_key, source="splunk_soar"):
+    with db.writer_engine().begin() as c:
+        c.execute(
+            text("INSERT INTO deep_selection (source_id, unit_key) VALUES (:s, :u)"),
+            {"s": source, "u": unit_key},
+        )
+
+
+def test_only_chosen_units_are_read_in_depth(ready, test_db, monkeypatch):
+    read = []
+
+    def deep(cfg, profile, unit, rec, role):
+        read.append(unit.unit_key)
+        return Counter(llm_endpoints=2)
+
+    monkeypatch.setattr(pipeline, "deep_extract", deep)
+    pipeline.ingest(["splunk_soar"])
+    assert read == [] and rows(test_db, "SELECT DISTINCT layer FROM integration") == [("catalog",)]
+
+    choose(test_db, "okta")
+    summary = pipeline.ingest(["splunk_soar"], selected_only=True)
+    assert read == ["okta"] and counts(summary) == {"changed": 1}
+    assert summary.counts["deep"] == 1 and summary.counts["llm_endpoints"] == 2
+    assert rows(test_db, "SELECT unit_key, layer FROM integration WHERE layer = 'deep'") == [
+        ("okta", "deep")
+    ]
+    [(parsed, error, added)] = rows(
+        test_db, "SELECT parsed_at IS NOT NULL, last_error, last_counts FROM deep_selection"
+    )
+    assert (parsed, error, added) == (True, None, {"llm_endpoints": 2})
+    assert counts(pipeline.ingest(["splunk_soar"])) == {"skipped": 3}  # read once per model
+
+
+def test_a_model_without_an_answer_keeps_the_catalog_record(ready, test_db, monkeypatch):
+    def unavailable(cfg, profile, unit, rec, role):
+        raise LLMUnavailable("Waiting for an answer from session/x")
+
+    pipeline.ingest(["splunk_soar"])
+    choose(test_db, "okta")
+    monkeypatch.setattr(pipeline, "deep_extract", unavailable)
+    summary = pipeline.ingest(["splunk_soar"], selected_only=True)
+    assert counts(summary) == {"changed": 1} and summary.counts["deep_unavailable"] == 1
+    assert rows(test_db, "SELECT DISTINCT layer FROM integration") == [("catalog",)]
+    assert rows(test_db, "SELECT parsed_at, last_error FROM deep_selection") == [
+        (None, "Waiting for an answer from session/x")
+    ]
+    # Tried again on the next run, and read in depth once the answer is there.
+    monkeypatch.setattr(pipeline, "deep_extract", lambda *a: Counter())
+    assert counts(pipeline.ingest(["splunk_soar"], selected_only=True)) == {"changed": 1}
+    assert rows(test_db, "SELECT layer FROM integration WHERE unit_key = 'okta'") == [("deep",)]
+    assert rows(test_db, "SELECT last_error FROM deep_selection") == [(None,)]
+
+
+def test_a_selected_ingest_without_a_selection_reads_nothing(ready, test_db):
+    summary = pipeline.ingest(SOURCES, selected_only=True)
+    assert summary.sources == {} and rows(test_db, "SELECT count(*) FROM integration") == [(0,)]
 
 
 @pytest.mark.network

@@ -9,13 +9,15 @@ from atlas.ingest.fetch.base import FetchedRoot, FetchedSource, FetchError
 __all__ = ["FetchError", "FetchedRoot", "FetchedSource", "fetch"]
 
 
-def fetch(profile: SourceProfile, data_dir: Path) -> FetchedSource:
+def fetch(profile: SourceProfile, data_dir: Path, only: set[str] | None = None) -> FetchedSource:
+    """Bring the source up to date. `only` names units; an organisation then syncs just their
+    repositories."""
     match profile.fetch.mode:
         case "git":
             root = git.sync_repo(profile, profile.fetch.repo, data_dir)
             return FetchedSource(source_id=profile.id, roots=[root])
         case "git_org":
-            return git_org.fetch(profile, data_dir)
+            return git_org.fetch(profile, data_dir, only)
         case "archive_dir":
             return archive.fetch(profile, data_dir)
         case "http_docs":

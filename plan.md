@@ -13,6 +13,8 @@ This is the build spec for coding agents and developers. Use it with:
 
 **Amended 21 Dec 2026** while building the first `atlas ask` and the mapping comparison, marked *(Phase 3)*, in §2, §3, §4.1, §4.2, §4.5, §5.1, §5.2, §6.3, §6.4, §6.10, §7.1, §7.2, §7.4, §7.5, §8, T24–T26 and T28–T30.
 
+**Amended 21 Dec 2026** while building deep parsing of chosen integrations, marked *(Phase 2)*, in §4.1, §4.5, §5.1, §6.5–§6.7, §6.10, §7.1, §7.5, §8 and T17–T19.
+
 If this plan and the HLD/LLD disagree on a contract (a model, table, tool or endpoint), **this plan wins**. Update the HLD/LLD afterwards.
 
 ---
@@ -103,6 +105,7 @@ ANTHROPIC_API_KEY=               # or OPENAI_API_KEY etc., as LiteLLM expects
 OLLAMA_API_BASE=http://localhost:11434
 GITHUB_TOKEN=
 ATLAS_AGENT_ROLE=agent           # (Phase 3) or agent_local, the Ollama model
+ATLAS_EXTRACT_ROLE=extract       # (Phase 2) extract_local (Ollama) or extract_session (answered in this Claude session)
 LOG_LEVEL=INFO
 ```
 
@@ -236,6 +239,8 @@ class LLMSpec(BaseModel):
 
 class DepthSpec(BaseModel):
     deep_if: Literal["all", "none", "focus_product"] | list[str] = "focus_product"
+    # (Phase 2) as built: Literal["selected", "all", "none", "focus_product"] | list[str] = "selected"
+    # selected: the units chosen in the deep_selection table (§5.1), from the Deep parse page
 
 class SourceProfile(BaseModel):
     id: str
@@ -485,6 +490,17 @@ prices:                   # USD per million tokens; fill from provider price pag
 limits: {extract_input_chars: 24000, agent_max_tool_calls: 10, tool_max_rows: 50, tool_max_chars: 12000}
 ```
 
+*(Phase 2)* More roles, and `max_input_chars` on a role (the excerpt budget in place of `limits.extract_input_chars`). `ATLAS_EXTRACT_ROLE` (default `extract`) chooses the role that deep parsing uses:
+
+```yaml
+  extract_local:   {model: "ollama_chat/qwen2.5:3b", temperature: 0, max_tokens: 3000, output: json_schema,
+                    options: {num_ctx: 12288}, max_input_chars: 10000}
+  extract_session: {model: "session/claude-code", temperature: 0, max_tokens: 4000, output: json_schema}
+prices: {"session/*": {input: 0.0, output: 0.0}}
+```
+
+A `session/` model is offline: it never calls a provider (§7.1). On the 4 GB GPU the local model mostly returned cut-off or invalid JSON for a large connector, so `extract_session` is the working choice until a hosted key arrives.
+
 *(Phase 3)* `options` is passed to the provider as it is. Ollama silently cuts prompts that are longer than `num_ctx`. `tool_max_chars` limits one tool result as the model sees it.
 
 The price values are placeholders. Fill them in before the eval report.
@@ -665,6 +681,20 @@ CREATE TABLE tool_call (
   evidence_ids BIGINT[] NOT NULL DEFAULT '{}', latency_ms INT, error TEXT,
   at TIMESTAMPTZ DEFAULT now());     -- at: (Phase 3, 0005); NULL for calls made before it
 ```
+
+*(Phase 2, migration `0006_deep_selection`)*:
+
+```sql
+CREATE TABLE deep_selection (            -- integrations chosen for a deep parse
+  source_id TEXT NOT NULL REFERENCES source(id), unit_key TEXT NOT NULL,
+  selected_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  parsed_at TIMESTAMPTZ,                 -- last deep parse that succeeded
+  last_error TEXT,                       -- why the last one did not; NULL once it succeeds
+  last_counts JSONB,                     -- what the last deep parse added (llm_endpoints, ...)
+  PRIMARY KEY (source_id, unit_key));
+```
+
+A row is keyed by unit, not integration id, so it survives an integration being removed and coming back.
 
 Run ids are `run_` + ULID. Embedding size is fixed at 384 for the default model; changing the model needs a migration and `atlas ingest --reembed`.
 
@@ -1064,6 +1094,8 @@ Product hints come from `product_hint`, else `name`. **Multi-product:** a hint c
 - `deep_if: none`: every unit is catalog.
 - `deep_if: focus_product`: deep if any resolved product has `is_focus`.
 - A list: deep if `unit_key` or the name is in the list.
+- *(Phase 2)* `deep_if: selected` (the default): deep if the unit is in `deep_selection`. Every catalog (rules) record is still read for every unit; only the chosen ones go to the model.
+- *(Phase 2)* The deep fingerprint includes the extraction model and `PROMPT_VERSION`, so another model or prompt parses the chosen units again. When the model gives no answer (`LLMUnavailable`), the catalog record is stored with the catalog fingerprint and the unit is tried again on the next run.
 
 ### 6.6 Trimming (`trim.py`)
 
@@ -1079,6 +1111,7 @@ Roles are visited in this order: connector, playbook, mapping, code, docs, manif
 - **Docs:** sections whose heading matches `permission|prerequisite|requirement|licen[cs]e|setup|configur|scope|role|data collected|supported|overview`.
 - **Mapping files:** whole if under 200 lines, else windows around lines containing `rename|alias|FIELDALIAS|EVAL-|extend|project-rename|target_field|map`.
 - Stop adding excerpts when `budget_chars` (from `models.yaml limits.extract_input_chars`) is reached. Log what was dropped.
+- *(Phase 2)* As built: `build_excerpts(files, reads, roles, budget_chars) -> (excerpts, dropped)`. Code windows are ±`PAD` lines around signal lines, merged, then split at 60 lines, and ranked by signal density (HTTP calls and paths 3, URLs and retry 2, paging 1; in comments only retry and paging count, so licence headers do not win). Lines are cut at 400 characters. Within a role, the chosen windows are put back in file and line order.
 
 ### 6.7 LLM extraction (`extract.py`, `prompts.py`)
 
@@ -1161,6 +1194,8 @@ EXCERPTS:
 4. For each item, run `quote_ok` against the real file. If it fails, drop the item and count `dropped_unverified`.
 5. Map the result to records with `via="llm"`.
 6. Large units (excerpt budget exceeded with 3 or more roles left over) are split into two calls by role group, and the outputs are merged.
+
+*(Phase 2)* As built (`PROMPT_VERSION = "extract-v1.1"`): rule 10 is added, "List at most 12 items of each kind, the ones the integration relies on most", so a small model's answer is not cut off. `deep_extract(cfg, profile, unit, rec, role) -> Counter`. The cache key is sha256 of the model, prompt version, system and user messages. The quote check is stricter than `quote_ok` alone: a quote has at least 8 characters, and the cited lines (±2) must show the item's own value: a use case its `raw_name`, an endpoint the longest literal part of its path, a mapping both fields, a permission its scope. Error handling is added only when the record has none and a field is known. Products the model names are ignored; products come from §6.5. Splitting large units (step 6) and the repair call are not built yet: a failed answer counts `failed_extraction`.
 
 ### 6.8 Normalisation of use cases and endpoints
 
@@ -1247,6 +1282,8 @@ def ingest(source_ids: list[str] | None, reextract: bool = False,
         run.counts = {new, changed, skipped, failed, removed, catalog, deep, dropped_unverified}
 ```
 
+*(Phase 2)* `ingest(..., selected_only=False, ...)`: only the units in `deep_selection`, and only sources that have one. An organisation fetch then syncs just their repositories (`fetch(profile, data_dir, only)`), and removed units are not marked. Run counts add `deep`, `deep_unavailable`, `llm_*`, `excerpts_dropped`, `dropped_unverified` and `not_found` (chosen units no longer in the source).
+
 *(Phase 3)* `ingest(source_ids=None, *, reextract=False, limit=None, on_start=None)`. It holds a Postgres advisory lock for the whole run, so a second ingest (CLI or `POST /ingest`) gets `IngestBusy` at once. With the lock held, ingest runs left `running` by a dead process are marked failed. `on_start(run_id)` is called once the run row exists. The CLI prints `IngestBusy` and exits 1.
 
 CLI (Typer):
@@ -1264,6 +1301,10 @@ atlas llm smoke                                       # JSON + tool call on agen
 atlas ask "question" [--session ID]
 atlas eval [--extraction] [--answers] [--cost]
 atlas serve [--port 8010]
+# (Phase 2)
+atlas ingest --selected                               # only the integrations chosen for a deep parse
+atlas extract pending                                 # requests an offline model has not answered
+atlas extract answers                                 # check written answers, store them in llm_cache
 ```
 
 ---
@@ -1292,6 +1333,7 @@ def embed(texts: list[str]) -> list[list[float]]
 - `tool_mode: native` passes `tools`. `json_actions` adds an instruction for the model to reply only with `{"tool": "<name>", "args": {...}}` or `{"final": "<answer>"}` and parses that. *(Phase 3)* It also asks the provider for JSON mode.
 - Every call writes an `llm_call` row in the current trace run. Cost comes from the `prices` table (glob match on the model string).
 - Retries: 3 tries with exponential backoff on rate-limit and 5xx errors.
+- *(Phase 2)* **Offline models.** A model whose name starts with `session/` never calls a provider. A cache hit is served as usual. Otherwise the request is saved in `data/llm_outbox/` (`llm/outbox.py`) as `<id>.request.json` (model, role, cache key, schema name and JSON schema, messages) and `<id>.prompt.md` to read, and `complete` raises `LLMUnavailable` with a message starting `WAITING` ("Waiting for an answer"). Someone (this Claude session) writes `<id>.answer.json`; `atlas extract answers` validates it against the request's schema and puts it in `llm_cache` under the same key, so the next ingest gets a hit and the quote check still applies to it. A request without a cache key is refused.
 - *(Phase 3)* When the provider still fails (no key, wrong key, model not pulled, network down), `complete` raises `LLMUnavailable`. Its message names the model, the role and the error type only, never the provider's text, which may echo a key. The original error is its `__cause__`. The agent sets `run_id` on it, the API answers 503 and the CLI exits 1, both naming the run.
 
 ### 7.2 Agent tools (`agent/args.py`, `agent/tools.py`)
@@ -1554,7 +1596,10 @@ class IngestStarted(BaseModel): run_id: str
 | `GET /files/{source_id}/{path:path}` | `?start=&end=` (from 1) | `text/plain`, BOM removed. 404 for an unknown source or file. 400 for `..` segments, `\`, `:`, a leading `/` or NUL; the resolved path must also stay inside the source's files folder. Headers `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'` |
 | `GET /sources` | — | SourcesResponse, by id. `running` is an ingest in progress |
 | `POST /sources/check` | `{profile}`: one profile's YAML, at most 50,000 characters | ProfileCheck: the profile model, `check_profile` and an id of 2–41 lowercase letters, digits or `_`. YAML anchors and aliases are refused. Nothing is saved: a new source is a file added to `config/sources/`, then the API is restarted |
-| `POST /ingest` | IngestRequest | 202 IngestStarted, once the run row exists; 422 for an unknown source; 409 when another ingest is running; 504 if it has not started within 60 s |
+| `POST /ingest` | IngestRequest (*(Phase 2)* `selected_only: bool = false`) | 202 IngestStarted, once the run row exists; 422 for an unknown source, or `selected_only` with nothing chosen; 409 when another ingest is running; 504 if it has not started within 60 s |
+| *(Phase 2)* `GET /selection` | — | SelectionResponse: the extraction role and model, `offline`, `waiting_answers` (outbox requests with no answer), the running ingest, and a SelectionRow per chosen unit (integration id or null, name, platform, products, layer, counts of use cases, endpoints and mappings, `status`: queued, parsed, waiting or failed, `last_error`, `last_counts`) |
+| *(Phase 2)* `POST /selection` | `{integration_ids}` (1–500) | SelectionChange `{added, unknown}`; ones already chosen are kept; 404 when none is known |
+| *(Phase 2)* `DELETE /selection/{source_id}/{unit_key:path}` | — | 204; 404 when not chosen. What its deep parses found stays stored |
 | `GET /health` | — | `{status: "ok", db: true}` |
 
 CORS allows `http://localhost:5173` only, also on errors. Any unhandled error is a JSON 500 that names no internals.
@@ -1610,13 +1655,14 @@ CORS allows `http://localhost:5173`.
 The API base URL comes from `VITE_API_URL` (default `http://localhost:8010`). There is no state library beyond TanStack Query; sessions use a `session_id` in `localStorage`.
 
 *(Phase 4)* As built (`frontend/src/`), following the IntegrationAtlas UI mockup artifact and built from shadcn/ui components (Radix base, `components/ui/`, `components.json`):
-- Shell (`App.tsx`, `components/app-sidebar.tsx`): a collapsible sidebar (shadcn `Sidebar`, `collapsible="icon"`: it folds to icons with tooltips, opens as a sheet on small screens, toggles with Ctrl+B) grouped Explore (Ask, Integrations, Coverage) and Operate (Runs, Sources), with an index card (platforms indexed, integrations, last ingest) in its footer. The header has the trigger, the page title and subtitle, and the API status. Pages for Chronology, Priorities and Licensing from the mockup are added when their routes or tools exist.
+- Shell (`App.tsx`, `components/app-sidebar.tsx`): a collapsible sidebar (shadcn `Sidebar`, `collapsible="icon"`: it folds to icons with tooltips, opens as a sheet on small screens, toggles with Ctrl+B) grouped Explore (Ask, Integrations, Coverage) and Operate (Runs, Sources, *(Phase 2)* Deep parse), with an index card (platforms indexed, integrations, last ingest) in its footer. The header has the trigger, the page title and subtitle, and the API status. Pages for Chronology, Priorities and Licensing from the mockup are added when their routes or tools exist.
 - Evidence panel (`components/evidence.tsx`): one right-hand `Sheet` opened by any citation chip, source row or run-step evidence id: platform or source, file, the quoted lines with their numbers, "Open the source" (the public URL, or the `/files` copy) and "Copy path". A query citation shows the tool result and links its run.
 - `pages/Chat.tsx`: when empty, the 6 examples and a line from `/stats`. A question shows a spinner with elapsed seconds, then the answer with chips, a Sources list, "Why this answer", "API response" (the JSON in a dialog), "Copy", and tokens, cost and time. Suggestions of unasked examples sit above the input. A 503 shows the API's message and links its run. "New chat" makes a new `session_id`. The conversation (turns, the question being answered, the unsent draft) lives in `components/chat-store.tsx` above the routes, so moving to another page keeps the question going and its answer lands there; the sidebar's Ask entry shows a spinner while it is answered and a dot for an answer not seen yet. Turns are also kept in `sessionStorage`; one still open when the browser page was reloaded is marked interrupted. `/?q=...` asks that question once.
 - `pages/Coverage.tsx`: stat cards (integrations with per-category counts, platforms indexed of configured, products and focus products, field mappings per platform), integrations by platform, coverage gaps (focus products with SIEM and no SOAR anywhere), and the products-by-platform matrix: use cases per cell tinted by platform colour, a categories column, product search, focus or all products (all shows 200 at a time), "With" and "Without" category filters and a "SIEM but no SOAR" shortcut. A platform not indexed yet is marked so, not shown as a gap. A cell opens a sheet listing its integrations from `GET /integrations`, each linking to its detail on the Integrations page, with "Ask about <product> on <platform>". `PriorityList` waits for the `priorities` tool (T24).
 - `pages/Integrations.tsx` (`/integrations`): stat cards (integrations, products, API endpoints, field mappings), a search box (product, other name or API path; it waits 250 ms after typing), platform tabs and category tabs, kept in the address as `?q=&platform=&category=`. A table by product then platform: use cases with their categories, endpoints, mappings, retry (Unknown until code is read), version, and whether the code or only the listing was read; 100 rows at a time with "Show more". A row, or `?open=<id>`, opens a sheet from `GET /integrations/{id}` with "Open the source", "Ask about it" and tabs: Overview (platform, products, other names, version, publisher, source, use cases), Endpoints, Mappings (the first 500) and Errors (error handling and permissions). Each fact has an evidence button that opens the evidence panel; values the extractor recorded as unknown are not shown.
 - `pages/Runs.tsx`, `pages/RunDetail.tsx`: stat cards (questions asked, tokens, cost, median answer time), All / Ask / Ingest tabs and a table of the last 500 runs, refreshing while one runs. The detail has the question or input with totals, per-source counts for an ingest, and the trace: LLM and tool calls in time order as collapsible steps (prompt and response; arguments, error and evidence ids that open the evidence panel).
 - `pages/Sources.tsx` (`/sources`): the last ingest (counts, time, "View trace"), or the one running with its elapsed time, refreshed every 3 s until it ends. A card per source: platform, location, id, fetch mode, ref, categories, integrations, commit (or repos, packages, pages), last ingest, and a note when it has nothing to read, its profile changed or its last ingest failed. "Profile" opens a sheet with the profile's facts, its last ingest counts and the file. "Run ingest" (or "Ingest this") opens a dialog to pick sources and "Read every integration again", then calls `POST /ingest`. "Add source" builds a starting profile from a form (id, platform, categories, fetch mode, location, unit folder, manifest name and version keys), or from a configured one, and checks it with `POST /sources/check`; it is copied into the repository by hand.
+- *(Phase 2)* `pages/DeepParse.tsx` (`/parse`, "Deep parse" under Operate): "Choose integrations": a platform, then a product of that platform (from `GET /coverage?focus_only=false`, with counts, or every product), then a checklist from `GET /integrations` (up to 500, filter by name; chosen ones are ticked and locked) and "Add N integrations" (`POST /selection`). "Chosen for deep parsing": the model in use (for an offline model, how to answer it and how many requests wait), a row per chosen integration with its state (Not parsed yet, Parsed, Waiting for an answer, Failed with the error in a tooltip), what was found and remove, then "Parse chosen now" (`POST /ingest {selected_only: true}`) with "Parse again even if nothing changed" and a link to the run. It refreshes every 3 s while an ingest runs.
 - Brief page: with T31.
 - Look: the mockup's palette (blue primary, success and warning, chart colours for categories, one colour per platform in `components/platform.tsx`), Geist and Geist Mono, light or dark from the system setting.
 
@@ -1728,16 +1774,19 @@ Work in order within a stream. "Deps" must be done first. Every task ends with `
 **T17 · Trimmer** · B · deps T12
 - Implement §6.6.
 - **Done when:** on a fixture connector `.py`, excerpts include the retry and paging lines and exclude unrelated functions; the budget is respected; line prefixes are correct.
+- *(Phase 2)* Done: `tests/ingest/test_trim.py`.
 
 **T18 · LLM extractor** · B · deps T05, T16, T17
 - Implement §6.7 (prompt v1, schema, cache, repair, quote check, splitting).
 - **Done when:**
   - Tests with recorded responses in `tests/fixtures/llm/*.json`: a valid response becomes records; a response with a fabricated quote has that item dropped and counted; a cache hit makes no call.
   - An `@llm` test on one real fixture unit per source produces ≥1 verified use case or endpoint.
+- *(Phase 2)* Built without the repair call and splitting; tests in `tests/ingest/test_extract.py` use a mocked `complete`, and `tests/llm/test_outbox.py` covers offline answers. Checked for real on the CrowdStrike OAuth SOAR connector with `extract_session`: 12 endpoints and 8 CEF mappings verified and stored. The `@llm` test is still to do.
 
 **T19 · Pipeline: deep path, chunks, embeddings** · A+B · deps T14, T18, T06
 - Layer decision, the deep branch and chunk creation (docs sections, code excerpts and mapping files used for extraction, ≤1,500 chars each, with evidence).
 - **Done when:** on fixtures with the CrowdStrike/Okta units marked focus, deep tables fill (endpoints, mappings, error handling, permissions) with evidence; chunks have embeddings; `--layer catalog` forces catalog only.
+- *(Phase 2)* The deep branch and `deep_selection` are done (`tests/ingest/test_pipeline.py`, `tests/api/test_api.py`). Chunks, embeddings and `--layer` are not.
 
 **T20 · Chronology** · B · deps T12, T14
 - Implement §6.9 chronology.
