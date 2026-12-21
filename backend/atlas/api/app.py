@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from atlas.api import routes_ask, routes_data, routes_integrations, routes_runs
+from atlas.api import routes_ask, routes_data, routes_integrations, routes_runs, routes_sources
 from atlas.llm.gateway import LLMUnavailable
 from atlas.store.db import writer_engine
 
@@ -48,6 +48,7 @@ app.include_router(routes_ask.router)
 app.include_router(routes_data.router)
 app.include_router(routes_integrations.router)
 app.include_router(routes_runs.router)
+app.include_router(routes_sources.router)
 
 
 @app.get("/health")

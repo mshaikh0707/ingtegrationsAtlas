@@ -1,0 +1,176 @@
+"""Configured sources: GET /sources, and POST /sources/check, which validates a new profile."""
+
+import re
+from pathlib import Path
+from typing import Any
+
+import yaml
+from fastapi import APIRouter
+from sqlalchemy import text
+
+from atlas.api.routes_runs import SUMMARY
+from atlas.api.schemas import (
+    ProfileCheck,
+    ProfileCheckRequest,
+    RunSummary,
+    SourceRow,
+    SourceRun,
+    SourcesResponse,
+)
+from atlas.config.loader import ConfigError, _validate, check_profile, get_config, profile_hash
+from atlas.config.models import SourceProfile
+from atlas.ingest.fetch.archive import SUFFIXES
+from atlas.settings import get_settings
+from atlas.store.db import writer_engine
+
+router = APIRouter()
+
+RECENT_INGESTS = 200  # runs searched for each source's last ingest
+SOURCE_ID = re.compile(r"[a-z][a-z0-9_]{1,40}")
+
+
+def _locations(p: SourceProfile, data_dir: Path) -> list[str]:
+    f = p.fetch
+    if f.mode == "archive_dir":
+        return [(data_dir / (f.path or "")).as_posix()]
+    if f.mode == "http_docs":
+        return [u.url for u in f.urls]
+    return [x for x in [f.repo, *f.repos, f.org] if x]
+
+
+def _packages(p: SourceProfile, data_dir: Path) -> int | None:
+    if p.fetch.mode != "archive_dir":
+        return None
+    inbox = data_dir / (p.fetch.path or "")
+    return sum(1 for x in inbox.glob("*") if x.name.endswith(SUFFIXES)) if inbox.is_dir() else 0
+
+
+def _profile_text(source_id: str) -> str:
+    path = get_settings().config_dir / "sources" / f"{source_id}.yaml"
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
+def _last_runs(ids: list[str], runs: list[Any]) -> dict[str, SourceRun]:
+    """The newest finished ingest that read each source."""
+    out: dict[str, SourceRun] = {}
+    for r in runs:
+        if r.status == "running":
+            continue
+        asked = (r.input or {}).get("source_ids") or ids
+        for sid in ids:
+            if sid in out or sid not in asked:
+                continue
+            counts = ((r.counts or {}).get("sources") or {}).get(sid) or {}
+            out[sid] = SourceRun(
+                run_id=r.id,
+                status=r.status,
+                started_at=r.started_at,
+                ended_at=r.ended_at,
+                error=r.error,
+                counts={k: v for k, v in counts.items() if isinstance(v, int | float)},
+            )
+    return out
+
+
+@router.get("/sources")
+def sources() -> SourcesResponse:
+    """Every configured source, what the last ingests found in it, and any ingest running now."""
+    config = get_config()
+    data_dir = get_settings().data_dir
+    ids = sorted(config.profiles)
+    with writer_engine().connect() as c:
+        stored = {
+            r.id: r
+            for r in c.execute(text("SELECT id, last_commit, profile_hash, updated_at FROM source"))
+        }
+        counted = {
+            r.source_id: r
+            for r in c.execute(
+                text(
+                    "SELECT source_id, count(*) FILTER (WHERE status = 'ok') AS ok, "
+                    "count(*) FILTER (WHERE status = 'ok' AND layer = 'deep') AS deep, "
+                    "count(*) FILTER (WHERE status = 'removed') AS removed, "
+                    "count(*) FILTER (WHERE status = 'failed') AS failed "
+                    "FROM integration GROUP BY source_id"
+                )
+            )
+        }
+        runs = c.execute(
+            text(
+                f"SELECT {SUMMARY} FROM run WHERE kind = 'ingest' ORDER BY started_at DESC LIMIT :n"
+            ),
+            {"n": RECENT_INGESTS},
+        ).all()
+    last = _last_runs(ids, runs)
+    running = next((r for r in runs if r.status == "running"), None)
+    rows = []
+    for sid in ids:
+        p = config.profiles[sid]
+        s, n = stored.get(sid), counted.get(sid)
+        rows.append(
+            SourceRow(
+                id=sid,
+                platform=p.platform,
+                categories=list(p.default_categories),
+                fetch_mode=p.fetch.mode,
+                locations=_locations(p, data_dir),
+                ref=p.fetch.ref,
+                unit_glob=p.unit.glob,
+                unit_require=p.unit.require,
+                roles=list(p.roles),
+                rules=list(p.rules),
+                llm_hint=p.llm.hint,
+                deep_if=p.depth.deep_if,
+                profile=_profile_text(sid),
+                indexed=s is not None,
+                integrations=n.ok if n else 0,
+                deep=n.deep if n else 0,
+                removed=n.removed if n else 0,
+                failed=n.failed if n else 0,
+                last_commit=s.last_commit if s else None,
+                fetched_at=s.updated_at if s else None,
+                profile_changed=bool(s and s.profile_hash != profile_hash(p)),
+                packages=_packages(p, data_dir),
+                last_run=last.get(sid),
+            )
+        )
+    return SourcesResponse(
+        sources=rows, running=RunSummary(**running._mapping) if running else None
+    )
+
+
+def _plain_yaml(document: str) -> Any:
+    """Parse YAML without anchors or aliases, which can make a small file expand enormously."""
+    for token in yaml.scan(document):
+        if isinstance(token, yaml.AnchorToken | yaml.AliasToken):
+            raise ConfigError("anchors and aliases (& and *) are not allowed here")
+    return yaml.safe_load(document)
+
+
+@router.post("/sources/check")
+def check(body: ProfileCheckRequest) -> ProfileCheck:
+    """Validate one source profile as `atlas config check` would. Nothing is saved."""
+    config = get_config()
+    problems: list[str] = []
+    try:
+        data = _plain_yaml(body.profile)
+    except (yaml.YAMLError, ConfigError) as e:
+        return ProfileCheck(ok=False, id=None, exists=False, problems=[f"Invalid YAML: {e}"])
+    if not isinstance(data, dict):
+        return ProfileCheck(
+            ok=False, id=None, exists=False, problems=["The profile must be a mapping of keys."]
+        )
+    sid = data.get("id") if isinstance(data.get("id"), str) else None
+    if sid and not SOURCE_ID.fullmatch(sid):
+        problems.append(
+            "id: use 2 to 41 lowercase letters, digits or underscores, starting with a letter"
+        )
+    try:
+        profile = _validate(SourceProfile, data, "profile")
+        problems += check_profile(profile, config.taxonomy)
+    except ConfigError as e:
+        problems += str(e).splitlines()
+    return ProfileCheck(ok=not problems, id=sid, exists=sid in config.profiles, problems=problems)

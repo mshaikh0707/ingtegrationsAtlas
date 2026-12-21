@@ -306,3 +306,81 @@ def test_an_integration_in_detail_with_its_evidence(client):
     first = okta["mappings"][0]
     assert first["evidence"]["quote"] == "quote 18" and first["target_schema"] == "ECS"
     assert client.get("/integrations/999").status_code == 404
+
+
+def test_sources_list_each_profile_with_what_was_read(client, seeded, tmp_path, monkeypatch):
+    monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
+    (tmp_path / "splunk").mkdir()
+    for name in ["a.tgz", "b.spl", "notes.txt"]:
+        (tmp_path / "splunk" / name).write_text("x")
+    with seeded.writer_engine().begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO run (id, kind, status, started_at, input, counts) VALUES "
+                "('run_all', 'ingest', 'ok', now() - interval '2 hours', '{\"source_ids\": null}',"
+                ' \'{"new": 3, "sources": {"elastic": {"new": 3, "fetch_s": 1.5}}}\'),'
+                "('run_one', 'ingest', 'ok', now() - interval '1 hour',"
+                ' \'{"source_ids": ["sentinel"]}\', \'{"sources": {"sentinel": {"changed": 2}}}\'),'
+                "('run_now', 'ingest', 'running', now(), '{\"source_ids\": [\"elastic\"]}', NULL)"
+            )
+        )
+    body = client.get("/sources").json()
+    rows = {s["id"]: s for s in body["sources"]}
+    assert list(rows) == sorted(rows) and {"elastic", "sentinel", "splunk_addons"} <= set(rows)
+    assert body["running"]["id"] == "run_now"
+
+    elastic = rows["elastic"]
+    assert (elastic["integrations"], elastic["deep"], elastic["indexed"]) == (3, 0, True)
+    assert elastic["profile_changed"]  # the seed's hash is not the profile's
+    assert elastic["last_run"]["run_id"] == "run_all"  # the running one is not finished
+    assert elastic["last_run"]["counts"] == {"new": 3, "fetch_s": 1.5}
+    assert elastic["profile"].startswith("id: elastic")
+    assert elastic["fetch_mode"] == "git" and elastic["packages"] is None
+
+    sentinel = rows["sentinel"]
+    assert (sentinel["integrations"], sentinel["deep"]) == (2, 1)
+    assert sentinel["last_run"]["run_id"] == "run_one"
+
+    addons = rows["splunk_addons"]
+    assert (addons["indexed"], addons["packages"], addons["integrations"]) == (False, 2, 0)
+    assert addons["locations"] == [(tmp_path / "splunk").as_posix()]
+    assert addons["last_run"]["counts"] == {}
+
+
+GOOD_PROFILE = """
+id: example_src
+platform: Example
+default_categories: [SIEM]
+fetch: {mode: git, repo: "https://example.com/integrations.git"}
+unit: {glob: "*", require: [manifest.json]}
+roles: {manifest: [manifest.json]}
+rules: {name: [{role: manifest, jmespath: title}]}
+"""
+
+
+@pytest.mark.parametrize(
+    ("profile", "ok", "problem"),
+    [
+        (GOOD_PROFILE, True, None),
+        (GOOD_PROFILE.replace("repo: ", "path: "), False, "needs 'repo'"),
+        (GOOD_PROFILE.replace("role: manifest", "role: docs"), False, "role 'docs'"),
+        (GOOD_PROFILE.replace("example_src", "Example-Src"), False, "lowercase"),
+        ("a: &x [1]\nb: *x", False, "anchors"),
+        ("- 1", False, "mapping"),
+        ("id: [", False, "Invalid YAML"),
+    ],
+)
+def test_a_new_profile_is_checked_and_not_saved(client, profile, ok, problem):
+    r = client.post("/sources/check", json={"profile": profile})
+    body = r.json()
+    assert r.status_code == 200 and body["ok"] is ok, body
+    if problem:
+        assert any(problem in p for p in body["problems"]), body["problems"]
+    assert not (get_settings().config_dir / "sources" / "example_src.yaml").exists()
+
+
+def test_checking_a_configured_profile_says_it_exists(client):
+    profile = (get_settings().config_dir / "sources" / "elastic.yaml").read_text("utf-8")
+    body = client.post("/sources/check", json={"profile": profile}).json()
+    assert (body["ok"], body["id"], body["exists"]) == (True, "elastic", True)
+    assert client.post("/sources/check", json={"profile": "x" * 50_001}).status_code == 422

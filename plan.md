@@ -1523,6 +1523,21 @@ class StatsResponse(BaseModel): integrations: int; products: int (with an integr
     focus_products: int; platforms: list[str]; by_platform, by_layer, by_category,
     field_mappings: dict[str, int]; endpoints: int; last_ingest: RunSummary | None
 class IngestRequest(BaseModel): source_ids: list[str] = []  (empty: all); reextract: bool = False
+class SourceRow(BaseModel): id: str; platform: str; categories: list[str]; fetch_mode: str
+    locations: list[str]     # repos, organisation, folder or page URLs, as configured
+    ref: str; unit_glob: str; unit_require: list[str]; roles: list[str]
+    rules: list[str]         # fields with extraction rules
+    llm_hint: str; deep_if: str | list[str]; profile: str   # the profile file as written
+    indexed: bool; integrations: int (ok); deep: int; removed: int; failed: int
+    last_commit: str | None; fetched_at: datetime | None
+    profile_changed: bool    # its profile_hash differs from the stored one
+    packages: int | None     # archive_dir only: archives waiting in its folder
+    last_run: SourceRun | None   # {run_id, status, started_at, ended_at, error, counts}: the
+                                 # newest finished ingest that read it, with its own counts
+class SourcesResponse(BaseModel): sources: list[SourceRow]; running: RunSummary | None
+class ProfileCheck(BaseModel): ok: bool; id: str | None
+    exists: bool             # a source with this id is configured
+    problems: list[str]      # as `atlas config check` reports them
 class IngestStarted(BaseModel): run_id: str
 ```
 
@@ -1537,6 +1552,8 @@ class IngestStarted(BaseModel): run_id: str
 | `GET /runs/{id}` | — | RunDetail; 404 |
 | `GET /stats` | — | StatsResponse; by_category lists every taxonomy category, 0 included |
 | `GET /files/{source_id}/{path:path}` | `?start=&end=` (from 1) | `text/plain`, BOM removed. 404 for an unknown source or file. 400 for `..` segments, `\`, `:`, a leading `/` or NUL; the resolved path must also stay inside the source's files folder. Headers `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'` |
+| `GET /sources` | — | SourcesResponse, by id. `running` is an ingest in progress |
+| `POST /sources/check` | `{profile}`: one profile's YAML, at most 50,000 characters | ProfileCheck: the profile model, `check_profile` and an id of 2–41 lowercase letters, digits or `_`. YAML anchors and aliases are refused. Nothing is saved: a new source is a file added to `config/sources/`, then the API is restarted |
 | `POST /ingest` | IngestRequest | 202 IngestStarted, once the run row exists; 422 for an unknown source; 409 when another ingest is running; 504 if it has not started within 60 s |
 | `GET /health` | — | `{status: "ok", db: true}` |
 
@@ -1593,12 +1610,13 @@ CORS allows `http://localhost:5173`.
 The API base URL comes from `VITE_API_URL` (default `http://localhost:8010`). There is no state library beyond TanStack Query; sessions use a `session_id` in `localStorage`.
 
 *(Phase 4)* As built (`frontend/src/`), following the IntegrationAtlas UI mockup artifact and built from shadcn/ui components (Radix base, `components/ui/`, `components.json`):
-- Shell (`App.tsx`, `components/app-sidebar.tsx`): a collapsible sidebar (shadcn `Sidebar`, `collapsible="icon"`: it folds to icons with tooltips, opens as a sheet on small screens, toggles with Ctrl+B) grouped Explore (Ask, Integrations, Coverage) and Operate (Runs), with an index card (platforms indexed, integrations, last ingest) in its footer. The header has the trigger, the page title and subtitle, and the API status. Pages for Chronology, Priorities, Licensing and Sources from the mockup are added when their routes or tools exist.
+- Shell (`App.tsx`, `components/app-sidebar.tsx`): a collapsible sidebar (shadcn `Sidebar`, `collapsible="icon"`: it folds to icons with tooltips, opens as a sheet on small screens, toggles with Ctrl+B) grouped Explore (Ask, Integrations, Coverage) and Operate (Runs, Sources), with an index card (platforms indexed, integrations, last ingest) in its footer. The header has the trigger, the page title and subtitle, and the API status. Pages for Chronology, Priorities and Licensing from the mockup are added when their routes or tools exist.
 - Evidence panel (`components/evidence.tsx`): one right-hand `Sheet` opened by any citation chip, source row or run-step evidence id: platform or source, file, the quoted lines with their numbers, "Open the source" (the public URL, or the `/files` copy) and "Copy path". A query citation shows the tool result and links its run.
 - `pages/Chat.tsx`: when empty, the 6 examples and a line from `/stats`. A question shows a spinner with elapsed seconds, then the answer with chips, a Sources list, "Why this answer", "API response" (the JSON in a dialog), "Copy", and tokens, cost and time. Suggestions of unasked examples sit above the input. A 503 shows the API's message and links its run. "New chat" makes a new `session_id`. Turns are kept in `sessionStorage`; one still open when the page was left is marked interrupted. `/?q=...` asks that question once.
 - `pages/Coverage.tsx`: stat cards (integrations with per-category counts, platforms indexed of configured, products and focus products, field mappings per platform), integrations by platform, coverage gaps (focus products with SIEM and no SOAR anywhere), and the products-by-platform matrix: use cases per cell tinted by platform colour, a categories column, product search, focus or all products (all shows 200 at a time), "With" and "Without" category filters and a "SIEM but no SOAR" shortcut. A platform not indexed yet is marked so, not shown as a gap. A cell opens a sheet listing its integrations from `GET /integrations`, each linking to its detail on the Integrations page, with "Ask about <product> on <platform>". `PriorityList` waits for the `priorities` tool (T24).
 - `pages/Integrations.tsx` (`/integrations`): stat cards (integrations, products, API endpoints, field mappings), a search box (product, other name or API path; it waits 250 ms after typing), platform tabs and category tabs, kept in the address as `?q=&platform=&category=`. A table by product then platform: use cases with their categories, endpoints, mappings, retry (Unknown until code is read), version, and whether the code or only the listing was read; 100 rows at a time with "Show more". A row, or `?open=<id>`, opens a sheet from `GET /integrations/{id}` with "Open the source", "Ask about it" and tabs: Overview (platform, products, other names, version, publisher, source, use cases), Endpoints, Mappings (the first 500) and Errors (error handling and permissions). Each fact has an evidence button that opens the evidence panel; values the extractor recorded as unknown are not shown.
 - `pages/Runs.tsx`, `pages/RunDetail.tsx`: stat cards (questions asked, tokens, cost, median answer time), All / Ask / Ingest tabs and a table of the last 500 runs, refreshing while one runs. The detail has the question or input with totals, per-source counts for an ingest, and the trace: LLM and tool calls in time order as collapsible steps (prompt and response; arguments, error and evidence ids that open the evidence panel).
+- `pages/Sources.tsx` (`/sources`): the last ingest (counts, time, "View trace"), or the one running with its elapsed time, refreshed every 3 s until it ends. A card per source: platform, location, id, fetch mode, ref, categories, integrations, commit (or repos, packages, pages), last ingest, and a note when it has nothing to read, its profile changed or its last ingest failed. "Profile" opens a sheet with the profile's facts, its last ingest counts and the file. "Run ingest" (or "Ingest this") opens a dialog to pick sources and "Read every integration again", then calls `POST /ingest`. "Add source" builds a starting profile from a form (id, platform, categories, fetch mode, location, unit folder, manifest name and version keys), or from a configured one, and checks it with `POST /sources/check`; it is copied into the repository by hand.
 - Brief page: with T31.
 - Look: the mockup's palette (blue primary, success and warning, chart colours for categories, one colour per platform in `components/platform.tsx`), Geist and Geist Mono, light or dark from the system setting.
 

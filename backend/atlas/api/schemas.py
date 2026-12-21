@@ -174,3 +174,56 @@ class IngestRequest(BaseModel):
 
 class IngestStarted(BaseModel):
     run_id: str  # follow it at /runs/{run_id}
+
+
+class SourceRun(BaseModel):
+    """The last ingest that read one source, with that source's own counts."""
+
+    run_id: str
+    status: str
+    started_at: datetime
+    ended_at: datetime | None
+    error: str | None
+    counts: dict[str, float]  # new, changed, skipped, failed, removed, catalog, deep, pages, ...
+
+
+class SourceRow(BaseModel):
+    id: str
+    platform: str
+    categories: list[str]  # default categories
+    fetch_mode: str
+    locations: list[str]  # repos, organisation, folder or page URLs, as configured
+    ref: str
+    unit_glob: str
+    unit_require: list[str]
+    roles: list[str]
+    rules: list[str]  # fields with extraction rules
+    llm_hint: str
+    deep_if: str | list[str]
+    profile: str  # the profile file as written
+    indexed: bool  # ingested at least once
+    integrations: int  # status ok
+    deep: int  # of those, read in full
+    removed: int
+    failed: int
+    last_commit: str | None
+    fetched_at: datetime | None
+    profile_changed: bool  # differs from the profile of the last ingest
+    packages: int | None  # archive_dir only: archives waiting in its folder
+    last_run: SourceRun | None
+
+
+class SourcesResponse(BaseModel):
+    sources: list[SourceRow]
+    running: RunSummary | None  # an ingest in progress
+
+
+class ProfileCheckRequest(BaseModel):
+    profile: str = Field(max_length=50_000)  # YAML of one source profile
+
+
+class ProfileCheck(BaseModel):
+    ok: bool
+    id: str | None
+    exists: bool  # a source with this id is configured; saving replaces it
+    problems: list[str]

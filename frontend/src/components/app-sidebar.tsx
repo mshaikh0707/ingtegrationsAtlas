@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Boxes, CircleAlert, CircleCheck, Compass, LayoutGrid, type LucideIcon, MessageSquare } from "lucide-react";
+import { Activity, Boxes, Database, CircleAlert, CircleCheck, Compass, LayoutGrid, type LucideIcon, MessageSquare } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { getJson } from "@/api/client";
 import type { Stats } from "@/api/types";
@@ -34,6 +34,7 @@ export const GROUPS: { label: string; places: Place[] }[] = [
     label: "Operate",
     places: [
       { to: "/runs", label: "Runs", icon: Activity, about: "Traces, tokens and cost for every question and ingest" },
+      { to: "/sources", label: "Sources", icon: Database, about: "Where integrations are read from, and running an ingest" },
     ],
   },
 ];

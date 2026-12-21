@@ -181,3 +181,42 @@ export type Stats = {
 };
 
 export type Health = { status: string; db: boolean };
+
+export type SourceRun = {
+  run_id: string;
+  status: string;
+  started_at: string;
+  ended_at: string | null;
+  error: string | null;
+  counts: Record<string, number>;
+};
+
+export type SourceRow = {
+  id: string;
+  platform: string;
+  categories: Category[];
+  fetch_mode: "git" | "git_org" | "archive_dir" | "http_docs";
+  locations: string[];
+  ref: string;
+  unit_glob: string;
+  unit_require: string[];
+  roles: string[];
+  rules: string[];
+  llm_hint: string;
+  deep_if: string | string[];
+  profile: string;
+  indexed: boolean;
+  integrations: number;
+  deep: number;
+  removed: number;
+  failed: number;
+  last_commit: string | null;
+  fetched_at: string | null;
+  profile_changed: boolean;
+  packages: number | null;
+  last_run: SourceRun | null;
+};
+
+export type SourcesResponse = { sources: SourceRow[]; running: RunSummary | null };
+
+export type ProfileCheck = { ok: boolean; id: string | null; exists: boolean; problems: string[] };

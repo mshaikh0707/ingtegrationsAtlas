@@ -13,6 +13,7 @@ import { Coverage } from "@/pages/Coverage";
 import { Integrations } from "@/pages/Integrations";
 import { RunDetail } from "@/pages/RunDetail";
 import { Runs } from "@/pages/Runs";
+import { Sources } from "@/pages/Sources";
 
 function ApiStatus() {
   const health = useQuery({
@@ -70,6 +71,7 @@ export function App() {
                 <Route path="/integrations" element={<Integrations />} />
                 <Route path="/coverage" element={<Coverage />} />
                 <Route path="/runs" element={<Runs />} />
+                <Route path="/sources" element={<Sources />} />
                 <Route path="/runs/:id" element={<RunDetail />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
