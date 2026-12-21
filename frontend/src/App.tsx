@@ -11,6 +11,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Chat } from "@/pages/Chat";
 import { Coverage } from "@/pages/Coverage";
+import { DeepParse } from "@/pages/DeepParse";
 import { Integrations } from "@/pages/Integrations";
 import { RunDetail } from "@/pages/RunDetail";
 import { Runs } from "@/pages/Runs";
@@ -74,6 +75,7 @@ export function App() {
                   <Route path="/coverage" element={<Coverage />} />
                   <Route path="/runs" element={<Runs />} />
                   <Route path="/sources" element={<Sources />} />
+                  <Route path="/parse" element={<DeepParse />} />
                   <Route path="/runs/:id" element={<RunDetail />} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>

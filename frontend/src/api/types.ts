@@ -220,3 +220,34 @@ export type SourceRow = {
 export type SourcesResponse = { sources: SourceRow[]; running: RunSummary | null };
 
 export type ProfileCheck = { ok: boolean; id: string | null; exists: boolean; problems: string[] };
+
+export type SelectionStatus = "queued" | "parsed" | "waiting" | "failed";
+
+export type SelectionRow = {
+  integration_id: number | null;
+  source_id: string;
+  unit_key: string;
+  name: string | null;
+  platform: string | null;
+  products: string[];
+  layer: string | null;
+  use_cases: number;
+  endpoints: number;
+  mappings: number;
+  selected_at: string;
+  parsed_at: string | null;
+  status: SelectionStatus;
+  last_error: string | null;
+  last_counts: Record<string, number> | null;
+};
+
+export type SelectionResponse = {
+  extract_role: string;
+  extract_model: string;
+  offline: boolean;
+  waiting_answers: number;
+  running: RunSummary | null;
+  rows: SelectionRow[];
+};
+
+export type SelectionChange = { added: number; unknown: number[] };

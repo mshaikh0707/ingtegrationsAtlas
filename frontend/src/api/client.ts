@@ -49,3 +49,16 @@ export function postJson<T>(path: string, body: unknown): Promise<T> {
 export function sourceHref(link: string): string {
   return link.startsWith("/files/") ? `${BASE}${link}` : link;
 }
+
+/** DELETE; the API answers 204 with no body. */
+export async function deleteJson(path: string): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, { method: "DELETE" });
+  } catch {
+    throw new ApiError(`The API at ${BASE} is not reachable. Start it with "make serve".`, 0);
+  }
+  if (res.ok) return;
+  const body = await res.json().catch(() => null);
+  throw new ApiError(typeof body?.detail === "string" ? body.detail : `${path} returned ${res.status}.`, res.status);
+}
