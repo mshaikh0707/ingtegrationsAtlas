@@ -1,0 +1,247 @@
+import pytest
+from atlas import trace
+from atlas.agent import loop, sessions
+from atlas.api import routes_runs
+from atlas.api.app import app
+from atlas.ingest import pipeline
+from atlas.llm.gateway import LLMResult, LLMUnavailable, ToolCall
+from atlas.settings import get_settings
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+
+pytestmark = pytest.mark.db
+
+ORIGIN = {"Origin": "http://localhost:5173"}
+
+
+@pytest.fixture
+def client(seeded):
+    sessions.forget()
+    with TestClient(app) as c:
+        yield c
+    sessions.forget()
+
+
+@pytest.fixture
+def model(monkeypatch):
+    """Scripted model: queue replies or errors; see the messages it was sent."""
+
+    class Model:
+        def __init__(self):
+            self.replies, self.sent = [], []
+
+        def __call__(self, role, messages, **kw):
+            self.sent.append([dict(m) for m in messages])
+            reply = self.replies.pop(0)
+            trace.llm_call(role=role, model="m", prompt=messages, response=str(reply))
+            if isinstance(reply, Exception):
+                raise reply
+            return LLMResult(text=reply, model="m") if isinstance(reply, str) else reply
+
+    m = Model()
+    monkeypatch.setattr(loop.gateway, "complete", m)
+    return m
+
+
+def call(name, **args):
+    return LLMResult(text=None, tool_calls=[ToolCall(id="x", name=name, args=args)], model="m")
+
+
+def test_health(client):
+    assert client.get("/health").json() == {"status": "ok", "db": True}
+
+
+def test_ask_returns_the_answer_its_sources_and_the_run(client, model):
+    model.replies = [call("find_integrations", product="Okta"), "There are 3 [Q1]. Okta [E10]."]
+    r = client.post("/ask", json={"question": "How many integrations exist for Okta?"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["answer"].startswith("There are 3 [1].")
+    assert [c["kind"] for c in body["citations"]] == ["query", "source"]
+    assert body["citations"][1]["url"] == "https://example.com/file10#L10"
+    assert body["run_id"].startswith("run_") and set(body["usage"]) == {
+        "input_tokens",
+        "output_tokens",
+        "cost_usd",
+        "latency_ms",
+    }
+
+
+def test_a_follow_up_keeps_the_names_and_turns_of_its_session(client, model):
+    model.replies = [call("find_integrations", product="Okta"), "There are 3 [Q1]."]
+    first = {"question": "How many integrations exist for Okta?", "session_id": "s-1"}
+    assert client.post("/ask", json=first).status_code == 200
+    model.replies = [call("find_integrations", product="Okta", platform="Elastic"), "One [Q1]."]
+    follow_up = {"question": "Which of them are on Elastic?", "session_id": "s-1"}
+    assert client.post("/ask", json=follow_up).json()["answer"].startswith("One [1].")
+    sent = model.sent[-2]  # the first request of the second question
+    assert [m["role"] for m in sent] == ["system", "user", "assistant", "user"]
+    assert sent[1]["content"] == first["question"] and sent[2]["content"] == "There are 3."
+    assert "product: Okta" in sent[3]["content"] and "platform: Elastic" in sent[3]["content"]
+
+    model.replies = [call("find_integrations", product="Okta"), "There are 3 [Q1]."]
+    other = {"question": "Which of them are on Elastic?", "session_id": "s-2"}
+    client.post("/ask", json=other)
+    assert "product: Okta" not in model.sent[-2][1]["content"]  # another session knows nothing
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"question": ""},
+        {"question": "   "},
+        {"question": "x" * 1001},
+        {"question": "q", "session_id": "no spaces"},
+        {"query": "wrong name"},
+    ],
+)
+def test_bad_questions_are_refused(client, body):
+    assert client.post("/ask", json=body).status_code == 422
+
+
+def test_a_body_must_be_json(client):
+    # Other sites can send plain text without asking first, but not JSON.
+    r = client.post("/ask", content='{"question": "q"}', headers={"Content-Type": "text/plain"})
+    assert r.status_code == 422
+
+
+def test_a_model_failure_is_a_readable_503_with_cors(client, model, seeded):
+    model.replies = [LLMUnavailable("The model m for 'agent' is not available (AuthError).")]
+    r = client.post("/ask", json={"question": "Okta?"}, headers=ORIGIN)
+    assert r.status_code == 503
+    assert r.json()["detail"].endswith("(AuthError).")
+    assert r.headers["access-control-allow-origin"] == "http://localhost:5173"
+    with seeded.writer_engine().connect() as c:
+        status = c.execute(text("SELECT status FROM run WHERE id = :i"), {"i": r.json()["run_id"]})
+        assert status.scalar_one() == "failed"
+
+
+def test_cors_allows_only_the_front_end(client):
+    def preflight(origin):
+        headers = {"Origin": origin, "Access-Control-Request-Method": "POST"}
+        return client.options("/ask", headers=headers).headers.get("access-control-allow-origin")
+
+    assert preflight("http://localhost:5173") == "http://localhost:5173"
+    assert preflight("https://elsewhere.example") is None
+
+
+def test_coverage_lists_every_platform_and_focus_product(client):
+    body = client.get("/coverage").json()
+    assert body["platforms"] == [
+        "Datadog",
+        "Elastic",
+        "Microsoft Sentinel",
+        "Splunk",
+        "Splunk SOAR",
+    ]
+    assert body["products"] == ["Cloudflare", "CrowdStrike Falcon", "Okta"]
+    assert body["totals"] == {
+        "Datadog": 0,
+        "Elastic": 3,
+        "Microsoft Sentinel": 2,
+        "Splunk": 0,
+        "Splunk SOAR": 2,
+    }
+    okta = {(c["platform"], c["category"]) for c in body["cells"] if c["product"] == "Okta"}
+    assert okta == {("Elastic", "SIEM"), ("Microsoft Sentinel", "SIEM"), ("Splunk SOAR", "SOAR")}
+    soar = client.get("/coverage", params={"category": "SOAR"}).json()
+    assert {c["category"] for c in soar["cells"]} == {"SOAR"}
+    everything = client.get("/coverage", params={"focus_only": False}).json()
+    assert "Okta Verify" not in everything["products"]  # it has no integration
+    assert client.get("/coverage", params={"category": "XDR"}).status_code == 422
+
+
+def test_stats(client):
+    body = client.get("/stats").json()
+    assert body["integrations"] == 7 and body["products"] == 3 and body["focus_products"] == 3
+    assert body["by_platform"] == {"Elastic": 3, "Microsoft Sentinel": 2, "Splunk SOAR": 2}
+    assert body["by_layer"] == {"catalog": 5, "deep": 2}
+    assert body["by_category"] == {"SIEM": 4, "SOAR": 3, "Observability": 0}
+    assert body["field_mappings"] == {"Elastic": 17, "Microsoft Sentinel": 7}
+    assert body["last_ingest"] is None
+
+
+def test_runs_show_each_step_with_its_evidence(client, model):
+    model.replies = [call("find_integrations", product="Okta"), "There are 3 [Q1]."]
+    run_id = client.post("/ask", json={"question": "Okta?"}).json()["run_id"]
+    [summary] = client.get("/runs", params={"kind": "ask"}).json()
+    assert (summary["id"], summary["status"]) == (run_id, "ok")
+    assert summary["input"]["question"] == "Okta?"
+    assert client.get("/runs", params={"kind": "ingest"}).json() == []
+
+    detail = client.get(f"/runs/{run_id}").json()
+    assert len(detail["llm_calls"]) == 2 and detail["llm_calls"][0]["prompt"]
+    [step] = detail["tool_calls"]
+    assert (step["tool"], step["row_count"]) == ("find_integrations", 3)
+    assert step["at"] and step["evidence"][0]["link"].startswith("https://example.com/")
+    assert client.get("/runs/run_nope").status_code == 404
+    assert client.get("/runs", params={"kind": "nope"}).status_code == 422
+
+
+@pytest.fixture
+def stored(tmp_path, monkeypatch):
+    monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
+    folder = tmp_path / "files" / "elastic" / "okta" / "data stream"
+    folder.mkdir(parents=True)
+    (folder / "pipeline.yml").write_bytes(b"\xef\xbb\xbfone\ntwo\nthree\n<script>x</script>\n")
+    (tmp_path / "secret.txt").write_text("no", "utf-8")
+    return tmp_path
+
+
+def test_stored_files_are_served_as_text(client, stored):
+    r = client.get("/files/elastic/okta/data%20stream/pipeline.yml")
+    assert r.status_code == 200 and r.text.startswith("one\ntwo")  # without the BOM
+    assert r.headers["content-type"].startswith("text/plain")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    part = client.get(
+        "/files/elastic/okta/data%20stream/pipeline.yml", params={"start": 2, "end": 3}
+    )
+    assert part.text == "two\nthree"
+
+
+@pytest.mark.parametrize(
+    ("path", "status"),
+    [
+        ("/files/elastic/okta/%2E%2E/%2E%2E/%2E%2E/secret.txt", 400),
+        ("/files/elastic/..%2F..%2F..%2Fsecret.txt", 400),
+        ("/files/elastic/okta%5C..%5C..%5Csecret.txt", 400),
+        ("/files/elastic/C:%5Csecret.txt", 400),
+        ("/files/elastic/okta/missing.yml", 404),
+        ("/files/nope/okta/data%20stream/pipeline.yml", 404),
+    ],
+)
+def test_only_stored_files_of_a_known_source_are_served(client, stored, path, status):
+    assert client.get(path).status_code == status
+
+
+def test_ingest_starts_in_the_background(client, monkeypatch):
+    def fake(source_ids, *, reextract, on_start):
+        assert (source_ids, reextract) == (["elastic"], True)
+        on_start("run_started")
+
+    monkeypatch.setattr(routes_runs, "ingest", fake)
+    r = client.post("/ingest", json={"source_ids": ["elastic"], "reextract": True})
+    assert (r.status_code, r.json()) == (202, {"run_id": "run_started"})
+
+
+def test_ingest_requests_are_checked(client, seeded):
+    assert client.post("/ingest", json={"source_ids": ["moon"]}).status_code == 422
+    assert client.post("/ingest").status_code == 422  # a JSON body is required
+    lock = seeded.writer_engine().connect().execution_options(isolation_level="AUTOCOMMIT")
+    try:
+        lock.execute(text("SELECT pg_advisory_lock(:k)"), {"k": pipeline.LOCK_KEY})
+        r = client.post("/ingest", json={})
+        assert r.status_code == 409 and "Another ingest is running" in r.json()["detail"]
+    finally:
+        lock.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": pipeline.LOCK_KEY})
+        lock.close()
+
+
+def test_an_ingest_left_running_is_marked_failed(seeded):
+    with seeded.writer_engine().begin() as c:
+        c.execute(text("INSERT INTO run (id, kind) VALUES ('run_dead', 'ingest')"))
+    with pipeline._alone():
+        pass
+    with seeded.writer_engine().connect() as c:
+        row = c.execute(text("SELECT status, error FROM run WHERE id = 'run_dead'")).one()
+    assert tuple(row) == ("failed", "stopped before it finished")

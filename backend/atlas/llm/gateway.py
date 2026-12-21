@@ -30,6 +30,16 @@ class LLMOutputError(Exception):
     """The model did not return valid output, even after one repair request."""
 
 
+class LLMUnavailable(Exception):
+    """The provider failed: not reachable, a missing or wrong key, no quota.
+
+    The message names the model and the kind of failure only; the provider's own text, which
+    can quote request details, stays in the log and the trace.
+    """
+
+    run_id: str | None = None  # set by the caller that knows the run
+
+
 class ToolCall(BaseModel):
     id: str
     name: str
@@ -216,7 +226,11 @@ class Gateway:
                         latency_ms=int((time.perf_counter() - started) * 1000),
                         integration_id=integration_id,
                     )
-                    raise
+                    log.warning("%s (%s) failed: %s: %s", spec.model, role, type(e).__name__, e)
+                    raise LLMUnavailable(
+                        f"The model {spec.model} for '{role}' is not available "
+                        f"({type(e).__name__})."
+                    ) from e
                 time.sleep(2 ** (attempt - 1))
 
         message = response.choices[0].message

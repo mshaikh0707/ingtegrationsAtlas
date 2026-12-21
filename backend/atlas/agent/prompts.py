@@ -46,7 +46,7 @@ with the integration_id of the row it is about."""
 
 UNSEEN_ID = "No tool result has that integration_id. Find the integration first."
 
-NAMED = "{question}\n\n(Names recognised in this question: {names}. Use them as tool filters.)"
+NAMED = "{question}\n\n(Names this question is about: {names}. Use them as tool filters.)"
 
 NO_FILTER = "That call had no filter, but the question names {names}. Call it again with them."
 

@@ -11,7 +11,7 @@ This is the build spec for coding agents and developers. Use it with:
 
 **Amended again 20 Dec 2026** while building Phase 1, marked *(Phase 1)*, in §3, §4.1–§4.4, §5.1, §5.2, §6.1–§6.5, §6.9, §6.10, T08 and T15.
 
-**Amended 21 Dec 2026** while building the first `atlas ask` and the mapping comparison, marked *(Phase 3)*, in §2, §3, §4.1, §4.2, §4.5, §5.1, §5.2, §6.3, §6.4, §7.1, §7.2, §7.4, T24 and T25.
+**Amended 21 Dec 2026** while building the first `atlas ask` and the mapping comparison, marked *(Phase 3)*, in §2, §3, §4.1, §4.2, §4.5, §5.1, §5.2, §6.3, §6.4, §6.10, §7.1, §7.2, §7.4, §7.5, T24, T25 and T26.
 
 If this plan and the HLD/LLD disagree on a contract (a model, table, tool or endpoint), **this plan wins**. Update the HLD/LLD afterwards.
 
@@ -1247,6 +1247,8 @@ def ingest(source_ids: list[str] | None, reextract: bool = False,
         run.counts = {new, changed, skipped, failed, removed, catalog, deep, dropped_unverified}
 ```
 
+*(Phase 3)* `ingest(source_ids=None, *, reextract=False, limit=None, on_start=None)`. It holds a Postgres advisory lock for the whole run, so a second ingest (CLI or `POST /ingest`) gets `IngestBusy` at once. With the lock held, ingest runs left `running` by a dead process are marked failed. `on_start(run_id)` is called once the run row exists. The CLI prints `IngestBusy` and exits 1.
+
 CLI (Typer):
 
 ```text
@@ -1290,6 +1292,7 @@ def embed(texts: list[str]) -> list[list[float]]
 - `tool_mode: native` passes `tools`. `json_actions` adds an instruction for the model to reply only with `{"tool": "<name>", "args": {...}}` or `{"final": "<answer>"}` and parses that. *(Phase 3)* It also asks the provider for JSON mode.
 - Every call writes an `llm_call` row in the current trace run. Cost comes from the `prices` table (glob match on the model string).
 - Retries: 3 tries with exponential backoff on rate-limit and 5xx errors.
+- *(Phase 3)* When the provider still fails (no key, wrong key, model not pulled, network down), `complete` raises `LLMUnavailable`. Its message names the model, the role and the error type only, never the provider's text, which may echo a key. The original error is its `__cause__`. The agent sets `run_id` on it, the API answers 503 and the CLI exits 1, both naming the run.
 
 ### 7.2 Agent tools (`agent/args.py`, `agent/tools.py`)
 
@@ -1454,6 +1457,13 @@ Views available to `sql` (columns and meaning):
 
 `sessions.py` is in-memory (a dict) keyed by session id. It keeps the last 4 Q/A pairs, summarised as plain text with the citations stripped.
 
+*(Phase 3)* As built:
+- `ask(question, session_id=None)`. The client chooses the id (`[A-Za-z0-9_-]`, at most 100 characters).
+- Each turn keeps the question, the answer (markers stripped, at most 1,500 characters) and the names it was about. At most 500 sessions are kept; the least recently used goes first. A restart forgets them all.
+- The earlier turns go to the model as user/assistant messages before the new question.
+- A follow-up keeps the earlier names: when the question names nothing, or uses words like "it", "they", "those", "what about" or "also", the names of the last turn are used, overridden by any the question names. "Which of them are on Elastic?" after an Okta question asks about Okta on Elastic.
+- Only a finished answer is remembered; a failed run is not.
+
 **`brief.py`:** `build_brief(product, target_platform)`:
 - Gathers the product's use cases, endpoints, mappings, error handling, permissions and licence rows on all platforms except the target.
 - Groups them by use-case type.
@@ -1461,6 +1471,56 @@ Views available to `sql` (columns and meaning):
 - Returns the structured rows plus the summary.
 
 ### 7.5 API (`api/schemas.py`)
+
+*(Phase 3)* As built. `/brief` comes with T27.
+
+```python
+class AskRequest(BaseModel):
+    question: str            # 1-1000 characters; blank after trimming is a 422
+    session_id: str | None   # [A-Za-z0-9_-], at most 100 characters
+class AskResponse(BaseModel): answer: str; citations: list[Citation]; run_id: str; usage: Usage
+                              # Citation as in §7.4; Usage is trace.RunUsage
+
+class CoverageCell(BaseModel): product: str; platform: str; category: str | None
+                               integrations: int; use_cases: int; evidence_id: int | None
+class CoverageResponse(BaseModel):
+    platforms: list[str]        # every configured platform with roles, indexed yet or not
+    products: list[str]         # focus products first, then by name
+    cells: list[CoverageCell]   # rows of v_coverage
+    totals: dict[str, int]      # indexed integrations per platform; 0 when not indexed yet
+
+class RunSummary(BaseModel): id: str; kind: str; started_at: datetime; ended_at: datetime | None
+    status: str; input: dict | None; error: str | None; input_tokens: int; output_tokens: int
+    cost_usd: float; latency_ms: int | None; counts: dict | None
+class RunDetail(RunSummary): sources_read: list | None
+    llm_calls: list[dict]    # in order, with prompt and response; at most 500
+    tool_calls: list[dict]   # in order, at most 500; each has `evidence`: the rows behind its
+                             # evidence_ids, each with `link` (its url, else the /files link)
+
+class StatsResponse(BaseModel): integrations: int; products: int (with an integration)
+    focus_products: int; platforms: list[str]; by_platform, by_layer, by_category,
+    field_mappings: dict[str, int]; last_ingest: RunSummary | None
+class IngestRequest(BaseModel): source_ids: list[str] = []  (empty: all); reextract: bool = False
+class IngestStarted(BaseModel): run_id: str
+```
+
+| Route | Body / params | Returns |
+|---|---|---|
+| `POST /ask` | AskRequest (JSON only) | AskResponse; 422 for a bad body; 503 `{detail, run_id}` when the model is unavailable |
+| `POST /brief` | BriefRequest | BriefResponse (T27) |
+| `GET /coverage` | `?focus_only=true&category=` | CoverageResponse; 422 for an unknown category |
+| `GET /runs` | `?kind=&limit=50` (1–500) | list[RunSummary], newest first |
+| `GET /runs/{id}` | — | RunDetail; 404 |
+| `GET /stats` | — | StatsResponse; by_category lists every taxonomy category, 0 included |
+| `GET /files/{source_id}/{path:path}` | `?start=&end=` (from 1) | `text/plain`, BOM removed. 404 for an unknown source or file. 400 for `..` segments, `\`, `:`, a leading `/` or NUL; the resolved path must also stay inside the source's files folder. Headers `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'` |
+| `POST /ingest` | IngestRequest | 202 IngestStarted, once the run row exists; 422 for an unknown source; 409 when another ingest is running; 504 if it has not started within 60 s |
+| `GET /health` | — | `{status: "ok", db: true}` |
+
+CORS allows `http://localhost:5173` only, also on errors. Any unhandled error is a JSON 500 that names no internals.
+
+Only one ingest runs at a time, across processes: `ingest()` takes a Postgres advisory lock (`pipeline.LOCK_KEY`), else raises `IngestBusy`. Holding the lock, it marks any ingest run still `running` as failed ("stopped before it finished"), since its process has died.
+
+The amended version before Phase 3:
 
 ```python
 class AskRequest(BaseModel):  question: str; session_id: str | None = None
@@ -1655,10 +1715,12 @@ Work in order within a stream. "Deps" must be done first. Every task ends with `
 - **Done when:**
   - Scripted fake-LLM tests: correct citation renumbering; an unknown `[E999]` is removed; an uncited answer triggers one repair; no evidence gives the not-covered message; *(amended)* a count cited only as `[Q1]`, and a "none found" answer, are kept.
   - An `@llm` test answers the 7 sample questions on the seeded DB with ≥1 valid citation each.
+- *(Phase 3)* Status: done, sessions included (§7.4). The `@llm` tests pass with the local model; hosted models are untested until a key is set.
 
 **T26 · API** · C/D · deps T25
 - Implement §7.5 routes with FastAPI TestClient tests.
 - **Done when:** every route has a test; `/files` rejects `..`; `/ask` returns the full schema.
+- *(Phase 3)* Status: done except `/brief` (T27). `tests/api/test_api.py` covers every route, the 422/404/409/503 cases, sessions over HTTP, CORS and the ingest lock.
 
 **T27 · Build brief** · C · deps T24, T05
 - Implement `brief.py` and `/brief`.

@@ -1,23 +1,52 @@
-"""HTTP API. Only /health exists so far; the other routes are task T26."""
+"""HTTP API (plan.md §7.5). `atlas serve` runs it on 127.0.0.1:8010."""
 
 import logging
+from collections.abc import Awaitable, Callable
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from atlas.api import routes_ask, routes_data, routes_runs
+from atlas.llm.gateway import LLMUnavailable
 from atlas.store.db import writer_engine
 
 log = logging.getLogger(__name__)
 
 app = FastAPI(title="IntegrationAtlas")
+
+
+@app.middleware("http")
+async def unexpected_errors(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """A readable 500 that still passes through CORS, so the browser can show it."""
+    try:
+        return await call_next(request)
+    except Exception:
+        log.exception("%s %s failed", request.method, request.url.path)
+        return JSONResponse(status_code=500, content={"detail": "Internal error; see the log."})
+
+
+# Added last, so it is the outermost layer and every response gets its headers.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(LLMUnavailable)
+def model_unavailable(request: Request, e: LLMUnavailable) -> JSONResponse:
+    return JSONResponse(status_code=503, content={"detail": str(e), "run_id": e.run_id})
+
+
+app.include_router(routes_ask.router)
+app.include_router(routes_data.router)
+app.include_router(routes_runs.router)
 
 
 @app.get("/health")

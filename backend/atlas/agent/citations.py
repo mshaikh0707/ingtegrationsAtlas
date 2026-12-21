@@ -310,7 +310,6 @@ def number(
         elif e := evidence.get(int(marker[1:])):
             tail = "/".join(e.path.split("/")[-2:])
             label = backing.label(e.id)
-            local = f"/files/{e.source_id}/{quote(e.path)}#L{e.line_start}-L{e.line_end}"
             citations.append(
                 Citation(
                     id=n,
@@ -318,7 +317,7 @@ def number(
                     title=f"{label}: {tail}" if label else tail,
                     platform=platforms.get(e.source_id),
                     path=e.path,
-                    url=e.url or local,
+                    url=e.url or local_link(e.source_id, e.path, e.line_start, e.line_end),
                     line_start=e.line_start,
                     line_end=e.line_end,
                     quote=e.quote,
@@ -329,6 +328,11 @@ def number(
         position[marker] = n
     numbered = MARKER.sub(lambda m: f"[{position[m[1]]}]" if m[1] in position else "", answer)
     return numbered, citations
+
+
+def local_link(source_id: str, path: str, start: int, end: int) -> str:
+    """The API route that shows a stored file, for evidence without a public URL."""
+    return f"/files/{source_id}/{quote(path)}#L{start}-L{end}"
 
 
 def _query_summary(r: ToolResult) -> str:

@@ -73,9 +73,13 @@ def ingest_command(
     limit: int = typer.Option(None, help="Only the first N integrations of each source"),
 ) -> None:
     """Fetch the sources and store what is new or changed."""
-    from atlas.ingest.pipeline import ingest
+    from atlas.ingest.pipeline import IngestBusy, ingest
 
-    summary = ingest(source or None, reextract=reextract, limit=limit)
+    try:
+        summary = ingest(source or None, reextract=reextract, limit=limit)
+    except (IngestBusy, ValueError) as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1) from None
     for name, counts in summary.sources.items():
         typer.echo(f"{name}: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
     typer.echo(f"{summary.run_id}: " + ", ".join(f"{k} {v}" for k, v in summary.counts.items()))
@@ -139,8 +143,13 @@ def products_review(
 def ask_command(question: str) -> None:
     """Answer a question from the indexed integrations, with sources."""
     from atlas.agent.loop import ask
+    from atlas.llm.gateway import LLMUnavailable
 
-    result = ask(question)
+    try:
+        result = ask(question)
+    except LLMUnavailable as e:
+        typer.echo(f"{e} Details: run {e.run_id}, and the log above.", err=True)
+        raise typer.Exit(1) from None
     typer.echo(f"\n{result.answer}\n")
     for c in result.citations:
         if c.kind == "query":

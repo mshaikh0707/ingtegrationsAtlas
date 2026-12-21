@@ -7,12 +7,12 @@ import re
 from pydantic import BaseModel
 
 from atlas import trace
-from atlas.agent import citations, prompts
+from atlas.agent import citations, prompts, sessions
 from atlas.agent.citations import Backing, Citation
 from atlas.agent.tools import TOOL_SCHEMAS, Names, index_size, run_tool
 from atlas.config.loader import get_config
 from atlas.llm import gateway
-from atlas.llm.gateway import LLMOutputError, ToolCall
+from atlas.llm.gateway import LLMOutputError, LLMUnavailable, ToolCall
 from atlas.settings import get_settings
 from atlas.store.db import agent_engine
 
@@ -111,27 +111,38 @@ def _gather(
     return gateway.complete(role, messages).text or ""
 
 
-def ask(question: str) -> AskResult:
+def ask(question: str, session_id: str | None = None) -> AskResult:
+    """Answer one question. With `session_id`, the last turns of that session give context.
+
+    Raises LLMUnavailable, with the run id, when the model provider fails.
+    """
     cfg = get_config()
     role = get_settings().agent_role
-    with trace.run("ask", {"question": question, "role": role}) as run:
+    turns = sessions.history(session_id)
+    request = {"question": question, "role": role, "session_id": session_id}
+    with trace.run("ask", request) as run:
         with agent_engine().connect() as c:
             sizes = index_size(c)
             known = Names(c, cfg)
-            mentioned = known.mentioned(question)
+            mentioned = sessions.names_for(question, known.mentioned(question), turns)
         names = "; ".join(f"{kind}: {', '.join(v)}" for kind, v in mentioned.items())
         asks_fields = MAPPING.search(question) or "source_field" in mentioned
         mapping = bool(asks_fields and mentioned.get("product"))
         system = prompts.system_prompt(sizes, known.platforms, cfg.taxonomy)
-        messages = [
-            {"role": "system", "content": system},
+        messages = [{"role": "system", "content": system}]
+        for t in turns:
+            messages += [
+                {"role": "user", "content": t.question},
+                {"role": "assistant", "content": t.answer},
+            ]
+        messages.append(
             {
                 "role": "user",
                 "content": prompts.NAMED.format(question=question, names=names)
                 if names
                 else question,
-            },
-        ]
+            }
+        )
         backing = Backing(question=question)
         try:
             draft = _gather(role, messages, backing, names, mapping)
@@ -150,6 +161,9 @@ def ask(question: str) -> AskResult:
         except LLMOutputError as e:
             log.warning("the model gave no usable answer: %s", e)
             answer = ""
+        except LLMUnavailable as e:
+            e.run_id = run.id
+            raise
 
         source_platform = {p.id: p.platform for p in cfg.profiles.values()}
         if not citations.MARKER.search(answer):
@@ -161,4 +175,5 @@ def ask(question: str) -> AskResult:
         with agent_engine().connect() as c:
             answer, sources = citations.number(c, answer, backing, run.id, source_platform)
         run.counts = {"tools": len(backing.results), "citations": len(sources)}
+        sessions.remember(session_id, question, answer, mentioned)
         return AskResult(answer=answer, citations=sources, run_id=run.id, usage=run.usage())

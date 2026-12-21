@@ -3,7 +3,9 @@
 import logging
 import time
 from collections import Counter
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 
 from pydantic import BaseModel
 from sqlalchemy import text
@@ -24,6 +26,11 @@ from atlas.store.db import writer_engine
 log = logging.getLogger(__name__)
 
 WORKERS = 4
+LOCK_KEY = 7_316_020  # Postgres advisory lock held while an ingest runs
+
+
+class IngestBusy(Exception):
+    """Another ingest is running, in this process or another one."""
 
 
 class RunSummary(BaseModel):
@@ -140,9 +147,38 @@ def _ingest_source(
     return counts
 
 
+@contextmanager
+def _alone() -> Iterator[None]:
+    """Hold the ingest lock; ingest runs still marked running were left by a stopped process."""
+    with writer_engine().connect().execution_options(isolation_level="AUTOCOMMIT") as c:
+        if not c.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": LOCK_KEY}).scalar():
+            raise IngestBusy("Another ingest is running. Try again when it has finished.")
+        try:
+            stale = c.execute(
+                text(
+                    "UPDATE run SET status = 'failed', ended_at = now(), "
+                    "error = 'stopped before it finished' "
+                    "WHERE kind = 'ingest' AND status = 'running'"
+                )
+            ).rowcount
+            if stale:
+                log.warning("marked %d unfinished ingest runs as failed", stale)
+            yield
+        finally:
+            c.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": LOCK_KEY})
+
+
 def ingest(
-    source_ids: list[str] | None = None, *, reextract: bool = False, limit: int | None = None
+    source_ids: list[str] | None = None,
+    *,
+    reextract: bool = False,
+    limit: int | None = None,
+    on_start: Callable[[str], None] | None = None,
 ) -> RunSummary:
+    """Ingest the sources, or all of them. Raises IngestBusy if another ingest is running.
+
+    `on_start` gets the run id as soon as the run exists.
+    """
     cfg = get_config()
     unknown = set(source_ids or []) - cfg.profiles.keys()
     if unknown:
@@ -151,7 +187,9 @@ def ingest(
     total: Counter[str] = Counter(new=0, changed=0, skipped=0, failed=0, removed=0)
     sources: dict[str, dict] = {}
     request = {"source_ids": source_ids, "reextract": reextract, "limit": limit}
-    with trace.run("ingest", request) as run:
+    with _alone(), trace.run("ingest", request) as run:
+        if on_start:
+            on_start(run.id)
         for profile in profiles:
             started = time.perf_counter()
             try:

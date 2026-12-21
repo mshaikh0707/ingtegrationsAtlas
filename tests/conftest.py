@@ -56,3 +56,14 @@ def test_db(migrated, test_urls, monkeypatch):
     db.agent_engine().dispose()
     db.writer_engine.cache_clear()
     db.agent_engine.cache_clear()
+
+
+SEED = ROOT / "tests" / "fixtures" / "seed.sql"
+
+
+@pytest.fixture
+def seeded(test_db):
+    """test_db with three products on three platforms (tests/fixtures/seed.sql)."""
+    with test_db.writer_engine().begin() as c:
+        c.exec_driver_sql(SEED.read_text("utf-8"))
+    return test_db

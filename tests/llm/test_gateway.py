@@ -132,10 +132,12 @@ def test_retries_only_temporary_errors(gateway, provider):
     provider.replies = [limit, limit, reply("ok")]
     assert gateway.complete("agent", ASK).text == "ok"
 
-    provider.replies = [litellm.AuthenticationError("bad key", "fake", "m"), reply("ok")]
-    with pytest.raises(litellm.AuthenticationError):
+    provider.replies = [litellm.AuthenticationError("bad key xyz", "fake", "m"), reply("ok")]
+    with pytest.raises(gw.LLMUnavailable) as failed:
         gateway.complete("agent", ASK)
     assert len(provider.replies) == 1
+    assert "(AuthenticationError)" in str(failed.value) and "xyz" not in str(failed.value)
+    assert isinstance(failed.value.__cause__, litellm.AuthenticationError)
 
 
 @pytest.mark.db
