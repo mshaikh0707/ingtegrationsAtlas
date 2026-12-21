@@ -84,3 +84,21 @@ def not_covered(question: str, sizes: dict[str, int], searched: list[str]) -> st
         f"The indexed data does not answer this question: “{question}”\n\n"
         f"Indexed: {index_summary(sizes)}."
     )
+
+
+# --- build brief (brief.py) ----------------------------------------------------------------
+
+BRIEF_SYSTEM = """\
+You write the summary of a build brief for integration engineers. You get facts about what
+other platforms already implement for one product, each followed by its evidence id such as
+[E12]. Write 3 to 5 plain sentences: what the other platforms cover, what the target platform
+still lacks, and which APIs or field mappings the work can start from. End every sentence with
+the evidence ids that support it, copied exactly. Use no fact, number or name that is not in
+the list. Write no headings, lists or markdown."""
+
+BRIEF_USER = """\
+Product: {product}
+Target platform: {platform}
+
+Facts:
+{facts}"""

@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from atlas.api import (
     routes_ask,
+    routes_brief,
     routes_data,
     routes_integrations,
     routes_runs,
@@ -53,6 +54,7 @@ def model_unavailable(request: Request, e: LLMUnavailable) -> JSONResponse:
 
 
 app.include_router(routes_ask.router)
+app.include_router(routes_brief.router)
 app.include_router(routes_data.router)
 app.include_router(routes_integrations.router)
 app.include_router(routes_runs.router)

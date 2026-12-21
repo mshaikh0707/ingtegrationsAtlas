@@ -13,7 +13,7 @@ This is the build spec for coding agents and developers. Use it with:
 
 **Amended 21 Dec 2026** while building the first `atlas ask` and the mapping comparison, marked *(Phase 3)*, in §2, §3, §4.1, §4.2, §4.5, §5.1, §5.2, §6.3, §6.4, §6.10, §7.1, §7.2, §7.4, §7.5, §8, T24–T26 and T28–T30.
 
-**Amended 21 Dec 2026** while building deep parsing of chosen integrations, marked *(Phase 2)*, in §4.1, §4.5, §5.1, §6.5–§6.7, §6.10, §7.1, §7.5, §8 and T17–T19; and for the Settings page in §4.7, §7.5 and §8.
+**Amended 21 Dec 2026** while building deep parsing of chosen integrations, marked *(Phase 2)*, in §4.1, §4.5, §5.1, §6.5–§6.7, §6.10, §7.1, §7.5, §8 and T17–T19; and for the Settings page in §4.7, §7.5 and §8. On 22 Dec, for the build brief and the chat changes, in §7.4, §7.5, §8, T26, T27 and T31.
 
 If this plan and the HLD/LLD disagree on a contract (a model, table, tool or endpoint), **this plan wins**. Update the HLD/LLD afterwards.
 
@@ -1535,9 +1535,16 @@ Views available to `sql` (columns and meaning):
 - Makes one `agent`-role call (no tools) to write a summary that must cite the supplied evidence ids.
 - Returns the structured rows plus the summary.
 
+*(Phase 2)* As built (`agent/brief.py`, T27):
+- `build_brief(product, target_platform) -> Brief`; any spelling of either name resolves through `Names`. An unknown product raises NothingFound, an unknown platform ToolError. Traced as a run of kind `brief`.
+- It reads views only, through the agent connection: `v_integration`, `v_use_case`, `v_endpoint` (endpoints, their use cases by raw name within the integration, and error handling), `v_field_mapping`, `v_permission`, `v_licence` (requirements) and `v_priority`.
+- Use cases on the other platforms are grouped by type, then by action (or by name when there is no action). A row says whether the target already has it for this product (`on_target`) and whether the target has that type for any product (`usual`). Endpoints, mappings and permissions are capped at 60 each; `truncated` counts the rest. Mappings to a standard schema come first.
+- The summary: one `agent`-role call without tools gets at most 80 fact lines, each with its `[E…]` id. A sentence that cites no supplied id is dropped and unsupplied ids are removed. When nothing is left, or the model is unavailable (LLMUnavailable or LLMOutputError), the summary is written from the rows by rules (`summary_by: "rules"`, with `summary_note` saying why), so the brief never fails for want of a model.
+- Citations are numbered in order of first use: the summary first, then the rows. Each row carries `cite`, the number of its citation.
+
 ### 7.5 API (`api/schemas.py`)
 
-*(Phase 3)* As built. `/brief` comes with T27.
+*(Phase 3)* As built. *(Phase 2)* `/brief` added with T27.
 
 ```python
 class AskRequest(BaseModel):
@@ -1609,7 +1616,7 @@ class IngestStarted(BaseModel): run_id: str
 | Route | Body / params | Returns |
 |---|---|---|
 | `POST /ask` | AskRequest (JSON only) | AskResponse; 422 for a bad body; 503 `{detail, run_id}` when the model is unavailable |
-| `POST /brief` | BriefRequest | BriefResponse (T27) |
+| `POST /brief` | BriefRequest | `Brief` (below); 404 unknown product; 422 unknown platform or a bad body. Never 503: without a model the summary is written by rules |
 | `GET /coverage` | `?focus_only=true&category=` | CoverageResponse; 422 for an unknown category |
 | `GET /integrations` | `?q=&product=&platform=&category=&limit=100&offset=0` (limit 1–500; q at most 200 characters) | IntegrationList, by first product (else name), platform and name. `q` matches the name, a product, a product alias or an endpoint path, case ignored, `%` and `_` literal. `total` counts every match. 422 for an unknown category |
 | `GET /integrations/{id}` | — | IntegrationDetail; 404 |
@@ -1645,6 +1652,11 @@ class AskResponse(BaseModel): answer: str; citations: list[Citation]; run_id: st
 
 class BriefRequest(BaseModel): product: str; platform: str
 class BriefResponse(BaseModel): summary: str; sections: dict[str, list[dict]]; citations: list[Citation]; run_id: str
+# (Phase 2) As built, BriefResponse is agent.brief.Brief: product, platform, exists, on_target, other_platforms,
+# categories, summary, summary_by ("model" | "rules"), summary_note, sections (type -> UseCaseRow: use_case, type,
+# action, category, on_target, usual, platforms, endpoints, licence, licence_cite, priority), endpoints, mappings,
+# error_handling, permissions, truncated, stats {other_platforms, use_cases, to_build, sources}, citations, run_id, usage.
+# BriefRequest: product 1-200 characters, platform 1-100.
 
 class CoverageCell(BaseModel): product: str; platform: str; category: str | None; integrations: int; use_cases: int
 class CoverageResponse(BaseModel): platforms: list[str]; products: list[str]; cells: list[CoverageCell]; totals: dict
@@ -1681,16 +1693,16 @@ CORS allows `http://localhost:5173`.
 The API base URL comes from `VITE_API_URL` (default `http://localhost:8010`). There is no state library beyond TanStack Query; sessions use a `session_id` in `localStorage`.
 
 *(Phase 4)* As built (`frontend/src/`), following the IntegrationAtlas UI mockup artifact and built from shadcn/ui components (Radix base, `components/ui/`, `components.json`):
-- Shell (`App.tsx`, `components/app-sidebar.tsx`): a collapsible sidebar (shadcn `Sidebar`, `collapsible="icon"`: it folds to icons with tooltips, opens as a sheet on small screens, toggles with Ctrl+B) grouped Explore (Ask, Integrations, Coverage) and Operate (Runs, Sources, *(Phase 2)* Deep parse, Settings), with an index card (platforms indexed, integrations, last ingest) in its footer. The header has the trigger, the page title and subtitle, *(Phase 2)* the search (`components/command-palette.tsx`: Ctrl K or `/` opens it; pages, integrations matching `GET /integrations?q=`, example questions and "Ask …", which opens `/?q=`), the light or dark toggle, and the API status. Pages for Chronology, Priorities and Licensing from the mockup are added when their routes or tools exist.
+- Shell (`App.tsx`, `components/app-sidebar.tsx`): a collapsible sidebar (shadcn `Sidebar`, `collapsible="icon"`: it folds to icons with tooltips, opens as a sheet on small screens, toggles with Ctrl+B) grouped Explore (Ask, Integrations, Coverage, *(Phase 2)* Build brief) and Operate (Runs, Sources, *(Phase 2)* Deep parse, Settings), with an index card (platforms indexed, integrations, last ingest) in its footer. The header has the trigger, the page title and subtitle, *(Phase 2)* the search (`components/command-palette.tsx`: Ctrl K or `/` opens it; pages, integrations matching `GET /integrations?q=`, example questions and "Ask …", which opens `/?q=`), the light or dark toggle, and the API status. Pages for Chronology, Priorities and Licensing from the mockup are added when their routes or tools exist.
 - Evidence panel (`components/evidence.tsx`): one right-hand `Sheet` opened by any citation chip, source row or run-step evidence id: platform or source, file, the quoted lines with their numbers, "Open the source" (the public URL, or the `/files` copy) and "Copy path". A query citation shows the tool result and links its run.
-- `pages/Chat.tsx`: when empty, the 6 examples and a line from `/stats`. A question shows a spinner with elapsed seconds, then the answer with chips, a Sources list, "Why this answer", "API response" (the JSON in a dialog), "Copy", and tokens, cost and time. Suggestions of unasked examples sit above the input. A 503 shows the API's message and links its run. "New chat" makes a new `session_id`. The conversation (turns, the question being answered, the unsent draft) lives in `components/chat-store.tsx` above the routes, so moving to another page keeps the question going and its answer lands there; the sidebar's Ask entry shows a spinner while it is answered and a dot for an answer not seen yet. Turns are also kept in `sessionStorage`; one still open when the browser page was reloaded is marked interrupted. `/?q=...` asks that question once.
+- `pages/Chat.tsx`: when empty, the 6 examples and a line from `/stats`. A question shows a card with a spinner, elapsed seconds and the steps an answer goes through, then the answer with chips, a Sources list, "Why this answer", "API response" (the JSON in a dialog), "Copy", and tokens, cost and time. *(Phase 2)* No suggestions above the input; nothing in the chat scrolls sideways (answer tables, code and long paths wrap). A 503 shows the API's message and links its run. "New chat" makes a new `session_id`. The conversation (turns, the question being answered, the unsent draft) lives in `components/chat-store.tsx` above the routes, so moving to another page keeps the question going and its answer lands there; the sidebar's Ask entry shows a spinner while it is answered and a dot for an answer not seen yet. Turns are also kept in `sessionStorage`; one still open when the browser page was reloaded is marked interrupted. `/?q=...` asks that question once.
 - `pages/Coverage.tsx`: stat cards (integrations with per-category counts, platforms indexed of configured, products and focus products, field mappings per platform), integrations by platform, coverage gaps (focus products with SIEM and no SOAR anywhere), and the products-by-platform matrix: use cases per cell tinted by platform colour, a categories column, product search, focus or all products (all shows 200 at a time), "With" and "Without" category filters and a "SIEM but no SOAR" shortcut. A platform not indexed yet is marked so, not shown as a gap. A cell opens a sheet listing its integrations from `GET /integrations`, each linking to its detail on the Integrations page, with "Ask about <product> on <platform>". `PriorityList` waits for the `priorities` tool (T24).
 - `pages/Integrations.tsx` (`/integrations`): stat cards (integrations, products, API endpoints, field mappings), a search box (product, other name or API path; it waits 250 ms after typing), platform tabs and category tabs, kept in the address as `?q=&platform=&category=`. A table by product then platform: use cases with their categories, endpoints, mappings, retry (Unknown until code is read), version, and whether the code or only the listing was read; 100 rows at a time with "Show more". A row, or `?open=<id>`, opens a sheet from `GET /integrations/{id}` with "Open the source", "Ask about it" and tabs: Overview (platform, products, other names, version, publisher, source, use cases), Endpoints, Mappings (the first 500) and Errors (error handling and permissions). Each fact has an evidence button that opens the evidence panel; values the extractor recorded as unknown are not shown.
 - `pages/Runs.tsx`, `pages/RunDetail.tsx`: stat cards (questions asked, tokens, cost, median answer time), All / Ask / Ingest tabs and a table of the last 500 runs, refreshing while one runs. The detail has the question or input with totals, per-source counts for an ingest, and the trace: LLM and tool calls in time order as collapsible steps (prompt and response; arguments, error and evidence ids that open the evidence panel).
 - `pages/Sources.tsx` (`/sources`): the last ingest (counts, time, "View trace"), or the one running with its elapsed time, refreshed every 3 s until it ends. A card per source: platform, location, id, fetch mode, ref, categories, integrations, commit (or repos, packages, pages), last ingest, and a note when it has nothing to read, its profile changed or its last ingest failed. "Profile" opens a sheet with the profile's facts, its last ingest counts and the file. "Run ingest" (or "Ingest this") opens a dialog to pick sources and "Read every integration again", then calls `POST /ingest`. "Add source" builds a starting profile from a form (id, platform, categories, fetch mode, location, unit folder, manifest name and version keys), or from a configured one, and checks it with `POST /sources/check`; it is copied into the repository by hand.
 - *(Phase 2)* `pages/DeepParse.tsx` (`/parse`, "Deep parse" under Operate): "Choose integrations": a platform, then a product of that platform (from `GET /coverage?focus_only=false`, with counts, or every product), then a checklist from `GET /integrations` (up to 500, filter by name; chosen ones are ticked and locked) and "Add N integrations" (`POST /selection`). "Chosen for deep parsing": the model in use (for an offline model, how to answer it and how many requests wait), a row per chosen integration with its state (Not parsed yet, Parsed, Waiting for an answer, Failed with the error in a tooltip), what was found and remove, then "Parse chosen now" (`POST /ingest {selected_only: true}`) with "Parse again even if nothing changed" and a link to the run. It refreshes every 3 s while an ingest runs.
 - *(Phase 2)* `pages/Settings.tsx` (`/settings`), following the mockup: provider cards in two groups (direct and local; Claude through a cloud account) with their fields (secrets as password inputs showing "Saved, ends in …"), status (Not set up, Set up, Connected, Filled in, Not working, Removed on save), "Test connection" or "Check fields" and "Remove". "Which roles run": presets (All hosted, All local, Local parsing with hosted chat, This session parses) and the chat and deep-parsing role choices, with a warning when a role in use has no provider set up. "Model per role": a model picker per role grouped by provider (a provider not set up cannot be chosen; "Other model id" takes any string), tools or output, and price. "Embeddings and limits" and "Preview" (`PUT /settings` with `dry_run`, 300 ms after a change; an invalid change is shown and blocks Save). "Discard" and "Save settings".
-- Brief page: with T31.
+- *(Phase 2)* `pages/Brief.tsx` (`/brief`, "Build brief" under Explore), following the mockup: product (from `GET /coverage`, "missing on N") and target platform ("exists" or "not built") pickers and "Generate brief"; the choice is kept in the address as `?product=&platform=`, and the result is cached for an hour, so it survives other pages. While it runs, the steps and elapsed seconds. The result: title with "Integration exists" or "Not built yet" and categories; stat cards (other platforms, use cases that fit, still to build, sources cited); the summary with chips and, when rules wrote it, why; "Why this brief", "API response", "Copy as Markdown", "Open product", and tokens, cost and time. Then a card per use-case type (use case with "Already in <platform>", already on with chips, API to call, licence, priority), a note on types the target has for no product, the endpoints, field mappings to reuse (12, then "Show all"), error handling seen elsewhere, permissions and the citations. Empty Coverage cells on indexed platforms, and the Coverage cell sheet, link to the brief.
 - Look: *(Phase 2, updated mockup)* purple primary with teal success, the purple-to-teal brand gradient on the logo (`.brand`), chart colours for categories (SOAR purple, SIEM teal, Observability amber), one colour per platform in `components/platform.tsx`, Plus Jakarta Sans with Geist Mono. Light by default; the header toggle switches to dark and is kept in `localStorage` (`ia-theme`), applied in `index.html` before the first paint.
 
 ---
@@ -1848,11 +1860,12 @@ Work in order within a stream. "Deps" must be done first. Every task ends with `
 **T26 · API** · C/D · deps T25
 - Implement §7.5 routes with FastAPI TestClient tests.
 - **Done when:** every route has a test; `/files` rejects `..`; `/ask` returns the full schema.
-- *(Phase 3)* Status: done except `/brief` (T27). `tests/api/test_api.py` covers every route, the 422/404/409/503 cases, sessions over HTTP, CORS and the ingest lock.
+- *(Phase 3)* Status: done; *(Phase 2)* `/brief` added with T27. `tests/api/test_api.py` covers every route, the 422/404/409/503 cases, sessions over HTTP, CORS and the ingest lock.
 
 **T27 · Build brief** · C · deps T24, T05
 - Implement `brief.py` and `/brief`.
 - **Done when:** on the seeded DB, a brief for a product missing on one platform lists the other platforms' use cases and endpoints, with citations only from supplied evidence.
+- *(Phase 2)* Status: done. `tests/api/test_api.py` covers a brief for Okta on a platform without it, use cases the target already has, the rules summary when the model cites nothing or is unavailable, and 404/422.
 
 ### Phase 4: front end (Mon 21 – Wed 23 Dec)
 
@@ -1870,6 +1883,7 @@ Work in order within a stream. "Deps" must be done first. Every task ends with `
 
 **T31 · Build brief page** · D · deps T27
 - **Done when:** choosing a product and platform shows the brief with citations.
+- *(Phase 2)* Status: done; checked in a browser against the real API (Okta on Datadog: 26 use cases, 90 sources).
 
 ### Phase 5: evaluation and delivery (Tue 22 – Thu 24 Dec)
 

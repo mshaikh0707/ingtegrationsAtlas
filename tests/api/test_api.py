@@ -439,3 +439,62 @@ def test_a_selected_ingest_needs_a_selection(client, monkeypatch):
     client.post("/selection", json={"integration_ids": [6]})
     r = client.post("/ingest", json={"selected_only": True})
     assert (r.status_code, r.json()) == (202, {"run_id": "run_selected"})
+
+
+# --- POST /brief -----------------------------------------------------------------------------
+
+
+def test_a_brief_lists_the_other_platforms_use_cases_and_endpoints(client, model):
+    model.replies = [
+        "Okta logs are read on Elastic [E14]. It also runs scans [E99]. Nothing backs this."
+    ]
+    r = client.post("/brief", json={"product": "okta", "platform": "datadog"})
+    assert r.status_code == 200
+    b = r.json()
+    assert (b["product"], b["platform"], b["exists"]) == ("Okta", "Datadog", False)
+    assert b["other_platforms"] == ["Elastic", "Microsoft Sentinel", "Splunk SOAR"]
+    # Only the sentence with a supplied id is kept, renumbered from 1.
+    assert b["summary"] == "Okta logs are read on Elastic [1]." and b["summary_by"] == "model"
+    rows = {r["use_case"]: r for rs in b["sections"].values() for r in rs}
+    assert set(b["sections"]) == {"log_ingestion", "incident_response"}
+    assert {"system", "sso logs", "disable user"} <= set(rows)
+    assert not any(r["on_target"] for r in rows.values())
+    assert [(e["method"], e["path"]) for e in b["endpoints"]] == [("GET", "/api/v1/logs")]
+    assert b["stats"] == {"other_platforms": 3, "use_cases": 3, "to_build": 3, "sources": 14}
+    # Every cited number points at a citation, and every citation at supplied evidence.
+    ids = {c["id"]: c["evidence_id"] for c in b["citations"]}
+    assert ids[1] == 14 and sorted(ids) == list(range(1, len(ids) + 1))
+    assert all(e["cite"] in ids for e in b["endpoints"] + b["mappings"])
+    assert 99 not in ids.values()
+    # Only the facts were sent, each with its id.
+    assert "[E17]" in model.sent[0][1]["content"]
+    [run] = client.get("/runs", params={"kind": "brief"}).json()
+    assert run["id"] == b["run_id"] and run["status"] == "ok"
+
+
+def test_a_brief_marks_use_cases_the_target_already_has(client, model):
+    model.replies = ["Nothing cited."]
+    b = client.post("/brief", json={"product": "CrowdStrike", "platform": "Splunk SOAR"}).json()
+    assert b["exists"] and [x["integration"] for x in b["on_target"]] == ["CrowdStrike OAuth"]
+    [row] = [r for r in b["sections"]["incident_response"] if r["action"] == "isolate_host"]
+    assert row["on_target"] and row["platforms"][0]["platform"] == "Microsoft Sentinel"
+    # The model cited nothing it was given, so the rows wrote the summary.
+    assert b["summary_by"] == "rules" and b["summary_note"]
+    assert b["summary"].startswith("CrowdStrike Falcon has 2 use cases on Elastic [")
+
+
+def test_a_brief_without_a_model_still_returns_the_rows(client, model):
+    model.replies = [LLMUnavailable("no provider")]
+    r = client.post("/brief", json={"product": "Cloudflare", "platform": "Microsoft Sentinel"})
+    assert r.status_code == 200
+    b = r.json()
+    assert b["summary_by"] == "rules" and "no provider" in b["summary_note"]
+    assert b["stats"]["use_cases"] == 1 and "[1]" in b["summary"]
+
+
+def test_a_brief_needs_a_known_product_and_platform(client):
+    r = client.post("/brief", json={"product": "Nope Corp", "platform": "Elastic"})
+    assert r.status_code == 404
+    r = client.post("/brief", json={"product": "Okta", "platform": "Nowhere"})
+    assert r.status_code == 422 and "Platforms:" in r.json()["detail"]
+    assert client.post("/brief", json={"product": "", "platform": "Elastic"}).status_code == 422

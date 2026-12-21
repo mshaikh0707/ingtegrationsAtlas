@@ -12,6 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Chat } from "@/pages/Chat";
+import { Brief } from "@/pages/Brief";
 import { Coverage } from "@/pages/Coverage";
 import { DeepParse } from "@/pages/DeepParse";
 import { Integrations } from "@/pages/Integrations";
@@ -78,6 +79,7 @@ export function App() {
                   <Route path="/" element={<Chat />} />
                   <Route path="/integrations" element={<Integrations />} />
                   <Route path="/coverage" element={<Coverage />} />
+                  <Route path="/brief" element={<Brief />} />
                   <Route path="/runs" element={<Runs />} />
                   <Route path="/sources" element={<Sources />} />
                   <Route path="/parse" element={<DeepParse />} />

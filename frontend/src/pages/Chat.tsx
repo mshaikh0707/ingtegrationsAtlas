@@ -22,6 +22,13 @@ export const EXAMPLES = [
   "What API endpoints does the Elastic SentinelOne integration call?",
 ];
 
+// What happens while a question is answered, shown until the answer arrives.
+const WORK = [
+  "Finding the products and platforms the question names",
+  "Querying the index with the agent's tools",
+  "Checking each claim against the rows it cites",
+];
+
 /** The answer as plain text with its sources listed, for pasting elsewhere. */
 function plainText(a: AskResponse): string {
   const sources = a.citations.map((c) => `[${c.id}] ${c.kind === "query" ? `run ${a.run_id}` : c.url}`);
@@ -45,9 +52,19 @@ function Waiting({ since }: { since: number }) {
   return (
     <div className="flex gap-3" role="status">
       <Avatar />
-      <div className="flex items-center gap-2 pt-1.5 text-sm text-muted-foreground">
-        <LoaderCircle className="size-4 text-primary motion-safe:animate-spin" />
-        Searching the index and writing a cited answer… {Math.floor((now - since) / 1000)} s
+      <div className="min-w-0 flex-1 rounded-xl border bg-card px-4 py-3 text-sm">
+        <div className="flex items-center gap-2 font-medium">
+          <LoaderCircle className="size-4 text-primary motion-safe:animate-spin" />
+          Working on a cited answer… {Math.floor((now - since) / 1000)} s
+        </div>
+        <ol className="mt-2 space-y-1 text-muted-foreground">
+          {WORK.map((s) => (
+            <li key={s} className="flex gap-2">
+              <span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary/60" />
+              {s}
+            </li>
+          ))}
+        </ol>
       </div>
     </div>
   );
@@ -220,11 +237,10 @@ export function Chat() {
   }
 
   const empty = turns.length === 0;
-  const unasked = EXAMPLES.filter((q) => !turns.some((t) => t.question === q));
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-6">
           {empty ? (
             <Welcome onAsk={submit} />
@@ -232,7 +248,7 @@ export function Chat() {
             turns.map((turn) => (
               <div key={turn.id} className="space-y-6">
                 <div className="flex justify-end">
-                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-[15px] leading-6 text-primary-foreground">
+                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-[15px] leading-6 whitespace-pre-wrap text-primary-foreground [overflow-wrap:anywhere]">
                     {turn.question}
                   </div>
                 </div>
@@ -266,21 +282,6 @@ export function Chat() {
 
       <div className="shrink-0 border-t bg-background p-3 md:p-4">
         <div className="mx-auto max-w-3xl space-y-2">
-          {!empty && unasked.length > 0 && (
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {unasked.map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  disabled={pending}
-                  onClick={() => submit(q)}
-                  className="shrink-0 rounded-full border bg-background px-3 py-1.5 text-xs hover:bg-accent disabled:opacity-50"
-                >
-                  {q}
-                </button>
-              ))}
-            </div>
-          )}
           <form onSubmit={onSubmit} className="rounded-xl border bg-card shadow-sm focus-within:ring-2 focus-within:ring-ring">
             <label htmlFor="question" className="sr-only">
               Question

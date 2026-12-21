@@ -152,6 +152,8 @@
 /* Answers: the model's markdown. */
 .answer {
   line-height: 1.75;
+  min-width: 0;
+  overflow-wrap: anywhere; /* long paths, URLs and field names wrap instead of scrolling */
 }
 .answer > * + * {
   margin-top: 0.75rem;
@@ -181,12 +183,22 @@
   border-radius: 0.25rem;
   padding: 0.1rem 0.3rem;
 }
+.answer pre {
+  white-space: pre-wrap;
+  background: var(--muted);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+}
+.answer pre code {
+  padding: 0;
+}
 .answer strong {
   font-weight: 600;
 }
+/* Tables fit the column: cells wrap rather than the answer scrolling sideways. */
 .answer table {
-  display: block;
-  overflow-x: auto;
+  width: 100%;
+  table-layout: auto;
   border-collapse: collapse;
   font-size: 0.875rem;
   line-height: 1.5;
@@ -198,7 +210,6 @@
   font-size: 0.75rem;
   font-weight: 500;
   color: var(--muted-foreground);
-  white-space: nowrap;
   border-bottom: 1px solid var(--border);
 }
 .answer td {

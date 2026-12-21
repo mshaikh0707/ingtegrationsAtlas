@@ -306,3 +306,44 @@ export type SettingsChange = {
   dry_run?: boolean;
 };
 export type SettingsSaved = { saved: boolean; changed: string[]; models_yaml: string; env_preview: string };
+
+// POST /brief (plan.md §7.4, §7.5). `cite` is the number of a citation in `citations`.
+export type BriefPlatform = { platform: string; integration: string; cite: number | null };
+export type BriefEndpoint = BriefPlatform & { method: string | null; path: string; auth: string | null };
+export type BriefUseCase = {
+  use_case: string;
+  type: string;
+  action: string | null;
+  category: Category | null;
+  on_target: boolean;
+  usual: boolean;
+  platforms: BriefPlatform[];
+  endpoints: BriefEndpoint[];
+  licence: string | null;
+  licence_cite: number | null;
+  priority: string | null;
+};
+export type BriefMapping = BriefPlatform & { source_field: string; target_field: string; target_schema: string };
+export type BriefErrorHandling = BriefPlatform & { has_retry: boolean | null; backoff: string | null; handles_429: boolean | null };
+export type BriefPermission = BriefPlatform & { scope_or_role: string };
+export type BriefResponse = {
+  product: string;
+  platform: string;
+  exists: boolean;
+  on_target: BriefPlatform[];
+  other_platforms: string[];
+  categories: Category[];
+  summary: string;
+  summary_by: "model" | "rules";
+  summary_note: string | null;
+  sections: Record<string, BriefUseCase[]>;
+  endpoints: BriefEndpoint[];
+  mappings: BriefMapping[];
+  error_handling: BriefErrorHandling[];
+  permissions: BriefPermission[];
+  truncated: Record<string, number>;
+  stats: { other_platforms: number; use_cases: number; to_build: number; sources: number };
+  citations: Citation[];
+  run_id: string;
+  usage: Usage;
+};

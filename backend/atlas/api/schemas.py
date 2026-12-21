@@ -26,6 +26,11 @@ class AskResponse(BaseModel):
     usage: Usage
 
 
+class BriefRequest(BaseModel):
+    product: str = Field(min_length=1, max_length=200)
+    platform: str = Field(min_length=1, max_length=100)
+
+
 class CoverageCell(BaseModel):
     product: str
     platform: str

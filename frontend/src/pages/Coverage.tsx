@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, Boxes, ExternalLink, Layers, MessageSquare, Package, Search } from "lucide-react";
+import { ArrowLeftRight, Boxes, ExternalLink, FileText, Layers, MessageSquare, Package, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getJson, sourceHref } from "@/api/client";
@@ -101,12 +101,20 @@ function IntegrationsSheet({ picked, onClose }: { picked: Picked | null; onClose
                   )}
                 </Card>
               ))}
-              <Button asChild className="mt-2">
+              <div className="mt-2 flex flex-wrap gap-2">
+              <Button asChild variant={rows.data?.total ? "default" : "outline"}>
                 <Link to={`/?q=${encodeURIComponent(`What does ${picked.product} do on ${picked.platform}, and which version?`)}`}>
                   <MessageSquare />
                   Ask about {picked.product} on {shortName(picked.platform)}
                 </Link>
               </Button>
+              <Button asChild variant={rows.data?.total ? "outline" : "default"}>
+                <Link to={`/brief?${new URLSearchParams({ product: picked.product, platform: picked.platform })}`}>
+                  <FileText />
+                  Build brief
+                </Link>
+              </Button>
+              </div>
             </div>
           </>
         )}
@@ -379,6 +387,16 @@ export function Coverage() {
                                   >
                                     {n}
                                   </button>
+                                ) : totals[platform] ? (
+                                  <Link
+                                    to={`/brief?${new URLSearchParams({ product, platform })}`}
+                                    className="group inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                                    aria-label={`None. Build a brief for ${product} on ${platform}`}
+                                    title={`None yet. Build a brief for ${product} on ${platform}`}
+                                  >
+                                    <span className="group-hover:hidden group-focus-visible:hidden">·</span>
+                                    <Plus className="hidden size-4 group-hover:block group-focus-visible:block" />
+                                  </Link>
                                 ) : (
                                   <span className="text-muted-foreground" aria-label="none">
                                     ·

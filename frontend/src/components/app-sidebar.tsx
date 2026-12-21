@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Boxes, Database, CircleAlert, CircleCheck, Compass, LayoutGrid, LoaderCircle, type LucideIcon, MessageSquare, ScanSearch, Settings as SettingsIcon } from "lucide-react";
+import { Activity, Boxes, Database, CircleAlert, CircleCheck, Compass, FileText, LayoutGrid, LoaderCircle, type LucideIcon, MessageSquare, ScanSearch, Settings as SettingsIcon } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { getJson } from "@/api/client";
 import type { Stats } from "@/api/types";
@@ -30,6 +30,7 @@ export const GROUPS: { label: string; places: Place[] }[] = [
       { to: "/", label: "Ask", icon: MessageSquare, about: "Cited answers from indexed integration files" },
       { to: "/integrations", label: "Integrations", icon: Boxes, about: "Every indexed integration and what it implements" },
       { to: "/coverage", label: "Coverage", icon: LayoutGrid, about: "What is indexed, by product, platform and category" },
+      { to: "/brief", label: "Build brief", icon: FileText, about: "What a new integration should cover, from other platforms" },
     ],
   },
   {
