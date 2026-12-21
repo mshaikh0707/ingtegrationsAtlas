@@ -42,6 +42,18 @@ class CoverageResponse(BaseModel):
     totals: dict[str, int]  # indexed integrations per platform; 0 when not indexed yet
 
 
+class IntegrationRow(BaseModel):
+    integration_id: int
+    name: str
+    platform: str
+    version: str | None
+    layer: str
+    url: str  # the integration at the indexed commit, else its evidence, else the stored file
+    categories: list[str]  # SIEM, SOAR or Observability, from its use cases
+    use_cases: int
+    evidence_id: int
+
+
 class RunSummary(BaseModel):
     id: str
     kind: str

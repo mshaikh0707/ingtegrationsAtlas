@@ -1,1 +1,107 @@
 @import "tailwindcss";
+@import "@fontsource-variable/atkinson-hyperlegible-next";
+
+/* Survey-chart palette: map paper, ink, contour blue for focus and the active place,
+   magenta only for citations, ochre only for gaps. Category fills follow a map legend. */
+@theme {
+  --font-sans: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-paper: #e9eeec;
+  --color-sheet: #f7f9f8;
+  --color-ink: #1d2a31;
+  --color-muted: #55656d;
+  --color-rule: #c9d3d0;
+  --color-contour: #2c6e8a;
+  --color-mark: #a3326a;
+  --color-gap: #b8891a;
+  --color-siem: #3a6ea5;
+  --color-soar: #2f8a78;
+  --color-obs: #7a8f4e;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
+  a {
+    text-decoration: underline;
+    text-decoration-color: var(--color-rule);
+    text-underline-offset: 3px;
+  }
+  a:hover {
+    text-decoration-color: currentColor;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-contour);
+    outline-offset: 2px;
+  }
+  code {
+    font-size: 0.9em;
+    background: var(--color-paper);
+    padding: 0 0.25em;
+    border-radius: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Answers: tables and lists from the model's markdown. */
+.answer p + p,
+.answer p + ul,
+.answer ul + p,
+.answer table,
+.answer p + ol {
+  margin-top: 0.75rem;
+}
+.answer ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.answer ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+.answer li + li {
+  margin-top: 0.2rem;
+}
+.answer table {
+  border-collapse: collapse;
+  font-size: 0.925rem;
+  display: block;
+  overflow-x: auto;
+}
+.answer th,
+.answer td {
+  border-bottom: 1px solid var(--color-rule);
+  padding: 0.35rem 0.75rem 0.35rem 0;
+  text-align: left;
+  vertical-align: top;
+}
+.answer th {
+  font-weight: 600;
+}
+.answer strong {
+  font-weight: 650;
+}
+
+/* The one moment of motion: a contour line drawn while the index is searched. */
+@keyframes survey {
+  from {
+    stroke-dashoffset: 120;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.survey path {
+  stroke-dasharray: 60 60;
+  animation: survey 1.6s linear infinite;
+}

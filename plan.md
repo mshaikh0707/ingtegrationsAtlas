@@ -11,7 +11,7 @@ This is the build spec for coding agents and developers. Use it with:
 
 **Amended again 20 Dec 2026** while building Phase 1, marked *(Phase 1)*, in §3, §4.1–§4.4, §5.1, §5.2, §6.1–§6.5, §6.9, §6.10, T08 and T15.
 
-**Amended 21 Dec 2026** while building the first `atlas ask` and the mapping comparison, marked *(Phase 3)*, in §2, §3, §4.1, §4.2, §4.5, §5.1, §5.2, §6.3, §6.4, §6.10, §7.1, §7.2, §7.4, §7.5, T24, T25 and T26.
+**Amended 21 Dec 2026** while building the first `atlas ask` and the mapping comparison, marked *(Phase 3)*, in §2, §3, §4.1, §4.2, §4.5, §5.1, §5.2, §6.3, §6.4, §6.10, §7.1, §7.2, §7.4, §7.5, §8, T24–T26 and T28–T30.
 
 If this plan and the HLD/LLD disagree on a contract (a model, table, tool or endpoint), **this plan wins**. Update the HLD/LLD afterwards.
 
@@ -1509,6 +1509,7 @@ class IngestStarted(BaseModel): run_id: str
 | `POST /ask` | AskRequest (JSON only) | AskResponse; 422 for a bad body; 503 `{detail, run_id}` when the model is unavailable |
 | `POST /brief` | BriefRequest | BriefResponse (T27) |
 | `GET /coverage` | `?focus_only=true&category=` | CoverageResponse; 422 for an unknown category |
+| `GET /integrations` | `?product=` (required) `&platform=` | list[IntegrationRow] `{integration_id, name, platform, version, layer, url, categories, use_cases, evidence_id}`, by platform and name, at most 500. `url` is the integration's link, else its evidence link, else its `/files` link. For the coverage cell click (T29) |
 | `GET /runs` | `?kind=&limit=50` (1–500) | list[RunSummary], newest first |
 | `GET /runs/{id}` | — | RunDetail; 404 |
 | `GET /stats` | — | StatsResponse; by_category lists every taxonomy category, 0 included |
@@ -1567,6 +1568,13 @@ CORS allows `http://localhost:5173`.
 | Build brief | `/brief` | `POST /brief` | Product and platform pickers, brief sections, citations |
 
 The API base URL comes from `VITE_API_URL` (default `http://localhost:8010`). There is no state library beyond TanStack Query; sessions use a `session_id` in `localStorage`.
+
+*(Phase 4)* As built (`frontend/src/`):
+- `pages/Chat.tsx`: the 6 examples and a one-line index summary from `/stats` when empty. A question shows a wait with elapsed seconds, then the answer with `CitationChip`s (filled for a source, outlined for a query result, opening in a new tab), a `CitationList`, "Why this answer", and time, tokens and cost. A 503 shows the API's message and links its run. "Start a new conversation" makes a new `session_id`. Turns are kept in `sessionStorage`; one still open when the page was left is marked interrupted. `/?q=...` asks that question once.
+- `pages/Coverage.tsx`: `CoverageMatrix` rows are products (focus or all; all shows 200 at a time with a name filter) and columns every configured platform; a platform not indexed yet is shaded and labelled so, not shown as a gap. A cell holds one legend square per category with its integration count. `GapFilter` is "With <category>" and "Without <category>" over all platforms, plus a "SIEM but no SOAR" shortcut. A cell click lists its integrations from `GET /integrations` and links "Ask about <product> on <platform>". `PriorityList` waits for the `priorities` tool (T24).
+- `pages/Runs.tsx`, `pages/RunDetail.tsx`: the list has kind filter, status, tokens in and out, cost and time, refreshing while a run is running. The detail has the run's counts and error, then LLM calls and tool calls merged in time order as numbered steps: a call shows its reply or the tools it asked for, with the prompt collapsible; a query shows its args, rows, error and the evidence rows with links.
+- Brief page: with T31.
+- Look: survey-chart colours (`index.css` `@theme`): magenta only for citations, ochre only for gaps, one legend colour per category; Atkinson Hyperlegible Next, self-hosted.
 
 ---
 
@@ -1730,12 +1738,15 @@ Work in order within a stream. "Deps" must be done first. Every task ends with `
 
 **T28 · Chat page** · D · deps T26 (mock until ready)
 - **Done when:** asking shows a loading state, then the answer with chips; a chip opens the citation URL in a new tab; "Why this answer" navigates to the run.
+- *(Phase 4)* Status: done; checked in a browser against the real API.
 
 **T29 · Coverage page** · D · deps T26
 - **Done when:** the matrix renders from `/coverage`; the gap filter "SIEM but no SOAR" shows only matching products; a cell click lists its integrations.
+- *(Phase 4)* Status: done, without `PriorityList` (needs the `priorities` tool).
 
 **T30 · Runs pages** · D · deps T26
 - **Done when:** the list shows tokens, cost and latency; the detail shows LLM calls (prompt collapsible) and tool calls with evidence in order.
+- *(Phase 4)* Status: done.
 
 **T31 · Build brief page** · D · deps T27
 - **Done when:** choosing a product and platform shows the brief with citations.

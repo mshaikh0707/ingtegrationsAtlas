@@ -245,3 +245,21 @@ def test_an_ingest_left_running_is_marked_failed(seeded):
     with seeded.writer_engine().connect() as c:
         row = c.execute(text("SELECT status, error FROM run WHERE id = 'run_dead'")).one()
     assert tuple(row) == ("failed", "stopped before it finished")
+
+
+def test_integrations_behind_a_cell(client):
+    rows = client.get("/integrations", params={"product": "Okta"}).json()
+    assert [(r["platform"], r["name"]) for r in rows] == [
+        ("Elastic", "Okta"),
+        ("Microsoft Sentinel", "Okta Single Sign-On"),
+        ("Splunk SOAR", "Okta"),
+    ]
+    assert rows[0]["categories"] == ["SIEM"] and rows[0]["use_cases"] == 1
+    assert rows[0]["url"] == "https://example.com/file10#L10" and rows[0]["version"] == "3.1.0"
+    falcon = client.get(
+        "/integrations", params={"product": "CrowdStrike Falcon", "platform": "Splunk SOAR"}
+    )
+    [oauth] = falcon.json()
+    assert oauth["url"] == "/files/splunk_soar/unit/file31.yml#L31-L31"  # no url: the stored file
+    assert client.get("/integrations", params={"product": "Nope"}).json() == []
+    assert client.get("/integrations").status_code == 422
