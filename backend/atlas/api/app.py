@@ -15,6 +15,7 @@ from atlas.api import (
     routes_integrations,
     routes_runs,
     routes_selection,
+    routes_settings,
     routes_sources,
 )
 from atlas.llm.gateway import LLMUnavailable
@@ -56,6 +57,7 @@ app.include_router(routes_data.router)
 app.include_router(routes_integrations.router)
 app.include_router(routes_runs.router)
 app.include_router(routes_selection.router)
+app.include_router(routes_settings.router)
 app.include_router(routes_sources.router)
 
 

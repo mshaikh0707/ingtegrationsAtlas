@@ -18,6 +18,7 @@ from atlas.config.models import (
     ModelsConfig,
     PriorityConfig,
     ProductsConfig,
+    ProvidersConfig,
     ScalarField,
     SourceProfile,
     TaxonomyConfig,
@@ -38,6 +39,7 @@ class Config(BaseModel):
     taxonomy: TaxonomyConfig
     models: ModelsConfig
     priority: PriorityConfig
+    providers: ProvidersConfig
     licensing: dict[str, list[DocUrl]]
     views: dict[str, ViewDoc]
     schemas: dict[str, frozenset[str]]  # schema -> its official field names
@@ -130,6 +132,11 @@ def load_all(config_dir: Path) -> Config:
     taxonomy = single("taxonomy.yaml", TaxonomyConfig)
     models = single("models.yaml", ModelsConfig)
     priority = single("priority.yaml", PriorityConfig)
+    providers = (
+        single("providers.yaml", ProvidersConfig)
+        if (config_dir / "providers.yaml").exists()
+        else ProvidersConfig()
+    )
 
     licensing: dict[str, list[DocUrl]] = {}
     raw_licensing = attempt(lambda: _read(config_dir / "licensing_sources.yaml")) or {}
@@ -173,6 +180,7 @@ def load_all(config_dir: Path) -> Config:
         taxonomy=taxonomy,
         models=models,
         priority=priority,
+        providers=providers,
         licensing=licensing,
         views=views,
         schemas=schemas,

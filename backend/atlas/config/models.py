@@ -228,6 +228,45 @@ class ModelsConfig(BaseModel):
     limits: Limits = Limits()
 
 
+ENV_NAME = r"^[A-Z][A-Z0-9_]{1,63}$"
+
+
+class ProviderField(BaseModel):
+    env: str = Field(pattern=ENV_NAME)  # the .env variable it is stored in
+    label: str
+    secret: bool = False  # never sent back; only its last 4 characters are shown
+    required: bool = True
+    placeholder: str = ""
+    default: str | None = None
+
+
+class ProviderTest(BaseModel):
+    """One GET that shows the values work without spending tokens. {ENV} is replaced."""
+
+    url: str
+    headers: dict[str, str] = {}
+    list_models: dict[str, str] | None = None  # {path, key, prefix}: models found become choices
+
+
+class ProviderModel(BaseModel):
+    id: str
+    label: str
+
+
+class Provider(BaseModel):
+    name: str
+    group: Literal["direct", "local", "cloud"]
+    about: str = ""
+    note: str = ""
+    fields: list[ProviderField] = []
+    test: ProviderTest | None = None
+    models: list[ProviderModel] = []
+
+
+class ProvidersConfig(BaseModel):
+    providers: dict[str, Provider] = {}
+
+
 class PriorityConfig(BaseModel):
     weights: dict[Literal["coverage", "maturity", "licence", "depth"], float]
     licence_access: dict[str, float]

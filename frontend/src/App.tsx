@@ -15,6 +15,7 @@ import { DeepParse } from "@/pages/DeepParse";
 import { Integrations } from "@/pages/Integrations";
 import { RunDetail } from "@/pages/RunDetail";
 import { Runs } from "@/pages/Runs";
+import { Settings } from "@/pages/Settings";
 import { Sources } from "@/pages/Sources";
 
 function ApiStatus() {
@@ -76,6 +77,7 @@ export function App() {
                   <Route path="/runs" element={<Runs />} />
                   <Route path="/sources" element={<Sources />} />
                   <Route path="/parse" element={<DeepParse />} />
+                  <Route path="/settings" element={<Settings />} />
                   <Route path="/runs/:id" element={<RunDetail />} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>

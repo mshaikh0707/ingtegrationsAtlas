@@ -269,3 +269,83 @@ class SelectionRequest(BaseModel):
 class SelectionChange(BaseModel):
     added: int
     unknown: list[int]  # ids not in the index
+
+
+class SettingsField(BaseModel):
+    env: str
+    label: str
+    secret: bool
+    required: bool
+    placeholder: str
+    is_set: bool
+    value: str | None  # None for a secret: it is never sent back
+    last4: str | None  # a secret's last 4 characters, when it is long enough to show them
+
+
+class SettingsModel(BaseModel):
+    id: str
+    label: str
+
+
+class SettingsProvider(BaseModel):
+    id: str
+    name: str
+    group: Literal["direct", "local", "cloud"]
+    about: str
+    note: str
+    fields: list[SettingsField]
+    configured: bool  # every required field has a value
+    testable: bool  # a test makes a real request; otherwise it only checks the fields
+    models: list[SettingsModel]  # with any found by its test (local models)
+
+
+class SettingsRole(BaseModel):
+    role: str
+    about: str
+    family: Literal["agent", "extract"] | None  # one of these is in use, chosen in .env
+    in_use: bool
+    model: str
+    provider: str | None
+    tool_mode: str
+    output: str
+    price_input: float | None  # USD per million tokens; None: not in the price table
+    price_output: float | None
+
+
+class SettingsResponse(BaseModel):
+    providers: list[SettingsProvider]
+    roles: list[SettingsRole]
+    agent_role: str
+    agent_roles: list[str]
+    extract_role: str
+    extract_roles: list[str]
+    limits: dict[str, int]
+    embeddings: str
+
+
+class ProviderTestRequest(BaseModel):
+    provider: str
+    values: dict[str, str] = {}  # unsaved values to try; saved ones are used for the rest
+
+
+class ProviderTestResult(BaseModel):
+    ok: bool
+    checked: Literal["request", "fields"]
+    message: str
+    models: list[SettingsModel] = []
+
+
+class SettingsChange(BaseModel):
+    roles: dict[str, str] = {}  # role -> model id
+    limits: dict[str, int] = {}
+    env: dict[str, str | None] = {}  # provider values to set; None removes one
+    agent_role: str | None = None
+    extract_role: str | None = None
+    dry_run: bool = False
+
+
+class SettingsSaved(BaseModel):
+    saved: bool
+    changed: list[str]  # what differs from the files now
+    models_yaml: str  # the whole file as it would be written
+    env_preview: str  # only the lines Settings manages, secrets masked

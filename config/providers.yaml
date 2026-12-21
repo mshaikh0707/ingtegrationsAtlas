@@ -1,0 +1,87 @@
+# LLM providers the Settings page can set up (plan.md section 4.7).
+# Values are written to .env on the server, never to this file. Model ids are LiteLLM strings.
+# `test` is one GET that proves the values work without using tokens; {ENV_NAME} is replaced.
+providers:
+  anthropic:
+    name: Anthropic
+    group: direct
+    about: Hosted, API key
+    fields:
+      - {env: ANTHROPIC_API_KEY, label: API key, secret: true, placeholder: sk-ant-…}
+    test:
+      url: https://api.anthropic.com/v1/models
+      headers: {x-api-key: "{ANTHROPIC_API_KEY}", anthropic-version: "2023-06-01"}
+    models:
+      - {id: anthropic/claude-sonnet-5-5, label: Claude Sonnet 5.5}
+      - {id: anthropic/claude-haiku-5-5, label: Claude Haiku 5.5}
+      - {id: anthropic/claude-opus-5-5, label: Claude Opus 5.5}
+
+  openai:
+    name: OpenAI
+    group: direct
+    about: Hosted, API key
+    fields:
+      - {env: OPENAI_API_KEY, label: API key, secret: true, placeholder: sk-…}
+    test:
+      url: https://api.openai.com/v1/models
+      headers: {Authorization: "Bearer {OPENAI_API_KEY}"}
+    models:
+      - {id: openai/gpt-4o-mini, label: GPT-4o mini}
+
+  ollama:
+    name: Ollama
+    group: local
+    about: Runs on this machine, no key
+    fields:
+      - {env: OLLAMA_API_BASE, label: Base URL, placeholder: "http://localhost:11434", default: "http://localhost:11434"}
+    test:
+      url: "{OLLAMA_API_BASE}/api/tags"
+      list_models: {path: models, key: name, prefix: ollama_chat/}   # the pulled models become choices
+    models: []
+
+  session:
+    name: This Claude session
+    group: local
+    about: Answers written in a Claude session; never calls out
+    note: Parsing saves each request in data/llm_outbox. Answer it in the session and run `atlas extract answers`.
+    fields: []
+    models:
+      - {id: session/claude-code, label: Claude Code session (offline)}
+
+  bedrock:
+    name: Amazon Bedrock
+    group: cloud
+    about: Claude billed through AWS
+    note: Or leave the keys empty and use an IAM role on the server.
+    fields:
+      - {env: AWS_ACCESS_KEY_ID, label: Access key id, secret: true, required: false, placeholder: AKIA…}
+      - {env: AWS_SECRET_ACCESS_KEY, label: Secret access key, secret: true, required: false}
+      - {env: AWS_REGION_NAME, label: Region, placeholder: us-east-1}
+    models:
+      - {id: bedrock/us.anthropic.claude-sonnet-5-5, label: Claude Sonnet 5.5 on Bedrock}
+      - {id: bedrock/us.anthropic.claude-haiku-5-5, label: Claude Haiku 5.5 on Bedrock}
+
+  vertex:
+    name: Google Cloud Vertex AI
+    group: cloud
+    about: Claude billed through Google Cloud
+    note: The service account file is a path on the server, not its contents.
+    fields:
+      - {env: VERTEXAI_PROJECT, label: Project id, placeholder: my-project}
+      - {env: VERTEXAI_LOCATION, label: Location, placeholder: us-east5}
+      - {env: GOOGLE_APPLICATION_CREDENTIALS, label: Service account file, placeholder: /secrets/vertex-sa.json}
+    models:
+      - {id: vertex_ai/claude-sonnet-5-5, label: Claude Sonnet 5.5 on Vertex AI}
+      - {id: vertex_ai/claude-haiku-5-5, label: Claude Haiku 5.5 on Vertex AI}
+
+  foundry:
+    name: Microsoft Foundry
+    group: cloud
+    about: Claude billed through Azure
+    note: Uses the deployment names from your Foundry project.
+    fields:
+      - {env: AZURE_AI_API_BASE, label: Endpoint, placeholder: "https://<resource>.services.ai.azure.com"}
+      - {env: AZURE_AI_API_KEY, label: API key, secret: true}
+    models:
+      - {id: azure_ai/claude-sonnet-5-5, label: Claude Sonnet 5.5 on Foundry}
+      - {id: azure_ai/claude-haiku-5-5, label: Claude Haiku 5.5 on Foundry}

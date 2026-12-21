@@ -251,3 +251,58 @@ export type SelectionResponse = {
 };
 
 export type SelectionChange = { added: number; unknown: number[] };
+
+export type SettingsField = {
+  env: string;
+  label: string;
+  secret: boolean;
+  required: boolean;
+  placeholder: string;
+  is_set: boolean;
+  value: string | null;
+  last4: string | null;
+};
+export type SettingsModel = { id: string; label: string };
+export type SettingsProvider = {
+  id: string;
+  name: string;
+  group: "direct" | "local" | "cloud";
+  about: string;
+  note: string;
+  fields: SettingsField[];
+  configured: boolean;
+  testable: boolean;
+  models: SettingsModel[];
+};
+export type SettingsRole = {
+  role: string;
+  about: string;
+  family: "agent" | "extract" | null;
+  in_use: boolean;
+  model: string;
+  provider: string | null;
+  tool_mode: string;
+  output: string;
+  price_input: number | null;
+  price_output: number | null;
+};
+export type SettingsResponse = {
+  providers: SettingsProvider[];
+  roles: SettingsRole[];
+  agent_role: string;
+  agent_roles: string[];
+  extract_role: string;
+  extract_roles: string[];
+  limits: Record<string, number>;
+  embeddings: string;
+};
+export type ProviderTestResult = { ok: boolean; checked: "request" | "fields"; message: string; models: SettingsModel[] };
+export type SettingsChange = {
+  roles: Record<string, string>;
+  limits: Record<string, number>;
+  env: Record<string, string | null>;
+  agent_role?: string;
+  extract_role?: string;
+  dry_run?: boolean;
+};
+export type SettingsSaved = { saved: boolean; changed: string[]; models_yaml: string; env_preview: string };

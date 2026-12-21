@@ -233,7 +233,10 @@ function ModelNote({ s }: { s: SelectionResponse }) {
   if (!s.offline)
     return (
       <p className="text-sm text-muted-foreground">
-        Parsed by <span className="font-medium text-foreground">{s.extract_model}</span>.
+        Parsed by <span className="font-medium text-foreground">{s.extract_model}</span>.{" "}
+        <Link to="/settings" className="underline underline-offset-4">
+          Change in Settings
+        </Link>
       </p>
     );
   return (
@@ -245,7 +248,10 @@ function ModelNote({ s }: { s: SelectionResponse }) {
       <AlertDescription>
         <p>
           This model does not run on its own. Parsing saves each request in <code>data/llm_outbox</code>; answer them in the Claude session,
-          run <code>atlas extract answers</code>, then parse again to store what was found.
+          run <code>atlas extract answers</code>, then parse again to store what was found.{" "}
+          <Link to="/settings" className="underline underline-offset-4">
+            Change the model in Settings
+          </Link>
         </p>
       </AlertDescription>
     </Alert>

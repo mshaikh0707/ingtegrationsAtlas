@@ -13,7 +13,7 @@ This is the build spec for coding agents and developers. Use it with:
 
 **Amended 21 Dec 2026** while building the first `atlas ask` and the mapping comparison, marked *(Phase 3)*, in §2, §3, §4.1, §4.2, §4.5, §5.1, §5.2, §6.3, §6.4, §6.10, §7.1, §7.2, §7.4, §7.5, §8, T24–T26 and T28–T30.
 
-**Amended 21 Dec 2026** while building deep parsing of chosen integrations, marked *(Phase 2)*, in §4.1, §4.5, §5.1, §6.5–§6.7, §6.10, §7.1, §7.5, §8 and T17–T19.
+**Amended 21 Dec 2026** while building deep parsing of chosen integrations, marked *(Phase 2)*, in §4.1, §4.5, §5.1, §6.5–§6.7, §6.10, §7.1, §7.5, §8 and T17–T19; and for the Settings page in §4.7, §7.5 and §8.
 
 If this plan and the HLD/LLD disagree on a contract (a model, table, tool or endpoint), **this plan wins**. Update the HLD/LLD afterwards.
 
@@ -524,6 +524,29 @@ CrowdStrike Falcon:
 `views.yaml` holds one description per view and column. Its exact text is written in T03, from §5.2.
 
 ---
+
+### 4.7 `config/providers.yaml` *(Phase 2, Settings page)*
+
+The LLM providers the Settings page sets up. Values go to `.env` on the server, never into this file. Optional: without it the page lists no providers.
+
+```python
+class ProviderField(BaseModel):
+    env: str                 # the .env variable, [A-Z][A-Z0-9_]{1,63}
+    label: str; secret: bool = False; required: bool = True
+    placeholder: str = ""; default: str | None = None
+class ProviderTest(BaseModel):   # one GET that uses no tokens; {ENV} in url and headers is replaced
+    url: str; headers: dict[str, str] = {}
+    list_models: dict[str, str] | None = None   # {path, key, prefix}: models found become choices
+class Provider(BaseModel):
+    name: str; group: Literal["direct", "local", "cloud"]; about: str = ""; note: str = ""
+    fields: list[ProviderField] = []; test: ProviderTest | None = None
+    models: list[ProviderModel] = []             # {id: LiteLLM string, label}
+class ProvidersConfig(BaseModel): providers: dict[str, Provider] = {}
+```
+
+Configured: anthropic and openai (key, tested with their model list endpoint), ollama (base URL, tested with `/api/tags`, which also lists the pulled models), session (no fields), and bedrock, vertex and foundry (fields only; the first model call checks them). Provider names live here, not in `backend/` (rule 1).
+
+`config/edit.py` changes the files in place: a role's `model:` on its one-line entry, the `limits:` line, a placeholder price line for a model with no price, and `KEY=value` lines in `.env`. Comments and every other line are kept. The new models.yaml is validated before it is written; writes go through a temporary file.
 
 ## 5. Database contract
 
@@ -1597,6 +1620,9 @@ class IngestStarted(BaseModel): run_id: str
 | `GET /sources` | — | SourcesResponse, by id. `running` is an ingest in progress |
 | `POST /sources/check` | `{profile}`: one profile's YAML, at most 50,000 characters | ProfileCheck: the profile model, `check_profile` and an id of 2–41 lowercase letters, digits or `_`. YAML anchors and aliases are refused. Nothing is saved: a new source is a file added to `config/sources/`, then the API is restarted |
 | `POST /ingest` | IngestRequest (*(Phase 2)* `selected_only: bool = false`) | 202 IngestStarted, once the run row exists; 422 for an unknown source, or `selected_only` with nothing chosen; 409 when another ingest is running; 504 if it has not started within 60 s |
+| *(Phase 2)* `GET /settings` | — | SettingsResponse: providers (fields with `is_set`; a secret's value is never sent, only `last4` when it has 12+ characters; `configured`, `testable`, models including local ones found within 1.5 s), roles (model, provider, `in_use`, tool mode, output, price per 1M tokens or null), `agent_role` and `extract_role` with their choices, limits, embeddings |
+| *(Phase 2)* `POST /settings/test` | `{provider, values?}`: unsaved values to try | ProviderTestResult `{ok, checked: request or fields, message, models}`. One GET with an 8 s timeout and no redirects; the message names only the host and status or error type. 404 for an unknown provider, 422 for a field it does not have. Nothing is saved |
+| *(Phase 2)* `PUT /settings` | SettingsChange `{roles, limits, env, agent_role?, extract_role?, dry_run}`; `env` values set a provider field, null empties it | SettingsSaved `{saved, changed, models_yaml, env_preview}`. Writes models.yaml and .env, sets `os.environ` and clears the config and settings caches, so the next run uses it without a restart. `env_preview` shows only managed lines, secrets masked. 422 for an unknown role or limit, a limit out of range (tool calls 1–50, rows 5–500, tool characters 1,000–100,000, extraction characters 2,000–200,000), a bad model id, a variable Settings does not manage, a multi-line value or a role choice not allowed |
 | *(Phase 2)* `GET /selection` | — | SelectionResponse: the extraction role and model, `offline`, `waiting_answers` (outbox requests with no answer), the running ingest, and a SelectionRow per chosen unit (integration id or null, name, platform, products, layer, counts of use cases, endpoints and mappings, `status`: queued, parsed, waiting or failed, `last_error`, `last_counts`) |
 | *(Phase 2)* `POST /selection` | `{integration_ids}` (1–500) | SelectionChange `{added, unknown}`; ones already chosen are kept; 404 when none is known |
 | *(Phase 2)* `DELETE /selection/{source_id}/{unit_key:path}` | — | 204; 404 when not chosen. What its deep parses found stays stored |
@@ -1655,7 +1681,7 @@ CORS allows `http://localhost:5173`.
 The API base URL comes from `VITE_API_URL` (default `http://localhost:8010`). There is no state library beyond TanStack Query; sessions use a `session_id` in `localStorage`.
 
 *(Phase 4)* As built (`frontend/src/`), following the IntegrationAtlas UI mockup artifact and built from shadcn/ui components (Radix base, `components/ui/`, `components.json`):
-- Shell (`App.tsx`, `components/app-sidebar.tsx`): a collapsible sidebar (shadcn `Sidebar`, `collapsible="icon"`: it folds to icons with tooltips, opens as a sheet on small screens, toggles with Ctrl+B) grouped Explore (Ask, Integrations, Coverage) and Operate (Runs, Sources, *(Phase 2)* Deep parse), with an index card (platforms indexed, integrations, last ingest) in its footer. The header has the trigger, the page title and subtitle, and the API status. Pages for Chronology, Priorities and Licensing from the mockup are added when their routes or tools exist.
+- Shell (`App.tsx`, `components/app-sidebar.tsx`): a collapsible sidebar (shadcn `Sidebar`, `collapsible="icon"`: it folds to icons with tooltips, opens as a sheet on small screens, toggles with Ctrl+B) grouped Explore (Ask, Integrations, Coverage) and Operate (Runs, Sources, *(Phase 2)* Deep parse, Settings), with an index card (platforms indexed, integrations, last ingest) in its footer. The header has the trigger, the page title and subtitle, and the API status. Pages for Chronology, Priorities and Licensing from the mockup are added when their routes or tools exist.
 - Evidence panel (`components/evidence.tsx`): one right-hand `Sheet` opened by any citation chip, source row or run-step evidence id: platform or source, file, the quoted lines with their numbers, "Open the source" (the public URL, or the `/files` copy) and "Copy path". A query citation shows the tool result and links its run.
 - `pages/Chat.tsx`: when empty, the 6 examples and a line from `/stats`. A question shows a spinner with elapsed seconds, then the answer with chips, a Sources list, "Why this answer", "API response" (the JSON in a dialog), "Copy", and tokens, cost and time. Suggestions of unasked examples sit above the input. A 503 shows the API's message and links its run. "New chat" makes a new `session_id`. The conversation (turns, the question being answered, the unsent draft) lives in `components/chat-store.tsx` above the routes, so moving to another page keeps the question going and its answer lands there; the sidebar's Ask entry shows a spinner while it is answered and a dot for an answer not seen yet. Turns are also kept in `sessionStorage`; one still open when the browser page was reloaded is marked interrupted. `/?q=...` asks that question once.
 - `pages/Coverage.tsx`: stat cards (integrations with per-category counts, platforms indexed of configured, products and focus products, field mappings per platform), integrations by platform, coverage gaps (focus products with SIEM and no SOAR anywhere), and the products-by-platform matrix: use cases per cell tinted by platform colour, a categories column, product search, focus or all products (all shows 200 at a time), "With" and "Without" category filters and a "SIEM but no SOAR" shortcut. A platform not indexed yet is marked so, not shown as a gap. A cell opens a sheet listing its integrations from `GET /integrations`, each linking to its detail on the Integrations page, with "Ask about <product> on <platform>". `PriorityList` waits for the `priorities` tool (T24).
@@ -1663,6 +1689,7 @@ The API base URL comes from `VITE_API_URL` (default `http://localhost:8010`). Th
 - `pages/Runs.tsx`, `pages/RunDetail.tsx`: stat cards (questions asked, tokens, cost, median answer time), All / Ask / Ingest tabs and a table of the last 500 runs, refreshing while one runs. The detail has the question or input with totals, per-source counts for an ingest, and the trace: LLM and tool calls in time order as collapsible steps (prompt and response; arguments, error and evidence ids that open the evidence panel).
 - `pages/Sources.tsx` (`/sources`): the last ingest (counts, time, "View trace"), or the one running with its elapsed time, refreshed every 3 s until it ends. A card per source: platform, location, id, fetch mode, ref, categories, integrations, commit (or repos, packages, pages), last ingest, and a note when it has nothing to read, its profile changed or its last ingest failed. "Profile" opens a sheet with the profile's facts, its last ingest counts and the file. "Run ingest" (or "Ingest this") opens a dialog to pick sources and "Read every integration again", then calls `POST /ingest`. "Add source" builds a starting profile from a form (id, platform, categories, fetch mode, location, unit folder, manifest name and version keys), or from a configured one, and checks it with `POST /sources/check`; it is copied into the repository by hand.
 - *(Phase 2)* `pages/DeepParse.tsx` (`/parse`, "Deep parse" under Operate): "Choose integrations": a platform, then a product of that platform (from `GET /coverage?focus_only=false`, with counts, or every product), then a checklist from `GET /integrations` (up to 500, filter by name; chosen ones are ticked and locked) and "Add N integrations" (`POST /selection`). "Chosen for deep parsing": the model in use (for an offline model, how to answer it and how many requests wait), a row per chosen integration with its state (Not parsed yet, Parsed, Waiting for an answer, Failed with the error in a tooltip), what was found and remove, then "Parse chosen now" (`POST /ingest {selected_only: true}`) with "Parse again even if nothing changed" and a link to the run. It refreshes every 3 s while an ingest runs.
+- *(Phase 2)* `pages/Settings.tsx` (`/settings`), following the mockup: provider cards in two groups (direct and local; Claude through a cloud account) with their fields (secrets as password inputs showing "Saved, ends in …"), status (Not set up, Set up, Connected, Filled in, Not working, Removed on save), "Test connection" or "Check fields" and "Remove". "Which roles run": presets (All hosted, All local, Local parsing with hosted chat, This session parses) and the chat and deep-parsing role choices, with a warning when a role in use has no provider set up. "Model per role": a model picker per role grouped by provider (a provider not set up cannot be chosen; "Other model id" takes any string), tools or output, and price. "Embeddings and limits" and "Preview" (`PUT /settings` with `dry_run`, 300 ms after a change; an invalid change is shown and blocks Save). "Discard" and "Save settings".
 - Brief page: with T31.
 - Look: the mockup's palette (blue primary, success and warning, chart colours for categories, one colour per platform in `components/platform.tsx`), Geist and Geist Mono, light or dark from the system setting.
 

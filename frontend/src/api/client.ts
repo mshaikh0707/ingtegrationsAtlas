@@ -62,3 +62,7 @@ export async function deleteJson(path: string): Promise<void> {
   const body = await res.json().catch(() => null);
   throw new ApiError(typeof body?.detail === "string" ? body.detail : `${path} returned ${res.status}.`, res.status);
 }
+
+export function putJson<T>(path: string, body: unknown): Promise<T> {
+  return send<T>(path, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
