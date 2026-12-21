@@ -1,12 +1,16 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { ArrowUp, Braces, ChevronRight, Compass, Copy, FileSearch, LoaderCircle, Plus, ScanSearch, TriangleAlert } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ApiError, getJson, postJson } from "../api/client";
-import type { AskResponse, Stats } from "../api/types";
-import { AnswerMarkdown } from "../components/AnswerMarkdown";
-import { CitationList } from "../components/CitationList";
-import { Surveying } from "../components/Surveying";
-import { count, dollars, listed, seconds } from "../format";
+import { ApiError, getJson, postJson } from "@/api/client";
+import type { AskResponse, Stats } from "@/api/types";
+import { AnswerMarkdown } from "@/components/AnswerMarkdown";
+import { fromCitation, lines, useOpenSource } from "@/components/evidence";
+import { PlatformChip } from "@/components/platform";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { count, dollars, plural, seconds } from "@/format";
 
 const EXAMPLES = [
   "How many integrations exist for Okta?",
@@ -40,33 +44,160 @@ function savedTurns(): Turn[] {
   }
 }
 
-function IndexSummary() {
-  const stats = useQuery({ queryKey: ["stats"], queryFn: () => getJson<Stats>("/stats") });
-  if (!stats.data) return null;
-  const s = stats.data;
-  const indexed = s.platforms.filter((p) => s.by_platform[p]);
-  const missing = s.platforms.filter((p) => !s.by_platform[p]);
+/** The answer as plain text with its sources listed, for pasting elsewhere. */
+function plainText(a: AskResponse): string {
+  const sources = a.citations.map((c) => `[${c.id}] ${c.kind === "query" ? `run ${a.run_id}` : c.url}`);
+  return `${a.answer}\n\nSources:\n${sources.join("\n")}`;
+}
+
+function Avatar() {
   return (
-    <p className="max-w-[62ch] text-muted">
-      The index holds {count(s.integrations)} integrations for {count(s.products)} products on{" "}
-      {listed(indexed)}.{" "}
-      {missing.length > 0 && `${listed(missing)} ${missing.length === 1 ? "is" : "are"} not indexed yet. `}
-      Every answer cites the files it came from.
-    </p>
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-full border bg-background">
+      <Compass className="size-4 text-primary" />
+    </span>
   );
 }
 
-function Pending({ since }: { since: number }) {
+function Waiting({ since }: { since: number }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
   return (
-    <div className="flex items-center gap-3 text-muted" role="status">
-      <Surveying />
-      Searching the index… {Math.floor((now - since) / 1000)} s
+    <div className="flex gap-3" role="status">
+      <Avatar />
+      <div className="flex items-center gap-2 pt-1.5 text-sm text-muted-foreground">
+        <LoaderCircle className="size-4 text-primary motion-safe:animate-spin" />
+        Searching the index and writing a cited answer… {Math.floor((now - since) / 1000)} s
+      </div>
     </div>
+  );
+}
+
+function Sources({ answer }: { answer: AskResponse }) {
+  const open = useOpenSource();
+  if (answer.citations.length === 0) return null;
+  return (
+    <div className="rounded-lg border">
+      <div className="flex items-center gap-2 border-b px-3 py-2 text-xs font-medium text-muted-foreground">
+        <FileSearch className="size-3.5" />
+        Sources ({answer.citations.length})
+      </div>
+      <ul className="divide-y">
+        {answer.citations.map((c) => (
+          <li key={c.id}>
+            <button
+              type="button"
+              onClick={() => open(fromCitation(c))}
+              className="flex w-full items-start gap-3 px-3 py-2 text-left hover:bg-muted/50"
+            >
+              <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded border bg-muted font-mono text-xs">
+                {c.id}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-2 text-xs font-medium">
+                  {c.kind === "query" ? "Query result" : c.platform ? <PlatformChip platform={c.platform} short /> : null}
+                  <span className="text-muted-foreground">
+                    {c.kind === "query" ? "what the tools returned" : lines(fromCitation(c))}
+                  </span>
+                </span>
+                <span className="block truncate font-mono text-xs text-muted-foreground">
+                  {c.kind === "query" ? c.quote.split("\n")[0] : c.path}
+                </span>
+              </span>
+              <ChevronRight className="mt-1 size-4 text-muted-foreground" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Answer({ answer }: { answer: AskResponse }) {
+  const [json, setJson] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const u = answer.usage;
+  return (
+    <div className="flex gap-3">
+      <Avatar />
+      <div className="min-w-0 flex-1 space-y-3 text-[15px]">
+        <AnswerMarkdown text={answer.answer} citations={answer.citations} />
+        <Sources answer={answer} />
+        <div className="flex flex-wrap items-center gap-1">
+          <Button variant="ghost" size="sm" asChild>
+            <Link to={`/runs/${answer.run_id}`}>
+              <ScanSearch />
+              Why this answer
+            </Link>
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setJson(true)}>
+            <Braces />
+            API response
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              navigator.clipboard?.writeText(plainText(answer));
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            }}
+          >
+            <Copy />
+            {copied ? "Copied" : "Copy"}
+          </Button>
+          <span className="ml-auto text-xs text-muted-foreground">
+            {count(u.input_tokens + u.output_tokens)} tokens, {dollars(u.cost_usd)}, {seconds(u.latency_ms)}
+          </span>
+        </div>
+      </div>
+      <Dialog open={json} onOpenChange={setJson}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>POST /ask</DialogTitle>
+            <DialogDescription>The same answer as API clients receive it.</DialogDescription>
+          </DialogHeader>
+          <pre className="max-h-[60vh] overflow-auto rounded-lg bg-muted p-4 font-mono text-xs leading-5">
+            {JSON.stringify(answer, null, 2)}
+          </pre>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function Welcome({ onAsk }: { onAsk: (q: string) => void }) {
+  const stats = useQuery({ queryKey: ["stats"], queryFn: () => getJson<Stats>("/stats") });
+  const s = stats.data;
+  const indexed = s ? s.platforms.filter((p) => s.by_platform[p]).length : 0;
+  return (
+    <>
+      <div className="py-6 text-center md:py-12">
+        <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+          <Compass className="size-6" />
+        </span>
+        <h2 className="text-2xl font-semibold tracking-tight">Ask about any indexed integration</h2>
+        <p className="mx-auto mt-2 max-w-md text-muted-foreground">
+          {s
+            ? `${count(s.integrations)} integrations across ${plural(indexed, "platform")}. Every answer links to the file and lines it came from.`
+            : "Every answer links to the file and lines it came from."}
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {EXAMPLES.map((q) => (
+          <button
+            key={q}
+            type="button"
+            onClick={() => onAsk(q)}
+            className="rounded-xl border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent"
+          >
+            <span className="text-sm leading-snug font-medium">{q}</span>
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -129,103 +260,102 @@ export function Chat() {
     setTurns([]);
   }
 
+  const empty = turns.length === 0;
+  const unasked = EXAMPLES.filter((q) => !turns.some((t) => t.question === q));
+
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-3.5rem)] max-w-3xl flex-col px-4 sm:px-6">
-      <div className="flex-1 py-8">
-        {turns.length === 0 ? (
-          <section className="space-y-6">
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-              Which integrations exist, and where does each fact come from?
-            </h1>
-            <IndexSummary />
-            <div>
-              <h2 className="text-sm text-muted">Try a question</h2>
-              <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-                {EXAMPLES.map((q) => (
-                  <li key={q}>
-                    <button
-                      type="button"
-                      onClick={() => submit(q)}
-                      className="w-full rounded-md border border-rule bg-sheet px-3 py-2 text-left hover:border-contour"
-                    >
-                      {q}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </section>
-        ) : (
-          <ol className="space-y-8">
-            {turns.map((turn, i) => (
-              <li key={i} className="space-y-3">
-                <p className="text-lg font-semibold">{turn.question}</p>
+    <div className="flex h-full flex-col">
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-6">
+          {empty ? (
+            <Welcome onAsk={submit} />
+          ) : (
+            turns.map((turn, i) => (
+              <div key={i} className="space-y-6">
+                <div className="flex justify-end">
+                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-[15px] leading-6 text-primary-foreground">
+                    {turn.question}
+                  </div>
+                </div>
                 {turn.answer ? (
-                  <article className="rounded-md border border-rule bg-sheet p-4 sm:p-5">
-                    <AnswerMarkdown text={turn.answer.answer} citations={turn.answer.citations} />
-                    <CitationList citations={turn.answer.citations} />
-                    <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-                      <Link to={`/runs/${turn.answer.run_id}`} className="text-contour">
-                        Why this answer
-                      </Link>
-                      <span>
-                        {seconds(turn.answer.usage.latency_ms)},{" "}
-                        {count(turn.answer.usage.input_tokens + turn.answer.usage.output_tokens)} tokens,{" "}
-                        {dollars(turn.answer.usage.cost_usd)}
-                      </span>
-                    </p>
-                  </article>
+                  <Answer answer={turn.answer} />
                 ) : turn.error ? (
-                  <div className="rounded-md border border-gap bg-sheet p-4" role="alert">
-                    <p>{turn.error.message}</p>
-                    {turn.error.runId && (
-                      <Link to={`/runs/${turn.error.runId}`} className="mt-2 inline-block text-sm text-contour">
-                        See what happened in this run
-                      </Link>
-                    )}
+                  <div className="flex gap-3">
+                    <Avatar />
+                    <Alert variant="destructive" className="flex-1">
+                      <TriangleAlert />
+                      <AlertTitle>No answer</AlertTitle>
+                      <AlertDescription>
+                        <p>{turn.error.message}</p>
+                        {turn.error.runId && (
+                          <Link to={`/runs/${turn.error.runId}`} className="underline underline-offset-3">
+                            See what happened in this run
+                          </Link>
+                        )}
+                      </AlertDescription>
+                    </Alert>
                   </div>
                 ) : (
-                  <Pending since={started} />
+                  <Waiting since={started} />
                 )}
-              </li>
-            ))}
-          </ol>
-        )}
-        <div ref={end} />
+              </div>
+            ))
+          )}
+          <div ref={end} />
+        </div>
       </div>
 
-      <form onSubmit={onSubmit} className="sticky bottom-0 border-t border-rule bg-paper pt-3 pb-4">
-        <label htmlFor="question" className="sr-only">
-          Your question
-        </label>
-        <div className="flex items-end gap-2">
-          <textarea
-            id="question"
-            rows={2}
-            maxLength={MAX_QUESTION}
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            onKeyDown={onKey}
-            placeholder={turns.length ? "Ask a follow-up, like “Which of them are on Elastic?”" : "Ask about a product, platform, action or field"}
-            className="min-h-12 flex-1 resize-y rounded-md border border-rule bg-sheet px-3 py-2 focus:border-contour focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={ask.isPending || !question.trim()}
-            className="rounded-md bg-ink px-4 py-2 font-semibold text-sheet disabled:opacity-40"
-          >
-            Ask
-          </button>
-        </div>
-        <div className="mt-1 flex justify-between text-xs text-muted">
-          <span>Enter sends, Shift+Enter adds a line. Follow-ups remember this conversation.</span>
-          {turns.length > 0 && (
-            <button type="button" onClick={restart} disabled={ask.isPending} className="underline disabled:opacity-40">
-              Start a new conversation
-            </button>
+      <div className="shrink-0 border-t bg-background p-3 md:p-4">
+        <div className="mx-auto max-w-3xl space-y-2">
+          {!empty && unasked.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {unasked.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  disabled={ask.isPending}
+                  onClick={() => submit(q)}
+                  className="shrink-0 rounded-full border bg-background px-3 py-1.5 text-xs hover:bg-accent disabled:opacity-50"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
           )}
+          <form onSubmit={onSubmit} className="rounded-xl border bg-card shadow-sm focus-within:ring-2 focus-within:ring-ring">
+            <label htmlFor="question" className="sr-only">
+              Question
+            </label>
+            <textarea
+              id="question"
+              rows={2}
+              maxLength={MAX_QUESTION}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              onKeyDown={onKey}
+              placeholder={
+                empty ? "Ask about products, use cases, APIs, field mappings…" : "Ask a follow-up, like “Which of them are on Elastic?”"
+              }
+              className="block w-full resize-none bg-transparent px-4 pt-3 text-base outline-none placeholder:text-muted-foreground md:text-sm"
+            />
+            <div className="flex items-center gap-2 px-3 pb-2">
+              <span className="hidden text-xs text-muted-foreground sm:inline">
+                Answers use only indexed files. Enter to send, Shift+Enter for a new line.
+              </span>
+              <span className="flex-1" />
+              {!empty && (
+                <Button type="button" variant="ghost" size="sm" onClick={restart} disabled={ask.isPending}>
+                  <Plus />
+                  New chat
+                </Button>
+              )}
+              <Button type="submit" size="icon" aria-label="Send" disabled={ask.isPending || !question.trim()}>
+                <ArrowUp />
+              </Button>
+            </div>
+          </form>
         </div>
-      </form>
+      </div>
     </div>
   );
 }

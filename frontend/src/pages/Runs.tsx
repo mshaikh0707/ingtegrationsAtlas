@@ -1,16 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
-import { getJson } from "../api/client";
-import type { RunSummary } from "../api/types";
-import { count, dollars, moment, seconds } from "../format";
+import { CircleCheck, Coins, LoaderCircle, MessageSquare, Receipt, Timer, TriangleAlert } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { getJson } from "@/api/client";
+import type { RunSummary } from "@/api/types";
+import { StatCard } from "@/components/stat-card";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { count, dollars, moment, seconds } from "@/format";
 
-const KINDS = [
-  { value: "", label: "All runs" },
-  { value: "ask", label: "Questions" },
-  { value: "ingest", label: "Ingests" },
-  { value: "brief", label: "Briefs" },
-  { value: "eval", label: "Evaluations" },
-];
+const KINDS: Record<string, string> = { ask: "Ask", ingest: "Ingest", brief: "Brief", eval: "Eval" };
 
 /** What a run was for, in a line. */
 export function describe(run: RunSummary): string {
@@ -20,94 +20,132 @@ export function describe(run: RunSummary): string {
     const ids = Array.isArray(input.source_ids) && input.source_ids.length ? input.source_ids.join(", ") : "every source";
     return `Ingest of ${ids}${input.reextract ? ", read again" : ""}`;
   }
-  return run.kind;
+  return KINDS[run.kind] ?? run.kind;
+}
+
+export function KindBadge({ kind }: { kind: string }) {
+  return <Badge variant="secondary">{KINDS[kind] ?? kind}</Badge>;
 }
 
 export function Status({ run }: { run: RunSummary }) {
-  const style =
-    run.status === "ok" ? "text-soar" : run.status === "running" ? "text-contour" : "text-gap font-semibold";
-  const label = run.status === "ok" ? "Done" : run.status === "running" ? "Running" : "Failed";
+  if (run.status === "ok")
+    return (
+      <span className="inline-flex items-center gap-1 text-success">
+        <CircleCheck className="size-3.5" />
+        OK
+      </span>
+    );
+  if (run.status === "running")
+    return (
+      <span className="inline-flex items-center gap-1 text-primary">
+        <LoaderCircle className="size-3.5 motion-safe:animate-spin" />
+        Running
+      </span>
+    );
   return (
-    <span className={style} title={run.error ?? undefined}>
-      {label}
+    <span className="inline-flex items-center gap-1 text-warning" title={run.error ?? undefined}>
+      <TriangleAlert className="size-3.5" />
+      Failed
     </span>
   );
 }
 
 export function Runs() {
   const [params, setParams] = useSearchParams();
-  const kind = params.get("kind") ?? "";
-  const runs = useQuery({
-    queryKey: ["runs", kind],
-    queryFn: () => getJson<RunSummary[]>("/runs", { kind, limit: 100 }),
+  const navigate = useNavigate();
+  const kind = params.get("kind") ?? "all";
+  const all = useQuery({
+    queryKey: ["runs"],
+    queryFn: () => getJson<RunSummary[]>("/runs", { limit: 500 }),
     refetchInterval: (q) => (q.state.data?.some((r) => r.status === "running") ? 3000 : false),
   });
 
-  return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <h1 className="text-3xl font-semibold tracking-tight">Runs</h1>
-      <p className="mt-2 max-w-[70ch] text-muted">
-        Every question and ingest is recorded with each model call and query it made. Open one to see why an answer
-        says what it says.
-      </p>
-      <label className="mt-6 flex items-center gap-2 text-sm">
-        Show
-        <select
-          value={kind}
-          onChange={(e) => setParams(e.target.value ? { kind: e.target.value } : {})}
-          className="rounded-md border border-rule bg-sheet px-2 py-1"
-        >
-          {KINDS.map((k) => (
-            <option key={k.value} value={k.value}>
-              {k.label}
-            </option>
-          ))}
-        </select>
-      </label>
+  const runs = all.data ?? [];
+  const asks = runs.filter((r) => r.kind === "ask");
+  const latencies = asks.map((r) => r.latency_ms ?? 0).sort((a, b) => a - b);
+  const median = latencies.length ? latencies[Math.floor(latencies.length / 2)] : null;
+  const shown = runs.filter((r) => kind === "all" || r.kind === kind);
 
-      {runs.isPending && <p className="mt-6 text-muted">Loading runs…</p>}
-      {runs.isError && <p className="mt-6">{runs.error.message}</p>}
-      {runs.data?.length === 0 && (
-        <p className="mt-6 text-muted">
-          No runs yet. <Link to="/">Ask a question</Link> and it appears here.
-        </p>
-      )}
-      {runs.data && runs.data.length > 0 && (
-        <div className="mt-4 overflow-x-auto rounded-md border border-rule bg-sheet">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-rule text-left">
-                <th scope="col" className="px-3 py-2 font-semibold">Started</th>
-                <th scope="col" className="px-3 py-2 font-semibold">What</th>
-                <th scope="col" className="px-3 py-2 font-semibold">Status</th>
-                <th scope="col" className="px-3 py-2 text-right font-semibold">Tokens in</th>
-                <th scope="col" className="px-3 py-2 text-right font-semibold">Tokens out</th>
-                <th scope="col" className="px-3 py-2 text-right font-semibold">Cost</th>
-                <th scope="col" className="px-3 py-2 text-right font-semibold">Time</th>
-              </tr>
-            </thead>
-            <tbody>
-              {runs.data.map((r) => (
-                <tr key={r.id} className="border-b border-rule/60 last:border-0 hover:bg-paper">
-                  <td className="px-3 py-2 whitespace-nowrap text-muted">{moment(r.started_at)}</td>
-                  <td className="max-w-[48ch] px-3 py-2">
-                    <Link to={`/runs/${r.id}`} className="line-clamp-2">
-                      {describe(r)}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-2">
-                    <Status run={r} />
-                  </td>
-                  <td className="px-3 py-2 text-right">{count(r.input_tokens)}</td>
-                  <td className="px-3 py-2 text-right">{count(r.output_tokens)}</td>
-                  <td className="px-3 py-2 text-right">{dollars(r.cost_usd)}</td>
-                  <td className="px-3 py-2 text-right whitespace-nowrap">{seconds(r.latency_ms)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-5 p-4 md:p-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <StatCard label="Questions asked" value={all.data ? count(asks.length) : "…"} icon={MessageSquare} />
+        <StatCard
+          label="Tokens"
+          value={all.data ? count(runs.reduce((n, r) => n + r.input_tokens + r.output_tokens, 0)) : "…"}
+          icon={Coins}
+        />
+        <StatCard label="Cost" value={all.data ? dollars(runs.reduce((n, r) => n + r.cost_usd, 0)) : "…"} icon={Receipt} />
+        <StatCard label="Median answer time" value={all.data ? seconds(median) : "…"} icon={Timer} />
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Runs</CardTitle>
+          <CardDescription>
+            The last {count(runs.length)} runs, newest first. Select one to see its trace.
+          </CardDescription>
+          <CardAction>
+            <Tabs value={kind} onValueChange={(v) => setParams(v === "all" ? {} : { kind: v })}>
+              <TabsList>
+                <TabsTrigger value="all">All</TabsTrigger>
+                <TabsTrigger value="ask">Ask</TabsTrigger>
+                <TabsTrigger value="ingest">Ingest</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </CardAction>
+        </CardHeader>
+        <CardContent>
+          {all.isPending && <p className="text-muted-foreground">Loading runs…</p>}
+          {all.isError && <p className="text-destructive">{all.error.message}</p>}
+          {all.data && shown.length === 0 && (
+            <p className="text-muted-foreground">
+              No runs yet. <Link to="/" className="text-primary underline-offset-3 hover:underline">Ask a question</Link> and it
+              appears here.
+            </p>
+          )}
+          {shown.length > 0 && (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Run</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Input</TableHead>
+                  <TableHead>Started</TableHead>
+                  <TableHead className="text-right">Tokens</TableHead>
+                  <TableHead className="text-right">Cost</TableHead>
+                  <TableHead className="text-right">Time</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {shown.map((r) => (
+                  <TableRow key={r.id} className="cursor-pointer" onClick={() => navigate(`/runs/${r.id}`)}>
+                    <TableCell>
+                      <Link to={`/runs/${r.id}`} className="font-mono text-xs hover:underline" onClick={(e) => e.stopPropagation()}>
+                        {r.id.slice(0, 12)}…
+                      </Link>
+                    </TableCell>
+                    <TableCell>
+                      <KindBadge kind={r.kind} />
+                    </TableCell>
+                    <TableCell className="max-w-xs whitespace-normal">
+                      <span className="line-clamp-2">{describe(r)}</span>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">{moment(r.started_at)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{count(r.input_tokens + r.output_tokens)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{dollars(r.cost_usd)}</TableCell>
+                    <TableCell className="text-right whitespace-nowrap tabular-nums">{seconds(r.latency_ms)}</TableCell>
+                    <TableCell>
+                      <Status run={r} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

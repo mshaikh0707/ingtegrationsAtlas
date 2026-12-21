@@ -1,16 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, ChevronDown, FileCode, Sparkles, Wrench } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { getJson, sourceHref } from "../api/client";
-import type { Evidence, LlmCall, RunDetail as Run, ToolCall } from "../api/types";
-import { count, dollars, moment, plural, seconds } from "../format";
-import { describe, Status } from "./Runs";
+import { getJson } from "@/api/client";
+import type { LlmCall, RunDetail as Run, ToolCall } from "@/api/types";
+import { fromEvidence, useOpenSource } from "@/components/evidence";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { count, dollars, moment, plural, seconds } from "@/format";
+import { describe, KindBadge, Status } from "./Runs";
 
 type Step = { kind: "llm"; at: string; call: LlmCall } | { kind: "tool"; at: string; call: ToolCall };
-
 type Message = { role?: string; content?: unknown; tool_calls?: { function?: { name?: string; arguments?: string } }[] };
 
-const EVIDENCE_SHOWN = 8;
+const EVIDENCE_SHOWN = 24;
 
 function text(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -21,102 +25,59 @@ function asMessage(value: unknown): Message {
   return value && typeof value === "object" ? (value as Message) : { content: value };
 }
 
-function Requested({ message }: { message: Message }) {
-  const calls = message.tool_calls ?? [];
-  if (calls.length === 0) return null;
+/** A model reply in words: its text, or the tools it asked for. */
+function replyText(m: Message): string {
+  const asked = (m.tool_calls ?? []).map((c) => `Run ${c.function?.name} ${c.function?.arguments ?? ""}`);
+  return [text(m.content), ...asked].filter(Boolean).join("\n");
+}
+
+function Pre({ children }: { children: string }) {
   return (
-    <ul className="mt-1 space-y-1">
-      {calls.map((c, i) => (
-        <li key={i}>
-          Asked to run <strong className="font-semibold">{c.function?.name}</strong>{" "}
-          <code className="break-all">{c.function?.arguments}</code>
-        </li>
-      ))}
-    </ul>
+    <pre className="max-h-80 overflow-auto rounded-md bg-muted p-2 font-mono text-xs leading-5 whitespace-pre-wrap">{children}</pre>
   );
 }
 
-function LlmStep({ call }: { call: LlmCall }) {
-  const reply = asMessage(call.response);
+function LlmBody({ call }: { call: LlmCall }) {
   const prompt = Array.isArray(call.prompt) ? (call.prompt as unknown[]).map(asMessage) : [asMessage(call.prompt)];
   return (
     <>
-      <h3 className="font-semibold">
-        Model call <span className="font-normal text-muted">({call.role}, {call.model})</span>
-      </h3>
-      <p className="text-sm text-muted">
-        {count(call.input_tokens)} tokens in, {count(call.output_tokens)} out, {seconds(call.latency_ms)},{" "}
-        {dollars(call.cost_usd)}
-        {call.cache_hit && ", from the cache"}
-      </p>
-      <div className="mt-2 text-sm">
-        {text(reply.content) && <p className="wrap-break-word whitespace-pre-wrap">{text(reply.content)}</p>}
-        <Requested message={reply} />
-      </div>
-      <details className="mt-2 text-sm">
-        <summary className="cursor-pointer text-contour select-none">Show the prompt ({plural(prompt.length, "message")})</summary>
-        <ol className="mt-2 space-y-2">
-          {prompt.map((m, i) => (
-            <li key={i} className="rounded-md bg-paper p-2">
-              <p className="text-xs font-semibold text-muted">{m.role ?? "message"}</p>
-              <p className="max-h-72 overflow-y-auto wrap-break-word whitespace-pre-wrap">{text(m.content)}</p>
-              <Requested message={m} />
-            </li>
-          ))}
-        </ol>
-      </details>
+      <div className="text-muted-foreground">Prompt ({plural(prompt.length, "message")})</div>
+      <Pre>{prompt.map((m) => `${m.role ?? "message"}: ${replyText(m)}`).join("\n\n")}</Pre>
+      <div className="text-muted-foreground">Response</div>
+      <Pre>{replyText(asMessage(call.response)) || "(empty)"}</Pre>
     </>
   );
 }
 
-function EvidenceItem({ e }: { e: Evidence }) {
-  const lines = e.line_start ? `:${e.line_start}${e.line_end && e.line_end !== e.line_start ? `–${e.line_end}` : ""}` : "";
-  return (
-    <li>
-      <a href={sourceHref(e.link)} target="_blank" rel="noreferrer" className="break-all">
-        {e.source_id}/{e.path}
-        {lines}
-      </a>
-      <p className="line-clamp-2 wrap-break-word text-muted">{e.quote}</p>
-    </li>
-  );
-}
-
-function ToolStep({ call }: { call: ToolCall }) {
+function ToolBody({ call }: { call: ToolCall }) {
+  const open = useOpenSource();
   const [all, setAll] = useState(false);
-  const args = Object.entries(call.args ?? {});
   const shown = all ? call.evidence : call.evidence.slice(0, EVIDENCE_SHOWN);
   return (
     <>
-      <h3 className="font-semibold">
-        Query <span className="font-normal">{call.tool}</span>
-      </h3>
-      <p className="text-sm text-muted">
-        {call.row_count === null ? "No rows" : plural(call.row_count, "row")}, {seconds(call.latency_ms)}
-      </p>
-      {args.length > 0 && (
-        <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-3 text-sm">
-          {args.map(([k, v]) => (
-            <div key={k} className="contents">
-              <dt className="text-muted">{k}</dt>
-              <dd className="wrap-break-word">{text(v)}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {call.error && <p className="mt-2 text-sm text-gap">{call.error}</p>}
-      {call.evidence.length > 0 && (
-        <div className="mt-2 text-sm">
-          <p className="text-muted">Evidence in its rows</p>
-          <ul className="mt-1 space-y-1.5">
-            {shown.map((e) => (
-              <EvidenceItem key={e.id} e={e} />
-            ))}
-          </ul>
-          {call.evidence.length > EVIDENCE_SHOWN && (
-            <button type="button" onClick={() => setAll(!all)} className="mt-1 text-contour underline">
-              {all ? "Show fewer" : `Show all ${count(call.evidence.length)}`}
+      <div className="text-muted-foreground">Arguments</div>
+      <Pre>{JSON.stringify(call.args, null, 2)}</Pre>
+      {call.error && <p className="text-destructive">{call.error}</p>}
+      <div className="text-muted-foreground">Evidence returned</div>
+      {call.evidence.length === 0 ? (
+        <p className="text-muted-foreground">None</p>
+      ) : (
+        <div className="flex flex-wrap gap-1">
+          {shown.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              onClick={() => open(fromEvidence(e))}
+              title={`${e.source_id}/${e.path}`}
+              className="inline-flex items-center gap-1 rounded border bg-muted px-1.5 font-mono hover:border-primary"
+            >
+              <FileCode className="size-3" />E{e.id}
             </button>
+          ))}
+          {call.evidence.length > EVIDENCE_SHOWN && (
+            <Button variant="link" size="xs" onClick={() => setAll(!all)}>
+              {all ? "Show fewer" : `Show all ${count(call.evidence.length)}`}
+            </Button>
           )}
         </div>
       )}
@@ -124,27 +85,60 @@ function ToolStep({ call }: { call: ToolCall }) {
   );
 }
 
-function Counts({ counts }: { counts: Record<string, unknown> }) {
-  const numbers = Object.entries(counts).filter(([, v]) => typeof v === "number");
-  const rest = Object.fromEntries(Object.entries(counts).filter(([, v]) => typeof v !== "number"));
+function StepCard({ step, open }: { step: Step; open: boolean }) {
+  const llm = step.kind === "llm";
+  const Icon = llm ? Sparkles : Wrench;
+  const meta =
+    step.kind === "llm"
+      ? `${step.call.model}, ${count(step.call.input_tokens)} in / ${count(step.call.output_tokens)} out, ${dollars(step.call.cost_usd)}${step.call.cache_hit ? ", cached" : ""}`
+      : `${step.call.row_count === null ? "No rows" : plural(step.call.row_count, "row")}, ${plural(step.call.evidence.length, "evidence id")}`;
   return (
-    <section className="mt-6">
-      <h2 className="font-semibold">Counts</h2>
-      <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-        {numbers.map(([k, v]) => (
-          <div key={k}>
-            <dt className="inline text-muted">{k} </dt>
-            <dd className="inline font-semibold">{count(v as number)}</dd>
+    <li className="rounded-lg border">
+      <Collapsible defaultOpen={open}>
+        <CollapsibleTrigger className="group flex w-full items-center gap-3 px-3 py-2.5 text-left">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted">
+            <Icon className="size-4" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className={`block truncate font-medium ${llm ? "" : "font-mono text-xs"}`}>
+              {step.kind === "llm" ? `Model call (${step.call.role})` : step.call.tool}
+            </span>
+            <span className="block truncate text-xs text-muted-foreground">{meta}</span>
+          </span>
+          <span className="text-xs text-muted-foreground tabular-nums">{seconds(step.call.latency_ms)}</span>
+          <ChevronDown className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="space-y-2 border-t px-3 py-3 text-xs">
+            {step.kind === "llm" ? <LlmBody call={step.call} /> : <ToolBody call={step.call} />}
           </div>
-        ))}
-      </dl>
-      {Object.keys(rest).length > 0 && (
-        <details className="mt-2 text-sm">
-          <summary className="cursor-pointer text-contour select-none">Per source</summary>
-          <pre className="mt-2 overflow-x-auto rounded-md bg-paper p-2">{JSON.stringify(rest, null, 2)}</pre>
-        </details>
-      )}
-    </section>
+        </CollapsibleContent>
+      </Collapsible>
+    </li>
+  );
+}
+
+function Totals({ run }: { run: Run }) {
+  const numbers = Object.entries(run.counts ?? {}).filter(([, v]) => typeof v === "number") as [string, number][];
+  const items: [string, string][] =
+    run.kind === "ingest"
+      ? [...numbers.map(([k, v]) => [k[0].toUpperCase() + k.slice(1), count(v)] as [string, string]), ["Time", seconds(run.latency_ms)]]
+      : [
+          ["Tokens", count(run.input_tokens + run.output_tokens)],
+          ["Cost", dollars(run.cost_usd)],
+          ["Time", seconds(run.latency_ms)],
+          ["Model calls", String(run.llm_calls.length)],
+          ["Tool calls", String(run.tool_calls.length)],
+        ];
+  return (
+    <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <div className="text-xs text-muted-foreground">{label}</div>
+          <div className="text-lg font-semibold tabular-nums">{value}</div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -156,14 +150,20 @@ export function RunDetail() {
     refetchInterval: (q) => (q.state.data?.status === "running" ? 3000 : false),
   });
 
-  if (run.isPending) return <p className="mx-auto max-w-4xl px-4 py-8 text-muted sm:px-6">Loading the run…</p>;
+  const back = (
+    <Button variant="outline" size="sm" asChild>
+      <Link to="/runs">
+        <ArrowLeft />
+        All runs
+      </Link>
+    </Button>
+  );
+  if (run.isPending) return <div className="mx-auto max-w-6xl p-4 text-muted-foreground md:p-6">Loading the run…</div>;
   if (run.isError)
     return (
-      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-        <p>{run.error.message}</p>
-        <Link to="/runs" className="mt-2 inline-block text-contour">
-          All runs
-        </Link>
+      <div className="mx-auto max-w-6xl space-y-3 p-4 md:p-6">
+        {back}
+        <p className="text-destructive">{run.error.message}</p>
       </div>
     );
 
@@ -172,44 +172,54 @@ export function RunDetail() {
     ...r.llm_calls.map((call) => ({ kind: "llm" as const, at: call.at, call })),
     ...r.tool_calls.map((call) => ({ kind: "tool" as const, at: call.at, call })),
   ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const perSource = r.counts && typeof r.counts.sources === "object" ? r.counts.sources : null;
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <Link to="/runs" className="text-sm text-contour">
-        All runs
-      </Link>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight">{describe(r)}</h1>
-      <p className="mt-1 text-sm text-muted">
-        <Status run={r} />, started {moment(r.started_at)}, {seconds(r.latency_ms)}, {count(r.input_tokens)} tokens in,{" "}
-        {count(r.output_tokens)} out, {dollars(r.cost_usd)}
-      </p>
-      {r.error && (
-        <p className="mt-3 rounded-md border border-gap bg-sheet p-3 text-sm" role="alert">
-          {r.error}
-        </p>
+    <div className="mx-auto w-full max-w-6xl space-y-5 p-4 md:p-6">
+      <div className="flex flex-wrap items-center gap-3">
+        {back}
+        <code className="font-mono text-sm">{r.id}</code>
+        <KindBadge kind={r.kind} />
+        <Status run={r} />
+        <span className="text-sm text-muted-foreground">{moment(r.started_at)}</span>
+      </div>
+      <Card>
+        <CardContent>
+          <div className="text-sm text-muted-foreground">{r.kind === "ask" ? "Question" : "Input"}</div>
+          <div className="mt-1 text-lg leading-snug font-medium">{describe(r)}</div>
+          {r.error && <p className="mt-2 text-sm text-destructive">{r.error}</p>}
+          <Totals run={r} />
+        </CardContent>
+      </Card>
+      {perSource !== null && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Per source</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Pre>{JSON.stringify(perSource, null, 2)}</Pre>
+          </CardContent>
+        </Card>
       )}
-      {r.counts && <Counts counts={r.counts} />}
-
-      <section className="mt-8">
-        <h2 className="font-semibold">Steps, in order</h2>
-        {steps.length === 0 && <p className="mt-2 text-sm text-muted">This run recorded no model calls or queries.</p>}
-        <ol className="mt-3 border-l-2 border-rule">
-          {steps.map((s, i) => (
-            <li key={`${s.kind}-${i}`} className="relative pb-6 pl-6 last:pb-0">
-              <span
-                className={`absolute top-0 left-[-0.8rem] flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
-                  s.kind === "llm" ? "bg-ink text-sheet" : "border-2 border-contour bg-sheet text-contour"
-                }`}
-              >
-                {i + 1}
-              </span>
-              <div className="rounded-md border border-rule bg-sheet p-3">
-                {s.kind === "llm" ? <LlmStep call={s.call} /> : <ToolStep call={s.call} />}
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle>Trace</CardTitle>
+          <CardDescription>
+            {steps.length
+              ? "Every model call and tool call, and the evidence each returned, in order"
+              : "This run recorded no model calls or tool calls."}
+          </CardDescription>
+        </CardHeader>
+        {steps.length > 0 && (
+          <CardContent>
+            <ol className="space-y-3">
+              {steps.map((s, i) => (
+                <StepCard key={`${s.kind}-${i}`} step={s} open={i < 2 && r.kind === "ask"} />
+              ))}
+            </ol>
+          </CardContent>
+        )}
+      </Card>
     </div>
   );
 }

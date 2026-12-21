@@ -1569,12 +1569,14 @@ CORS allows `http://localhost:5173`.
 
 The API base URL comes from `VITE_API_URL` (default `http://localhost:8010`). There is no state library beyond TanStack Query; sessions use a `session_id` in `localStorage`.
 
-*(Phase 4)* As built (`frontend/src/`):
-- `pages/Chat.tsx`: the 6 examples and a one-line index summary from `/stats` when empty. A question shows a wait with elapsed seconds, then the answer with `CitationChip`s (filled for a source, outlined for a query result, opening in a new tab), a `CitationList`, "Why this answer", and time, tokens and cost. A 503 shows the API's message and links its run. "Start a new conversation" makes a new `session_id`. Turns are kept in `sessionStorage`; one still open when the page was left is marked interrupted. `/?q=...` asks that question once.
-- `pages/Coverage.tsx`: `CoverageMatrix` rows are products (focus or all; all shows 200 at a time with a name filter) and columns every configured platform; a platform not indexed yet is shaded and labelled so, not shown as a gap. A cell holds one legend square per category with its integration count. `GapFilter` is "With <category>" and "Without <category>" over all platforms, plus a "SIEM but no SOAR" shortcut. A cell click lists its integrations from `GET /integrations` and links "Ask about <product> on <platform>". `PriorityList` waits for the `priorities` tool (T24).
-- `pages/Runs.tsx`, `pages/RunDetail.tsx`: the list has kind filter, status, tokens in and out, cost and time, refreshing while a run is running. The detail has the run's counts and error, then LLM calls and tool calls merged in time order as numbered steps: a call shows its reply or the tools it asked for, with the prompt collapsible; a query shows its args, rows, error and the evidence rows with links.
+*(Phase 4)* As built (`frontend/src/`), following the IntegrationAtlas UI mockup artifact and built from shadcn/ui components (Radix base, `components/ui/`, `components.json`):
+- Shell (`App.tsx`, `components/app-sidebar.tsx`): a collapsible sidebar (shadcn `Sidebar`, `collapsible="icon"`: it folds to icons with tooltips, opens as a sheet on small screens, toggles with Ctrl+B) grouped Explore (Ask, Coverage) and Operate (Runs), with an index card (platforms indexed, integrations, last ingest) in its footer. The header has the trigger, the page title and subtitle, and the API status. Pages for Integrations, Chronology, Priorities, Licensing and Sources from the mockup are added when their routes or tools exist.
+- Evidence panel (`components/evidence.tsx`): one right-hand `Sheet` opened by any citation chip, source row or run-step evidence id: platform or source, file, the quoted lines with their numbers, "Open the source" (the public URL, or the `/files` copy) and "Copy path". A query citation shows the tool result and links its run.
+- `pages/Chat.tsx`: when empty, the 6 examples and a line from `/stats`. A question shows a spinner with elapsed seconds, then the answer with chips, a Sources list, "Why this answer", "API response" (the JSON in a dialog), "Copy", and tokens, cost and time. Suggestions of unasked examples sit above the input. A 503 shows the API's message and links its run. "New chat" makes a new `session_id`. Turns are kept in `sessionStorage`; one still open when the page was left is marked interrupted. `/?q=...` asks that question once.
+- `pages/Coverage.tsx`: stat cards (integrations with per-category counts, platforms indexed of configured, products and focus products, field mappings per platform), integrations by platform, coverage gaps (focus products with SIEM and no SOAR anywhere), and the products-by-platform matrix: use cases per cell tinted by platform colour, a categories column, product search, focus or all products (all shows 200 at a time), "With" and "Without" category filters and a "SIEM but no SOAR" shortcut. A platform not indexed yet is marked so, not shown as a gap. A cell opens a sheet listing its integrations from `GET /integrations`, with "Ask about <product> on <platform>". `PriorityList` waits for the `priorities` tool (T24).
+- `pages/Runs.tsx`, `pages/RunDetail.tsx`: stat cards (questions asked, tokens, cost, median answer time), All / Ask / Ingest tabs and a table of the last 500 runs, refreshing while one runs. The detail has the question or input with totals, per-source counts for an ingest, and the trace: LLM and tool calls in time order as collapsible steps (prompt and response; arguments, error and evidence ids that open the evidence panel).
 - Brief page: with T31.
-- Look: survey-chart colours (`index.css` `@theme`): magenta only for citations, ochre only for gaps, one legend colour per category; Atkinson Hyperlegible Next, self-hosted.
+- Look: the mockup's palette (blue primary, success and warning, chart colours for categories, one colour per platform in `components/platform.tsx`), Geist and Geist Mono, light or dark from the system setting.
 
 ---
 
@@ -1738,7 +1740,7 @@ Work in order within a stream. "Deps" must be done first. Every task ends with `
 
 **T28 · Chat page** · D · deps T26 (mock until ready)
 - **Done when:** asking shows a loading state, then the answer with chips; a chip opens the citation URL in a new tab; "Why this answer" navigates to the run.
-- *(Phase 4)* Status: done; checked in a browser against the real API.
+- *(Phase 4)* Status: done; checked in a browser against the real API. Following the UI mockup, a chip opens the evidence panel, whose button opens the citation URL in a new tab.
 
 **T29 · Coverage page** · D · deps T26
 - **Done when:** the matrix renders from `/coverage`; the gap filter "SIEM but no SOAR" shows only matching products; a cell click lists its integrations.

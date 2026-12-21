@@ -1,48 +1,137 @@
 @import "tailwindcss";
-@import "@fontsource-variable/atkinson-hyperlegible-next";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
-/* Survey-chart palette: map paper, ink, contour blue for focus and the active place,
-   magenta only for citations, ochre only for gaps. Category fills follow a map legend. */
-@theme {
-  --font-sans: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, sans-serif;
-  --color-paper: #e9eeec;
-  --color-sheet: #f7f9f8;
-  --color-ink: #1d2a31;
-  --color-muted: #55656d;
-  --color-rule: #c9d3d0;
-  --color-contour: #2c6e8a;
-  --color-mark: #a3326a;
-  --color-gap: #b8891a;
-  --color-siem: #3a6ea5;
-  --color-soar: #2f8a78;
-  --color-obs: #7a8f4e;
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, monospace;
+  --font-heading: var(--font-sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+}
+
+/* Palette of the IntegrationAtlas UI mockup. */
+:root {
+  --background: hsl(0 0% 100%);
+  --foreground: hsl(222.2 84% 4.9%);
+  --card: hsl(0 0% 100%);
+  --card-foreground: hsl(222.2 84% 4.9%);
+  --popover: hsl(0 0% 100%);
+  --popover-foreground: hsl(222.2 84% 4.9%);
+  --primary: hsl(221.2 83.2% 45%);
+  --primary-foreground: hsl(210 40% 98%);
+  --secondary: hsl(210 40% 96.1%);
+  --secondary-foreground: hsl(222.2 47.4% 11.2%);
+  --muted: hsl(210 40% 96.1%);
+  --muted-foreground: hsl(215.4 16.3% 42%);
+  --accent: hsl(210 40% 96.1%);
+  --accent-foreground: hsl(222.2 47.4% 11.2%);
+  --destructive: hsl(0 72% 46%);
+  --success: hsl(152 69% 31%);
+  --warning: hsl(32 95% 40%);
+  --border: hsl(214.3 31.8% 91.4%);
+  --input: hsl(214.3 31.8% 88%);
+  --ring: hsl(221.2 83.2% 53.3%);
+  --chart-1: hsl(12 76% 55%);
+  --chart-2: hsl(173 58% 39%);
+  --chart-3: hsl(221 70% 50%);
+  --chart-4: hsl(43 74% 52%);
+  --chart-5: hsl(27 87% 60%);
+  --radius: 0.5rem;
+  --sidebar: hsl(210 40% 98%);
+  --sidebar-foreground: hsl(222.2 84% 4.9%);
+  --sidebar-primary: hsl(221.2 83.2% 45%);
+  --sidebar-primary-foreground: hsl(210 40% 98%);
+  --sidebar-accent: hsl(210 40% 94%);
+  --sidebar-accent-foreground: hsl(222.2 47.4% 11.2%);
+  --sidebar-border: hsl(214.3 31.8% 91.4%);
+  --sidebar-ring: hsl(221.2 83.2% 53.3%);
+}
+
+.dark {
+  --background: hsl(222.2 84% 4.9%);
+  --foreground: hsl(210 40% 98%);
+  --card: hsl(222.2 70% 6.5%);
+  --card-foreground: hsl(210 40% 98%);
+  --popover: hsl(222.2 84% 4.9%);
+  --popover-foreground: hsl(210 40% 98%);
+  --primary: hsl(217.2 91.2% 59.8%);
+  --primary-foreground: hsl(222.2 47.4% 11.2%);
+  --secondary: hsl(217.2 32.6% 17.5%);
+  --secondary-foreground: hsl(210 40% 98%);
+  --muted: hsl(217.2 32.6% 17.5%);
+  --muted-foreground: hsl(215 20.2% 68%);
+  --accent: hsl(217.2 32.6% 17.5%);
+  --accent-foreground: hsl(210 40% 98%);
+  --destructive: hsl(0 62.8% 50%);
+  --success: hsl(152 60% 50%);
+  --warning: hsl(38 92% 58%);
+  --border: hsl(217.2 32.6% 17.5%);
+  --input: hsl(217.2 32.6% 22%);
+  --ring: hsl(224.3 76.3% 48%);
+  --chart-1: hsl(12 80% 62%);
+  --chart-2: hsl(160 60% 45%);
+  --chart-3: hsl(220 70% 60%);
+  --chart-4: hsl(43 80% 58%);
+  --chart-5: hsl(340 75% 60%);
+  --sidebar: hsl(222.2 70% 6.5%);
+  --sidebar-foreground: hsl(210 40% 98%);
+  --sidebar-primary: hsl(217.2 91.2% 59.8%);
+  --sidebar-primary-foreground: hsl(222.2 47.4% 11.2%);
+  --sidebar-accent: hsl(217.2 32.6% 17.5%);
+  --sidebar-accent-foreground: hsl(210 40% 98%);
+  --sidebar-border: hsl(217.2 32.6% 17.5%);
+  --sidebar-ring: hsl(224.3 76.3% 48%);
 }
 
 @layer base {
-  html {
-    background: var(--color-paper);
-    color: var(--color-ink);
-    font-family: var(--font-sans);
-    font-variant-numeric: tabular-nums;
-    line-height: 1.5;
+  * {
+    @apply border-border outline-ring/50;
   }
-  a {
-    text-decoration: underline;
-    text-decoration-color: var(--color-rule);
-    text-underline-offset: 3px;
-  }
-  a:hover {
-    text-decoration-color: currentColor;
-  }
-  :focus-visible {
-    outline: 2px solid var(--color-contour);
-    outline-offset: 2px;
-  }
-  code {
-    font-size: 0.9em;
-    background: var(--color-paper);
-    padding: 0 0.25em;
-    border-radius: 3px;
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
   }
 }
 
@@ -53,12 +142,11 @@
   }
 }
 
-/* Answers: tables and lists from the model's markdown. */
-.answer p + p,
-.answer p + ul,
-.answer ul + p,
-.answer table,
-.answer p + ol {
+/* Answers: the model's markdown. */
+.answer {
+  line-height: 1.75;
+}
+.answer > * + * {
   margin-top: 0.75rem;
 }
 .answer ul {
@@ -70,38 +158,47 @@
   padding-left: 1.25rem;
 }
 .answer li + li {
-  margin-top: 0.2rem;
+  margin-top: 0.25rem;
 }
-.answer table {
-  border-collapse: collapse;
-  font-size: 0.925rem;
-  display: block;
-  overflow-x: auto;
+.answer a {
+  color: var(--primary);
+  text-underline-offset: 3px;
 }
-.answer th,
-.answer td {
-  border-bottom: 1px solid var(--color-rule);
-  padding: 0.35rem 0.75rem 0.35rem 0;
-  text-align: left;
-  vertical-align: top;
+.answer a:hover {
+  text-decoration: underline;
 }
-.answer th {
-  font-weight: 600;
+.answer code {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  background: var(--muted);
+  border-radius: 0.25rem;
+  padding: 0.1rem 0.3rem;
 }
 .answer strong {
-  font-weight: 650;
+  font-weight: 600;
 }
-
-/* The one moment of motion: a contour line drawn while the index is searched. */
-@keyframes survey {
-  from {
-    stroke-dashoffset: 120;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
+.answer table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: 1.5;
 }
-.survey path {
-  stroke-dasharray: 60 60;
-  animation: survey 1.6s linear infinite;
+.answer th {
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.answer td {
+  padding: 0.6rem 0.75rem;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border);
+}
+.answer tr:last-child td {
+  border-bottom: 0;
 }

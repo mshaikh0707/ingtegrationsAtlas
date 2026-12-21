@@ -1,17 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import { NavLink, Route, Routes } from "react-router-dom";
-import { getJson } from "./api/client";
-import type { Health } from "./api/types";
-import { Chat } from "./pages/Chat";
-import { Coverage } from "./pages/Coverage";
-import { RunDetail } from "./pages/RunDetail";
-import { Runs } from "./pages/Runs";
-
-const PLACES = [
-  { to: "/", label: "Ask", end: true },
-  { to: "/coverage", label: "Coverage", end: false },
-  { to: "/runs", label: "Runs", end: false },
-];
+import { Route, Routes, useLocation } from "react-router-dom";
+import { getJson } from "@/api/client";
+import type { Health } from "@/api/types";
+import { AppSidebar, placeOf } from "@/components/app-sidebar";
+import { EvidenceProvider } from "@/components/evidence";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { Chat } from "@/pages/Chat";
+import { Coverage } from "@/pages/Coverage";
+import { RunDetail } from "@/pages/RunDetail";
+import { Runs } from "@/pages/Runs";
 
 function ApiStatus() {
   const health = useQuery({
@@ -21,66 +21,60 @@ function ApiStatus() {
     retry: false,
   });
   const [tone, label] = health.isPending
-    ? ["bg-rule", "Checking the API"]
+    ? ["bg-muted-foreground", "Checking the API"]
     : health.isError
-      ? ["bg-gap", "The API is not reachable"]
+      ? ["bg-destructive", "API not reachable"]
       : health.data.db
-        ? ["bg-soar", "API and database are up"]
-        : ["bg-gap", "The database is not reachable"];
+        ? ["bg-success", "Live data"]
+        : ["bg-warning", "Database not reachable"];
   return (
-    <span className="flex items-center gap-2 text-sm text-muted" role="status" title={label}>
-      <span className={`h-2.5 w-2.5 rounded-full ${tone}`} aria-hidden="true" />
-      <span className="hidden sm:inline">{label}</span>
-    </span>
+    <Badge variant="outline" className="gap-1.5 text-muted-foreground" role="status">
+      <span className={`size-1.5 rounded-full ${tone}`} aria-hidden="true" />
+      {label}
+    </Badge>
   );
 }
 
 function NotFound() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <h1 className="text-2xl font-semibold">There is no page here.</h1>
-      <p className="mt-2 text-muted">
-        Use the links above to ask a question, see coverage or look through runs.
-      </p>
+    <div className="mx-auto max-w-3xl p-6">
+      <h2 className="text-lg font-semibold">There is no page here.</h2>
+      <p className="mt-1 text-muted-foreground">Choose a page in the sidebar.</p>
     </div>
   );
 }
 
 export function App() {
+  const { pathname } = useLocation();
+  const place = placeOf(pathname);
+  const chat = place.to === "/";
   return (
-    <>
-      <header className="sticky top-0 z-10 border-b border-rule bg-paper/95 backdrop-blur">
-        <nav className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6" aria-label="Main">
-          <span className="text-lg font-bold tracking-tight">IntegrationAtlas</span>
-          <ul className="flex gap-1">
-            {PLACES.map((p) => (
-              <li key={p.to}>
-                <NavLink
-                  to={p.to}
-                  end={p.end}
-                  className={({ isActive }) =>
-                    `rounded-md px-3 py-1.5 no-underline ${isActive ? "bg-contour text-sheet" : "hover:bg-sheet"}`
-                  }
-                >
-                  {p.label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-          <span className="ml-auto">
-            <ApiStatus />
-          </span>
-        </nav>
-      </header>
-      <main>
-        <Routes>
-          <Route path="/" element={<Chat />} />
-          <Route path="/coverage" element={<Coverage />} />
-          <Route path="/runs" element={<Runs />} />
-          <Route path="/runs/:id" element={<RunDetail />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </main>
-    </>
+    <TooltipProvider delayDuration={300}>
+      <EvidenceProvider>
+        <SidebarProvider>
+          <AppSidebar />
+          <SidebarInset className={chat ? "h-svh overflow-hidden" : "min-h-svh"}>
+            <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b bg-background px-4">
+              <SidebarTrigger className="-ml-1" />
+              <Separator orientation="vertical" className="h-5!" />
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate text-base leading-tight font-semibold">{place.label}</h1>
+                <p className="hidden truncate text-xs text-muted-foreground sm:block">{place.about}</p>
+              </div>
+              <ApiStatus />
+            </header>
+            <main className={chat ? "min-h-0 flex-1" : "flex-1"}>
+              <Routes>
+                <Route path="/" element={<Chat />} />
+                <Route path="/coverage" element={<Coverage />} />
+                <Route path="/runs" element={<Runs />} />
+                <Route path="/runs/:id" element={<RunDetail />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </main>
+          </SidebarInset>
+        </SidebarProvider>
+      </EvidenceProvider>
+    </TooltipProvider>
   );
 }
