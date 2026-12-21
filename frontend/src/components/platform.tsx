@@ -7,7 +7,7 @@ const COLOURS: Record<string, string> = {
   Elastic: "#00a89d",
   Splunk: "#5c9a2e",
   "Splunk SOAR": "#d6337a",
-  Datadog: "#7b4fc9",
+  Datadog: "#c08a00",
   "Cortex XSOAR": "#f0642d",
 };
 

@@ -4,7 +4,9 @@ import { getJson } from "@/api/client";
 import type { Health } from "@/api/types";
 import { AppSidebar, placeOf } from "@/components/app-sidebar";
 import { ChatProvider } from "@/components/chat-store";
+import { CommandPalette } from "@/components/command-palette";
 import { EvidenceProvider } from "@/components/evidence";
+import { ThemeToggle } from "@/components/theme";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -67,6 +69,8 @@ export function App() {
                   <h1 className="truncate text-base leading-tight font-semibold">{place.label}</h1>
                   <p className="hidden truncate text-xs text-muted-foreground sm:block">{place.about}</p>
                 </div>
+                <CommandPalette />
+                <ThemeToggle />
                 <ApiStatus />
               </header>
               <main className={chat ? "min-h-0 flex-1" : "flex-1"}>

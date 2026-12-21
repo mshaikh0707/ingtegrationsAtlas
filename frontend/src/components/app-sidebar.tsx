@@ -115,7 +115,7 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild tooltip="IntegrationAtlas">
               <NavLink to="/" onClick={() => isMobile && setOpenMobile(false)}>
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg brand">
                   <Compass className="size-4" />
                 </span>
                 <span className="grid leading-tight">

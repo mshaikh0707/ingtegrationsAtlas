@@ -1,13 +1,13 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/plus-jakarta-sans";
 @import "@fontsource-variable/geist-mono";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, monospace;
   --font-heading: var(--font-sans);
   --color-background: var(--background);
@@ -52,78 +52,85 @@
   --radius-4xl: calc(var(--radius) + 16px);
 }
 
-/* Palette of the IntegrationAtlas UI mockup. */
+/* Palette of the IntegrationAtlas UI mockup (purple primary, teal success). */
 :root {
   --background: hsl(0 0% 100%);
-  --foreground: hsl(222.2 84% 4.9%);
+  --foreground: hsl(262 28% 13%);
   --card: hsl(0 0% 100%);
-  --card-foreground: hsl(222.2 84% 4.9%);
+  --card-foreground: hsl(262 28% 13%);
   --popover: hsl(0 0% 100%);
-  --popover-foreground: hsl(222.2 84% 4.9%);
-  --primary: hsl(221.2 83.2% 45%);
-  --primary-foreground: hsl(210 40% 98%);
-  --secondary: hsl(210 40% 96.1%);
-  --secondary-foreground: hsl(222.2 47.4% 11.2%);
-  --muted: hsl(210 40% 96.1%);
-  --muted-foreground: hsl(215.4 16.3% 42%);
-  --accent: hsl(210 40% 96.1%);
-  --accent-foreground: hsl(222.2 47.4% 11.2%);
+  --popover-foreground: hsl(262 28% 13%);
+  --primary: hsl(266 84% 57%);
+  --primary-foreground: hsl(0 0% 100%);
+  --secondary: hsl(259 76% 96%);
+  --secondary-foreground: hsl(253 90% 15%);
+  --muted: hsl(252 33% 97%);
+  --muted-foreground: hsl(250 9% 36%);
+  --accent: hsl(259 76% 96%);
+  --accent-foreground: hsl(253 90% 15%);
   --destructive: hsl(0 72% 46%);
-  --success: hsl(152 69% 31%);
-  --warning: hsl(32 95% 40%);
-  --border: hsl(214.3 31.8% 91.4%);
-  --input: hsl(214.3 31.8% 88%);
-  --ring: hsl(221.2 83.2% 53.3%);
-  --chart-1: hsl(12 76% 55%);
-  --chart-2: hsl(173 58% 39%);
-  --chart-3: hsl(221 70% 50%);
-  --chart-4: hsl(43 74% 52%);
-  --chart-5: hsl(27 87% 60%);
+  --success: hsl(170 100% 26%);
+  --warning: hsl(32 95% 38%);
+  --border: hsl(253 20% 90%);
+  --input: hsl(253 18% 85%);
+  --ring: hsl(266 84% 57%);
+  --chart-1: hsl(266 84% 57%);
+  --chart-2: hsl(170 100% 37%);
+  --chart-3: hsl(253 90% 15%);
+  --chart-4: hsl(40 92% 50%);
+  --chart-5: hsl(280 90% 74%);
+  --brand-gradient: linear-gradient(135deg, #8738ed, #00bb9c);
   --radius: 0.5rem;
-  --sidebar: hsl(210 40% 98%);
-  --sidebar-foreground: hsl(222.2 84% 4.9%);
-  --sidebar-primary: hsl(221.2 83.2% 45%);
-  --sidebar-primary-foreground: hsl(210 40% 98%);
-  --sidebar-accent: hsl(210 40% 94%);
-  --sidebar-accent-foreground: hsl(222.2 47.4% 11.2%);
-  --sidebar-border: hsl(214.3 31.8% 91.4%);
-  --sidebar-ring: hsl(221.2 83.2% 53.3%);
+  --sidebar: hsl(252 33% 98.5%);
+  --sidebar-foreground: hsl(262 28% 13%);
+  --sidebar-primary: hsl(266 84% 57%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(259 76% 96%);
+  --sidebar-accent-foreground: hsl(253 90% 15%);
+  --sidebar-border: hsl(253 20% 90%);
+  --sidebar-ring: hsl(266 84% 57%);
 }
 
 .dark {
-  --background: hsl(222.2 84% 4.9%);
-  --foreground: hsl(210 40% 98%);
-  --card: hsl(222.2 70% 6.5%);
-  --card-foreground: hsl(210 40% 98%);
-  --popover: hsl(222.2 84% 4.9%);
-  --popover-foreground: hsl(210 40% 98%);
-  --primary: hsl(217.2 91.2% 59.8%);
-  --primary-foreground: hsl(222.2 47.4% 11.2%);
-  --secondary: hsl(217.2 32.6% 17.5%);
-  --secondary-foreground: hsl(210 40% 98%);
-  --muted: hsl(217.2 32.6% 17.5%);
-  --muted-foreground: hsl(215 20.2% 68%);
-  --accent: hsl(217.2 32.6% 17.5%);
-  --accent-foreground: hsl(210 40% 98%);
-  --destructive: hsl(0 62.8% 50%);
-  --success: hsl(152 60% 50%);
+  --background: hsl(253 70% 6%);
+  --foreground: hsl(252 33% 97%);
+  --card: hsl(253 58% 9%);
+  --card-foreground: hsl(252 33% 97%);
+  --popover: hsl(253 58% 9%);
+  --popover-foreground: hsl(252 33% 97%);
+  --primary: hsl(268 90% 70%);
+  --primary-foreground: hsl(253 90% 10%);
+  --secondary: hsl(255 42% 17%);
+  --secondary-foreground: hsl(252 33% 97%);
+  --muted: hsl(255 42% 14%);
+  --muted-foreground: hsl(255 15% 72%);
+  --accent: hsl(255 42% 18%);
+  --accent-foreground: hsl(252 33% 97%);
+  --destructive: hsl(0 70% 58%);
+  --success: hsl(170 100% 42%);
   --warning: hsl(38 92% 58%);
-  --border: hsl(217.2 32.6% 17.5%);
-  --input: hsl(217.2 32.6% 22%);
-  --ring: hsl(224.3 76.3% 48%);
-  --chart-1: hsl(12 80% 62%);
-  --chart-2: hsl(160 60% 45%);
-  --chart-3: hsl(220 70% 60%);
-  --chart-4: hsl(43 80% 58%);
-  --chart-5: hsl(340 75% 60%);
-  --sidebar: hsl(222.2 70% 6.5%);
-  --sidebar-foreground: hsl(210 40% 98%);
-  --sidebar-primary: hsl(217.2 91.2% 59.8%);
-  --sidebar-primary-foreground: hsl(222.2 47.4% 11.2%);
-  --sidebar-accent: hsl(217.2 32.6% 17.5%);
-  --sidebar-accent-foreground: hsl(210 40% 98%);
-  --sidebar-border: hsl(217.2 32.6% 17.5%);
-  --sidebar-ring: hsl(224.3 76.3% 48%);
+  --border: hsl(255 35% 20%);
+  --input: hsl(255 32% 26%);
+  --ring: hsl(268 90% 70%);
+  --chart-1: hsl(268 90% 70%);
+  --chart-2: hsl(170 100% 42%);
+  --chart-3: hsl(252 60% 80%);
+  --chart-4: hsl(43 90% 58%);
+  --chart-5: hsl(280 90% 80%);
+  --sidebar: hsl(253 64% 7.5%);
+  --sidebar-foreground: hsl(252 33% 97%);
+  --sidebar-primary: hsl(268 90% 70%);
+  --sidebar-primary-foreground: hsl(253 90% 10%);
+  --sidebar-accent: hsl(255 42% 18%);
+  --sidebar-accent-foreground: hsl(252 33% 97%);
+  --sidebar-border: hsl(255 35% 20%);
+  --sidebar-ring: hsl(268 90% 70%);
+}
+
+/* The mockup's brand mark: purple to teal. */
+.brand {
+  background: var(--brand-gradient);
+  color: #fff;
 }
 
 @layer base {

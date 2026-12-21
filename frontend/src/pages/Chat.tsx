@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { count, dollars, plural, seconds } from "@/format";
 
-const EXAMPLES = [
+export const EXAMPLES = [
   "How many integrations exist for Okta?",
   "Which platforms can isolate a host with CrowdStrike?",
   "Which focus products have SIEM coverage but no SOAR coverage?",
@@ -153,7 +153,7 @@ function Welcome({ onAsk }: { onAsk: (q: string) => void }) {
   return (
     <>
       <div className="py-6 text-center md:py-12">
-        <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+        <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl brand">
           <Compass className="size-6" />
         </span>
         <h2 className="text-2xl font-semibold tracking-tight">Ask about any indexed integration</h2>
