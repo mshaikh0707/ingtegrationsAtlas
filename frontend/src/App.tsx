@@ -10,6 +10,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Chat } from "@/pages/Chat";
 import { Coverage } from "@/pages/Coverage";
+import { Integrations } from "@/pages/Integrations";
 import { RunDetail } from "@/pages/RunDetail";
 import { Runs } from "@/pages/Runs";
 
@@ -66,6 +67,7 @@ export function App() {
             <main className={chat ? "min-h-0 flex-1" : "flex-1"}>
               <Routes>
                 <Route path="/" element={<Chat />} />
+                <Route path="/integrations" element={<Integrations />} />
                 <Route path="/coverage" element={<Coverage />} />
                 <Route path="/runs" element={<Runs />} />
                 <Route path="/runs/:id" element={<RunDetail />} />

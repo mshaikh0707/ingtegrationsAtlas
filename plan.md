@@ -1495,11 +1495,33 @@ class RunSummary(BaseModel): id: str; kind: str; started_at: datetime; ended_at:
 class RunDetail(RunSummary): sources_read: list | None
     llm_calls: list[dict]    # in order, with prompt and response; at most 500
     tool_calls: list[dict]   # in order, at most 500; each has `evidence`: the rows behind its
-                             # evidence_ids, each with `link` (its url, else the /files link)
+                             # evidence_ids, as EvidenceRow
+class EvidenceRow(BaseModel): id: int; source_id: str; path: str; line_start: int | None
+    line_end: int | None; url: str | None; quote: str
+    link: str                # its url, else the /files link
+
+class IntegrationRow(BaseModel): integration_id: int; name: str; platform: str
+    version: str | None; layer: str; products: list[str]; categories: list[str]; evidence_id: int
+    url: str                 # the integration's link, else its evidence link, else its /files link
+    use_cases: int; endpoints: int; mappings: int   # distinct rows in the views
+    has_retry: bool | None   # any endpoint retries; None when no endpoint says
+class IntegrationList(BaseModel): total: int; rows: list[IntegrationRow]
+class IntegrationDetail(BaseModel): integration: IntegrationRow; source_id: str
+    publisher: str | None; aliases: list[str]   # other names of its products, at most 12
+    evidence: EvidenceRow | None; version_evidence: EvidenceRow | None
+    use_cases: list[UseCaseRow]       # {name | None, raw_name, type, action, category,
+                                      #  version_added, date_added, evidence}
+    endpoints: list[EndpointRow]      # {method, host, path_template, auth, pagination,
+                                      #  rate_limit, use_cases, evidence}
+    mappings: list[MappingRow]        # {source_field, target_field, target_schema, transform,
+                                      #  use_case, evidence}; at most 500
+    error_handling: ErrorHandling | None   # {has_retry, backoff, handles_429, logs_errors,
+                                           #  evidence}, from the first endpoint that has it
+    permissions: list[PermissionRow]  # {scope_or_role, use_case, evidence}
 
 class StatsResponse(BaseModel): integrations: int; products: int (with an integration)
     focus_products: int; platforms: list[str]; by_platform, by_layer, by_category,
-    field_mappings: dict[str, int]; last_ingest: RunSummary | None
+    field_mappings: dict[str, int]; endpoints: int; last_ingest: RunSummary | None
 class IngestRequest(BaseModel): source_ids: list[str] = []  (empty: all); reextract: bool = False
 class IngestStarted(BaseModel): run_id: str
 ```
@@ -1509,7 +1531,8 @@ class IngestStarted(BaseModel): run_id: str
 | `POST /ask` | AskRequest (JSON only) | AskResponse; 422 for a bad body; 503 `{detail, run_id}` when the model is unavailable |
 | `POST /brief` | BriefRequest | BriefResponse (T27) |
 | `GET /coverage` | `?focus_only=true&category=` | CoverageResponse; 422 for an unknown category |
-| `GET /integrations` | `?product=` (required) `&platform=` | list[IntegrationRow] `{integration_id, name, platform, version, layer, url, categories, use_cases, evidence_id}`, by platform and name, at most 500. `url` is the integration's link, else its evidence link, else its `/files` link. For the coverage cell click (T29) |
+| `GET /integrations` | `?q=&product=&platform=&category=&limit=100&offset=0` (limit 1–500; q at most 200 characters) | IntegrationList, by first product (else name), platform and name. `q` matches the name, a product, a product alias or an endpoint path, case ignored, `%` and `_` literal. `total` counts every match. 422 for an unknown category |
+| `GET /integrations/{id}` | — | IntegrationDetail; 404 |
 | `GET /runs` | `?kind=&limit=50` (1–500) | list[RunSummary], newest first |
 | `GET /runs/{id}` | — | RunDetail; 404 |
 | `GET /stats` | — | StatsResponse; by_category lists every taxonomy category, 0 included |
@@ -1570,10 +1593,11 @@ CORS allows `http://localhost:5173`.
 The API base URL comes from `VITE_API_URL` (default `http://localhost:8010`). There is no state library beyond TanStack Query; sessions use a `session_id` in `localStorage`.
 
 *(Phase 4)* As built (`frontend/src/`), following the IntegrationAtlas UI mockup artifact and built from shadcn/ui components (Radix base, `components/ui/`, `components.json`):
-- Shell (`App.tsx`, `components/app-sidebar.tsx`): a collapsible sidebar (shadcn `Sidebar`, `collapsible="icon"`: it folds to icons with tooltips, opens as a sheet on small screens, toggles with Ctrl+B) grouped Explore (Ask, Coverage) and Operate (Runs), with an index card (platforms indexed, integrations, last ingest) in its footer. The header has the trigger, the page title and subtitle, and the API status. Pages for Integrations, Chronology, Priorities, Licensing and Sources from the mockup are added when their routes or tools exist.
+- Shell (`App.tsx`, `components/app-sidebar.tsx`): a collapsible sidebar (shadcn `Sidebar`, `collapsible="icon"`: it folds to icons with tooltips, opens as a sheet on small screens, toggles with Ctrl+B) grouped Explore (Ask, Integrations, Coverage) and Operate (Runs), with an index card (platforms indexed, integrations, last ingest) in its footer. The header has the trigger, the page title and subtitle, and the API status. Pages for Chronology, Priorities, Licensing and Sources from the mockup are added when their routes or tools exist.
 - Evidence panel (`components/evidence.tsx`): one right-hand `Sheet` opened by any citation chip, source row or run-step evidence id: platform or source, file, the quoted lines with their numbers, "Open the source" (the public URL, or the `/files` copy) and "Copy path". A query citation shows the tool result and links its run.
 - `pages/Chat.tsx`: when empty, the 6 examples and a line from `/stats`. A question shows a spinner with elapsed seconds, then the answer with chips, a Sources list, "Why this answer", "API response" (the JSON in a dialog), "Copy", and tokens, cost and time. Suggestions of unasked examples sit above the input. A 503 shows the API's message and links its run. "New chat" makes a new `session_id`. Turns are kept in `sessionStorage`; one still open when the page was left is marked interrupted. `/?q=...` asks that question once.
-- `pages/Coverage.tsx`: stat cards (integrations with per-category counts, platforms indexed of configured, products and focus products, field mappings per platform), integrations by platform, coverage gaps (focus products with SIEM and no SOAR anywhere), and the products-by-platform matrix: use cases per cell tinted by platform colour, a categories column, product search, focus or all products (all shows 200 at a time), "With" and "Without" category filters and a "SIEM but no SOAR" shortcut. A platform not indexed yet is marked so, not shown as a gap. A cell opens a sheet listing its integrations from `GET /integrations`, with "Ask about <product> on <platform>". `PriorityList` waits for the `priorities` tool (T24).
+- `pages/Coverage.tsx`: stat cards (integrations with per-category counts, platforms indexed of configured, products and focus products, field mappings per platform), integrations by platform, coverage gaps (focus products with SIEM and no SOAR anywhere), and the products-by-platform matrix: use cases per cell tinted by platform colour, a categories column, product search, focus or all products (all shows 200 at a time), "With" and "Without" category filters and a "SIEM but no SOAR" shortcut. A platform not indexed yet is marked so, not shown as a gap. A cell opens a sheet listing its integrations from `GET /integrations`, each linking to its detail on the Integrations page, with "Ask about <product> on <platform>". `PriorityList` waits for the `priorities` tool (T24).
+- `pages/Integrations.tsx` (`/integrations`): stat cards (integrations, products, API endpoints, field mappings), a search box (product, other name or API path; it waits 250 ms after typing), platform tabs and category tabs, kept in the address as `?q=&platform=&category=`. A table by product then platform: use cases with their categories, endpoints, mappings, retry (Unknown until code is read), version, and whether the code or only the listing was read; 100 rows at a time with "Show more". A row, or `?open=<id>`, opens a sheet from `GET /integrations/{id}` with "Open the source", "Ask about it" and tabs: Overview (platform, products, other names, version, publisher, source, use cases), Endpoints, Mappings (the first 500) and Errors (error handling and permissions). Each fact has an evidence button that opens the evidence panel; values the extractor recorded as unknown are not shown.
 - `pages/Runs.tsx`, `pages/RunDetail.tsx`: stat cards (questions asked, tokens, cost, median answer time), All / Ask / Ingest tabs and a table of the last 500 runs, refreshing while one runs. The detail has the question or input with totals, per-source counts for an ingest, and the trace: LLM and tool calls in time order as collapsible steps (prompt and response; arguments, error and evidence ids that open the evidence panel).
 - Brief page: with T31.
 - Look: the mockup's palette (blue primary, success and warning, chart colours for categories, one colour per platform in `components/platform.tsx`), Geist and Geist Mono, light or dark from the system setting.

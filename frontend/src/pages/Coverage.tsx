@@ -8,7 +8,7 @@ import {
   type Category,
   type CoverageCell,
   type CoverageResponse,
-  type IntegrationRow,
+  type IntegrationList,
   type Stats,
 } from "@/api/types";
 import { CategoryBadge, categoryColour, PlatformChip, PlatformDot, platformColour, shortName } from "@/components/platform";
@@ -54,7 +54,7 @@ function Choice<T extends string>(props: {
 function IntegrationsSheet({ picked, onClose }: { picked: Picked | null; onClose: () => void }) {
   const rows = useQuery({
     queryKey: ["integrations", picked],
-    queryFn: () => getJson<IntegrationRow[]>("/integrations", picked ?? {}),
+    queryFn: () => getJson<IntegrationList>("/integrations", { ...picked, limit: 500 }),
     enabled: picked !== null,
   });
   return (
@@ -67,17 +67,19 @@ function IntegrationsSheet({ picked, onClose }: { picked: Picked | null; onClose
                 {picked.product} on {picked.platform}
               </SheetTitle>
               <SheetDescription>
-                {rows.data ? plural(rows.data.length, "integration") : "The integrations behind this cell"}
+                {rows.data ? plural(rows.data.total, "integration") : "The integrations behind this cell"}
               </SheetDescription>
             </SheetHeader>
             <div className="space-y-3 p-4">
               {rows.isPending && <p className="text-muted-foreground">Loading…</p>}
               {rows.isError && <p className="text-destructive">{rows.error.message}</p>}
-              {rows.data?.map((r) => (
+              {rows.data?.rows.map((r) => (
                 <Card key={r.integration_id} size="sm" className="px-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="font-medium">{r.name}</div>
+                      <Link to={`/integrations?open=${r.integration_id}`} className="font-medium hover:underline">
+                        {r.name}
+                      </Link>
                       <div className="text-xs text-muted-foreground">
                         {r.version ? `Version ${r.version}` : "Version unknown"}, {plural(r.use_cases, "use case")},{" "}
                         {r.layer === "deep" ? "fully read" : "read from its listing"}

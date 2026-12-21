@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from atlas.api import routes_ask, routes_data, routes_runs
+from atlas.api import routes_ask, routes_data, routes_integrations, routes_runs
 from atlas.llm.gateway import LLMUnavailable
 from atlas.store.db import writer_engine
 
@@ -46,6 +46,7 @@ def model_unavailable(request: Request, e: LLMUnavailable) -> JSONResponse:
 
 app.include_router(routes_ask.router)
 app.include_router(routes_data.router)
+app.include_router(routes_integrations.router)
 app.include_router(routes_runs.router)
 
 

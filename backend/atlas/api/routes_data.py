@@ -1,4 +1,4 @@
-"""What is indexed: GET /coverage, /integrations, /stats and /files/... (stored source files)."""
+"""What is indexed: GET /coverage, /stats and /files/... (the stored source files)."""
 
 import re
 from typing import get_args
@@ -8,10 +8,9 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy import text
 
 from atlas.agent.args import Category
-from atlas.agent.citations import local_link
 from atlas.agent.tools import index_size
 from atlas.api.routes_runs import last_run
-from atlas.api.schemas import CoverageCell, CoverageResponse, IntegrationRow, StatsResponse
+from atlas.api.schemas import CoverageCell, CoverageResponse, StatsResponse
 from atlas.config.loader import get_config
 from atlas.ingest.fetch.base import files_dir
 from atlas.settings import get_settings
@@ -67,51 +66,6 @@ def coverage(focus_only: bool = True, category: Category | None = None) -> Cover
     return CoverageResponse(platforms=every, products=products, cells=cells, totals=totals)
 
 
-MAX_INTEGRATIONS = 500
-
-
-@router.get("/integrations")
-def integrations(
-    product: str = Query(min_length=1, description="Canonical product, as /coverage names it"),
-    platform: str | None = None,
-) -> list[IntegrationRow]:
-    """The integrations behind a coverage cell, by platform and name."""
-    with agent_engine().connect() as c:
-        rows = c.execute(
-            text(
-                "SELECT i.integration_id, i.name, i.platform, i.version, i.layer, i.url, "
-                "i.evidence_id, e.url AS evidence_url, e.source_id, e.path, "
-                "e.line_start, e.line_end, "
-                "coalesce(array_agg(DISTINCT u.category) FILTER (WHERE u.category IS NOT NULL), "
-                "'{}') AS categories, count(DISTINCT u.use_case_id) AS use_cases "
-                "FROM v_integration i JOIN evidence e ON e.id = i.evidence_id "
-                "LEFT JOIN v_use_case u ON u.integration_id = i.integration_id "
-                "WHERE :product = ANY(i.products) "
-                "AND (CAST(:platform AS text) IS NULL OR i.platform = :platform) "
-                "GROUP BY i.integration_id, i.name, i.platform, i.version, i.layer, i.url, "
-                "i.evidence_id, e.url, e.source_id, e.path, e.line_start, e.line_end "
-                "ORDER BY i.platform, i.name LIMIT :max"
-            ),
-            {"product": product, "platform": platform, "max": MAX_INTEGRATIONS},
-        ).all()
-    return [
-        IntegrationRow(
-            integration_id=r.integration_id,
-            name=r.name,
-            platform=r.platform,
-            version=r.version,
-            layer=r.layer,
-            url=r.url
-            or r.evidence_url
-            or local_link(r.source_id, r.path, r.line_start, r.line_end),
-            categories=sorted(r.categories),
-            use_cases=r.use_cases,
-            evidence_id=r.evidence_id,
-        )
-        for r in rows
-    ]
-
-
 @router.get("/stats")
 def stats() -> StatsResponse:
     with agent_engine().connect() as c:
@@ -128,6 +82,9 @@ def stats() -> StatsResponse:
         mappings = grouped(
             "SELECT platform, count(DISTINCT mapping_id) FROM v_field_mapping GROUP BY 1 ORDER BY 1"
         )
+        endpoints = c.execute(
+            text("SELECT count(DISTINCT endpoint_id) FROM v_endpoint")
+        ).scalar_one()
         products = c.execute(
             text("SELECT count(DISTINCT p) FROM v_integration, unnest(products) AS p")
         ).scalar_one()
@@ -143,6 +100,7 @@ def stats() -> StatsResponse:
         by_layer=by_layer,
         by_category={x: by_category.get(x, 0) for x in get_args(Category)},
         field_mappings=mappings,
+        endpoints=endpoints,
         last_ingest=last_run("ingest"),
     )
 

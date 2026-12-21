@@ -42,6 +42,17 @@ class CoverageResponse(BaseModel):
     totals: dict[str, int]  # indexed integrations per platform; 0 when not indexed yet
 
 
+class EvidenceRow(BaseModel):
+    id: int
+    source_id: str
+    path: str
+    line_start: int | None
+    line_end: int | None
+    url: str | None
+    quote: str
+    link: str  # its url, else the /files link to the stored lines
+
+
 class IntegrationRow(BaseModel):
     integration_id: int
     name: str
@@ -49,9 +60,77 @@ class IntegrationRow(BaseModel):
     version: str | None
     layer: str
     url: str  # the integration at the indexed commit, else its evidence, else the stored file
+    products: list[str]
     categories: list[str]  # SIEM, SOAR or Observability, from its use cases
     use_cases: int
+    endpoints: int
+    mappings: int
+    has_retry: bool | None  # None: not known
     evidence_id: int
+
+
+class IntegrationList(BaseModel):
+    total: int  # matching integrations, before limit and offset
+    rows: list[IntegrationRow]
+
+
+class UseCaseRow(BaseModel):
+    name: str | None  # readable name; None when only the raw name is known
+    raw_name: str
+    type: str | None
+    action: str | None
+    category: str | None
+    version_added: str | None
+    date_added: str | None
+    evidence: EvidenceRow | None
+
+
+class EndpointRow(BaseModel):
+    method: str | None
+    host: str | None
+    path_template: str
+    auth: str | None
+    pagination: str | None
+    rate_limit: str | None
+    use_cases: list[str]
+    evidence: EvidenceRow | None
+
+
+class MappingRow(BaseModel):
+    source_field: str
+    target_field: str
+    target_schema: str | None
+    transform: str | None
+    use_case: str | None
+    evidence: EvidenceRow | None
+
+
+class ErrorHandling(BaseModel):
+    has_retry: bool | None
+    backoff: str | None
+    handles_429: bool | None
+    logs_errors: bool | None
+    evidence: EvidenceRow | None
+
+
+class PermissionRow(BaseModel):
+    scope_or_role: str
+    use_case: str | None
+    evidence: EvidenceRow | None
+
+
+class IntegrationDetail(BaseModel):
+    integration: IntegrationRow
+    source_id: str
+    publisher: str | None
+    aliases: list[str]  # other names of its products
+    evidence: EvidenceRow | None  # for the integration itself
+    version_evidence: EvidenceRow | None
+    use_cases: list[UseCaseRow]
+    endpoints: list[EndpointRow]
+    mappings: list[MappingRow]  # at most 500; integration.mappings has the total
+    error_handling: ErrorHandling | None  # None: nothing known
+    permissions: list[PermissionRow]
 
 
 class RunSummary(BaseModel):
@@ -84,6 +163,7 @@ class StatsResponse(BaseModel):
     by_layer: dict[str, int]  # integrations
     by_category: dict[str, int]  # integrations with a use case of that category
     field_mappings: dict[str, int]  # per platform
+    endpoints: int  # API endpoints read from integrations
     last_ingest: RunSummary | None
 
 

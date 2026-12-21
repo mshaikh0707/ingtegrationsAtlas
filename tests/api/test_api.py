@@ -158,6 +158,7 @@ def test_stats(client):
     assert body["by_layer"] == {"catalog": 5, "deep": 2}
     assert body["by_category"] == {"SIEM": 4, "SOAR": 3, "Observability": 0}
     assert body["field_mappings"] == {"Elastic": 17, "Microsoft Sentinel": 7}
+    assert body["endpoints"] == 2
     assert body["last_ingest"] is None
 
 
@@ -247,19 +248,61 @@ def test_an_ingest_left_running_is_marked_failed(seeded):
     assert tuple(row) == ("failed", "stopped before it finished")
 
 
-def test_integrations_behind_a_cell(client):
-    rows = client.get("/integrations", params={"product": "Okta"}).json()
-    assert [(r["platform"], r["name"]) for r in rows] == [
-        ("Elastic", "Okta"),
-        ("Microsoft Sentinel", "Okta Single Sign-On"),
-        ("Splunk SOAR", "Okta"),
-    ]
-    assert rows[0]["categories"] == ["SIEM"] and rows[0]["use_cases"] == 1
-    assert rows[0]["url"] == "https://example.com/file10#L10" and rows[0]["version"] == "3.1.0"
-    falcon = client.get(
-        "/integrations", params={"product": "CrowdStrike Falcon", "platform": "Splunk SOAR"}
+def ids(client, **params):
+    body = client.get("/integrations", params=params).json()
+    return body["total"], [r["integration_id"] for r in body["rows"]]
+
+
+def test_integrations_are_listed_by_product_then_platform(client):
+    assert ids(client) == (7, [3, 2, 5, 7, 1, 4, 6])
+    assert ids(client, limit=2, offset=2) == (7, [5, 7])
+    assert ids(client, product="Okta", platform="Splunk SOAR") == (1, [6])
+    assert ids(client, platform="Elastic", category="SIEM") == (3, [3, 2, 1])
+    assert ids(client, category="SOAR") == (3, [5, 7, 6])
+
+
+def test_integrations_are_found_by_name_alias_or_api_path(client):
+    assert ids(client, q="falcon") == (3, [2, 5, 7])  # an alias of CrowdStrike Falcon
+    assert ids(client, q="Single Sign") == (1, [4])
+    assert ids(client, q="/api/v1/logs") == (1, [1])
+    assert ids(client, q="%") == (0, [])  # matched as text, not as a pattern
+
+
+def test_an_integration_row_says_what_it_implements(client):
+    rows = {r["integration_id"]: r for r in client.get("/integrations").json()["rows"]}
+    okta = rows[1]
+    assert (okta["name"], okta["platform"], okta["version"]) == ("Okta", "Elastic", "3.1.0")
+    assert (okta["use_cases"], okta["endpoints"], okta["mappings"]) == (1, 1, 15)
+    assert okta["categories"] == ["SIEM"] and okta["products"] == ["Okta"]
+    assert okta["has_retry"] is None  # not known, which is not "no"
+    assert okta["url"] == "https://example.com/file10#L10"
+    assert rows[7]["has_retry"] is True
+    assert rows[7]["url"] == "/files/splunk_soar/unit/file31.yml#L31-L31"  # no url: the stored file
+    assert client.get("/integrations", params={"category": "XDR"}).status_code == 422
+    assert client.get("/integrations", params={"limit": 501}).status_code == 422
+
+
+def test_an_integration_in_detail_with_its_evidence(client):
+    soar = client.get("/integrations/7").json()
+    assert soar["integration"]["name"] == "CrowdStrike OAuth" and soar["source_id"] == "splunk_soar"
+    assert soar["aliases"] == ["crowdstrike", "falcon"]
+    [uc] = soar["use_cases"]
+    assert (uc["raw_name"], uc["action"], uc["category"]) == (
+        "quarantine device",
+        "isolate_host",
+        "SOAR",
     )
-    [oauth] = falcon.json()
-    assert oauth["url"] == "/files/splunk_soar/unit/file31.yml#L31-L31"  # no url: the stored file
-    assert client.get("/integrations", params={"product": "Nope"}).json() == []
-    assert client.get("/integrations").status_code == 422
+    assert uc["evidence"]["link"] == "https://example.com/file33#L33"
+    [ep] = soar["endpoints"]
+    assert (ep["method"], ep["path_template"]) == ("POST", "/devices/entities/{id}")
+    assert ep["auth"] == "oauth2_client_credentials" and ep["evidence"]["id"] == 34
+    handling = soar["error_handling"]
+    assert handling["has_retry"] is True and handling["evidence"]["id"] == 35
+    assert soar["evidence"]["link"] == "/files/splunk_soar/unit/file31.yml#L31-L31"
+
+    okta = client.get("/integrations/1").json()
+    assert okta["version_evidence"]["id"] == 11 and len(okta["mappings"]) == 15
+    assert okta["error_handling"] is None  # its endpoint has no error handling read
+    first = okta["mappings"][0]
+    assert first["evidence"]["quote"] == "quote 18" and first["target_schema"] == "ECS"
+    assert client.get("/integrations/999").status_code == 404

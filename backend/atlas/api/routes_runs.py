@@ -7,7 +7,7 @@ import threading
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import text
 
-from atlas.agent.citations import local_link
+from atlas.api.evidence import evidence_rows
 from atlas.api.schemas import IngestRequest, IngestStarted, RunDetail, RunSummary
 from atlas.config.loader import get_config
 from atlas.ingest.pipeline import IngestBusy, ingest
@@ -79,19 +79,9 @@ def run_detail(run_id: str) -> RunDetail:
                 p,
             ).mappings()
         ]
-        ids = sorted({e for t in tool_calls for e in t["evidence_ids"]})
         evidence = {
-            r.id: {
-                **r._mapping,
-                "link": r.url or local_link(r.source_id, r.path, r.line_start, r.line_end),
-            }
-            for r in c.execute(
-                text(
-                    "SELECT id, source_id, path, line_start, line_end, url, quote "
-                    "FROM evidence WHERE id = ANY(:ids)"
-                ),
-                {"ids": ids},
-            )
+            i: e.model_dump()
+            for i, e in evidence_rows(c, (e for t in tool_calls for e in t["evidence_ids"])).items()
         }
     for t in tool_calls:
         t["evidence"] = [evidence[e] for e in dict.fromkeys(t["evidence_ids"]) if e in evidence]

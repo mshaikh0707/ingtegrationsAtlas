@@ -43,9 +43,70 @@ export type IntegrationRow = {
   version: string | null;
   layer: string;
   url: string;
+  products: string[];
   categories: Category[];
   use_cases: number;
+  endpoints: number;
+  mappings: number;
+  has_retry: boolean | null;
   evidence_id: number;
+};
+
+export type IntegrationList = { total: number; rows: IntegrationRow[] };
+
+export type UseCaseRow = {
+  name: string | null;
+  raw_name: string;
+  type: string | null;
+  action: string | null;
+  category: Category | null;
+  version_added: string | null;
+  date_added: string | null;
+  evidence: Evidence | null;
+};
+
+export type EndpointRow = {
+  method: string | null;
+  host: string | null;
+  path_template: string;
+  auth: string | null;
+  pagination: string | null;
+  rate_limit: string | null;
+  use_cases: string[];
+  evidence: Evidence | null;
+};
+
+export type MappingRow = {
+  source_field: string;
+  target_field: string;
+  target_schema: string | null;
+  transform: string | null;
+  use_case: string | null;
+  evidence: Evidence | null;
+};
+
+export type ErrorHandling = {
+  has_retry: boolean | null;
+  backoff: string | null;
+  handles_429: boolean | null;
+  logs_errors: boolean | null;
+  evidence: Evidence | null;
+};
+
+export type PermissionRow = { scope_or_role: string; use_case: string | null; evidence: Evidence | null };
+
+export type IntegrationDetail = {
+  integration: IntegrationRow;
+  source_id: string;
+  publisher: string | null;
+  aliases: string[];
+  evidence: Evidence | null;
+  version_evidence: Evidence | null;
+  use_cases: UseCaseRow[];
+  endpoints: EndpointRow[];
+  mappings: MappingRow[];
+  error_handling: ErrorHandling | null;
+  permissions: PermissionRow[];
 };
 
 export type RunSummary = {
@@ -115,6 +176,7 @@ export type Stats = {
   by_layer: Record<string, number>;
   by_category: Record<Category, number>;
   field_mappings: Record<string, number>;
+  endpoints: number;
   last_ingest: RunSummary | null;
 };
 
