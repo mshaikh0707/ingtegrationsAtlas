@@ -53,6 +53,15 @@ class CompareMappingsArgs(Args):
     )
     platforms: list[str] = Field([], description="Only these platforms; leave out for all")
 
+    @model_validator(mode="before")
+    @classmethod
+    def _one_platform(cls, data: Any) -> Any:
+        """The other tools take `platform`, so models give that here too."""
+        if isinstance(data, dict) and "platform" in data and not data.get("platforms"):
+            data = {**data, "platforms": data["platform"]}
+            del data["platform"]
+        return data
+
     @field_validator("platforms", mode="before")
     @classmethod
     def _as_list(cls, value: Any) -> Any:
@@ -83,6 +92,7 @@ class PrioritiesArgs(Args):
     )
     tier: Literal["P1", "P2", "P3"] | None = None
     use_case_type: str | None = Field(None, description="A use-case type from the list")
+    action: str | None = Field(None, description="A response action from the list")
 
 
 class LicensingArgs(Args):

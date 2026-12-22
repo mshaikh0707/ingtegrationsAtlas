@@ -47,11 +47,17 @@ def _called(call: ToolCall) -> dict:
 
 
 def _gather(
-    role: str, messages: list[dict], backing: Backing, names: str, mapping: bool = False
+    role: str,
+    messages: list[dict],
+    backing: Backing,
+    names: str,
+    mapping: bool = False,
+    on_subject: bool = False,
 ) -> str:
     """Let the model call tools until it answers. Returns its draft answer.
 
     `mapping`: the question asks how a named product's fields are mapped.
+    `on_subject`: the rules are sure of the subject, so a first refusal is questioned once.
     """
     limits = get_config().models.limits
     done: set[str] = set()
@@ -59,7 +65,14 @@ def _gather(
     for _ in range(limits.agent_max_tool_calls):
         reply = gateway.complete(role, messages, tools=TOOL_SCHEMAS)
         if not reply.tool_calls and guard.is_out_of_scope(reply.text or ""):
-            return guard.OUT_OF_SCOPE
+            if not on_subject:
+                return guard.OUT_OF_SCOPE
+            on_subject = False
+            # Small models go on refusing while the rule about it is in sight.
+            system = messages[0]["content"].replace(prompts.SCOPE, "")
+            messages[0] = {"role": "system", "content": system}
+            messages.append({"role": "user", "content": prompts.ON_SUBJECT})
+            continue
         if not reply.tool_calls:
             last = next((r for r in reversed(backing.results) if not r.error), None)
             listed = last and last.tool == "find_integrations" and 0 < len(last.rows) <= 10
@@ -159,7 +172,8 @@ def ask(question: str, session_id: str | None = None) -> AskResult:
         )
         backing = Backing(question=question)
         try:
-            draft = _gather(role, messages, backing, names, mapping)
+            on_subject = guard.is_on_subject(question, mentioned)
+            draft = _gather(role, messages, backing, names, mapping, on_subject)
             if guard.is_out_of_scope(draft):
                 run.counts = {"tools": len(backing.results), "citations": 0, "guard": "model"}
                 return AskResult(

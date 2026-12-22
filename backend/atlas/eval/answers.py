@@ -66,6 +66,11 @@ def _sentences(answer: str) -> list[str]:
     return out
 
 
+def _says_no(sentence: str) -> bool:
+    """Whether the words say no; a quoted expression such as `x == "unknown"` does not."""
+    return NEGATION.search(re.sub(r"`[^`]*`", "", sentence)) is not None
+
+
 def _has(sentence: str, term: str) -> bool:
     start = r"(?<!\w)" if term[0].isalnum() else ""
     end = r"(?:e?s)?(?!\w)" if term[-1].isalnum() else ""
@@ -96,10 +101,10 @@ def score(answer: str, expect: Expect) -> str:
         said = [s for s in sentences if any(_has(s, t) for t in terms)]
         if not said:
             return f"does not mention {' or '.join(terms)}"
-        if not wants_no and all(NEGATION.search(s) for s in said):
+        if not wants_no and all(_says_no(s) for s in said):
             return f"mentions {' or '.join(terms)} only to say no"
     for term in expect.none:
-        if any(_has(s, term) and not NEGATION.search(s) for s in sentences):
+        if any(_has(s, term) and not _says_no(s) for s in sentences):
             return f"wrongly includes {term}"
     return ""
 

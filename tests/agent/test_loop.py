@@ -169,6 +169,24 @@ def test_the_model_can_turn_down_a_question_the_rules_let_through(model):
     assert len(model.sent) == 1 and "OUT_OF_SCOPE" in model.sent[0][0]["content"]
 
 
+def test_a_refusal_of_a_question_on_the_subject_is_questioned_once(model):
+    model.replies = ["OUT_OF_SCOPE", FIND_OKTA, "There are 3 [Q1]."]
+    assert ask("Which Okta plan do I need for audit logs?").answer == "There are 3 [1]."
+    assert "on the subject" in model.sent[1][-1]["content"]
+    assert "OUT_OF_SCOPE" not in model.sent[1][0]["content"]
+
+    model.sent.clear()
+    model.replies = ["OUT_OF_SCOPE", "OUT_OF_SCOPE"]
+    r = ask("Write a poem about Okta logs.")
+    assert r.answer.startswith("I only answer questions about the indexed")
+    assert len(model.sent) == 2
+
+    # A poem written after all has nothing to cite, so none of it is shown.
+    poem = "Okta logs drift by the moon."
+    model.replies = ["OUT_OF_SCOPE", FIND_OKTA, poem, poem]
+    assert "moon" not in ask("Write a poem about Okta logs.").answer
+
+
 @pytest.mark.llm
 @pytest.mark.skipif(not os.environ.get("ATLAS_TEST_AGENT_ROLE"), reason="ATLAS_TEST_AGENT_ROLE")
 @pytest.mark.parametrize(

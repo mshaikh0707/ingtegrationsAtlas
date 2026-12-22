@@ -92,6 +92,12 @@ def classify(
     return Verdict("off_topic")
 
 
+def is_on_subject(question: str, mentioned: dict[str, list[str]]) -> bool:
+    """Whether the question both names a product or platform and asks as integrations do."""
+    named = any(mentioned.get(k) for k in ("product", "platform"))
+    return named and DOMAIN.search(question) is not None
+
+
 def is_out_of_scope(draft: str) -> bool:
     """The model's reply for a question the rules let through but that is off the subject."""
     return draft.strip().strip("`*.").upper().startswith(OUT_OF_SCOPE)

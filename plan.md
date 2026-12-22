@@ -13,7 +13,7 @@ This is the build spec for coding agents and developers. Use it with:
 
 **Amended 21 Dec 2026** while building the first `atlas ask` and the mapping comparison, marked *(Phase 3)*, in §2, §3, §4.1, §4.2, §4.5, §5.1, §5.2, §6.3, §6.4, §6.10, §7.1, §7.2, §7.4, §7.5, §8, T24–T26 and T28–T30.
 
-**Amended 21 Dec 2026** while building deep parsing of chosen integrations, marked *(Phase 2)*, in §4.1, §4.5, §5.1, §6.5–§6.7, §6.10, §7.1, §7.5, §8 and T17–T19; and for the Settings page in §4.7, §7.5 and §8. On 22 Dec, for the build brief, the chat changes and the product page, in §7.4, §7.5, §8, T26, T27 and T31; and for chronology and priority in §5.1, §6.9, §6.10, §7.5, §8, T20 and T22; and for licence sentences in connector docs and the mockup's Licensing, Timeline and Priority tabs in §4.1, §5.1, §6.9, §7.5, §8 and T21; and for the chat's subject guard and glossary in §7.4; and for `atlas ingest --unit` in §6.10; and for the `priorities` and `licensing` tools in §7.2 and T24; and for browsing a source by product in §7.5 and §8; and for the map and the redesign in §7.5 and §8; and for the ingest limit in §6.10, §7.5 and §8; and for the `chronology`, `sql` and `read_source` tools in §7.2, §7.4 and T24; and for the evaluation, marked *(Phase 5)*, in §6.10, T32 and T33.
+**Amended 21 Dec 2026** while building deep parsing of chosen integrations, marked *(Phase 2)*, in §4.1, §4.5, §5.1, §6.5–§6.7, §6.10, §7.1, §7.5, §8 and T17–T19; and for the Settings page in §4.7, §7.5 and §8. On 22 Dec, for the build brief, the chat changes and the product page, in §7.4, §7.5, §8, T26, T27 and T31; and for chronology and priority in §5.1, §6.9, §6.10, §7.5, §8, T20 and T22; and for licence sentences in connector docs and the mockup's Licensing, Timeline and Priority tabs in §4.1, §5.1, §6.9, §7.5, §8 and T21; and for the chat's subject guard and glossary in §7.4; and for `atlas ingest --unit` in §6.10; and for the `priorities` and `licensing` tools in §7.2 and T24; and for browsing a source by product in §7.5 and §8; and for the map and the redesign in §7.5 and §8; and for the ingest limit in §6.10, §7.5 and §8; and for the `chronology`, `sql` and `read_source` tools in §7.2, §7.4 and T24; and for the evaluation, marked *(Phase 5)*, in §6.10, T32 and T33; and for the agent fixes it led to, in §7.2 and §7.4.
 
 If this plan and the HLD/LLD disagree on a contract (a model, table, tool or endpoint), **this plan wins**. Update the HLD/LLD afterwards.
 
@@ -1421,7 +1421,7 @@ Rows are capped at `tool_max_rows` (50). Evidence ids are database ids; the mode
 *(Phase 3)*
 - Built: every tool but `search`, which waits for §7.3.
 
-*(Phase 3)* **`priorities`** (`PrioritiesArgs`: `product`, `platform`, `missing_on`, `tier`, `use_case_type`, all optional):
+*(Phase 3)* **`priorities`** (`PrioritiesArgs`: `product`, `platform`, `missing_on`, `tier`, `use_case_type`, `action`, all optional):
 - Reads `v_priority`, sorted by score then coverage. Each row: `product, use_case_type, action, tier, score, coverage, maturity, licence, depth, licence_basis, platforms`, and `evidence_ids` with one use case per platform that has it (the lowest evidence id), since `v_priority` has none.
 - `platform` keeps use cases that platform has; `missing_on` keeps those it lacks, which is what to build there.
 - `counts`: rows per tier. `note`: what the score's parts mean and the weights.
@@ -1437,7 +1437,7 @@ Rows are capped at `tool_max_rows` (50). Evidence ids are database ids; the mode
 - Look-alike products ("Okta Verify" for "Okta") are named in `note`, since they are counted separately.
 - `get_integration` lists up to 10 rows of each kind.
 
-**Misplaced names.** Before any tool runs, a `platform`, `use_case_type` or `action` that is wrong where it is, but is a valid name for exactly one other argument of that tool, moves there if that argument is free or itself wrong. The result's `note` says what was read as what. Small models often give a product as `platform`.
+**Misplaced names.** Before any tool runs, a `platform`, `missing_on`, `use_case_type` or `action` that is wrong where it is, but is a valid name for exactly one other argument of that tool (`tier` included), moves there if that argument is free or itself wrong. The result's `note` says what was read as what. A value that repeats the argument it fits (`platform: X, product: X`) is dropped, as is the name of an argument or a view's column given as a value (`action: version_added`), and the note says so *(Phase 5)*. `compare_mappings` also takes `platform` for `platforms`. Small models often give a product as `platform`.
 
 *(Phase 3)* **`chronology`** (`ChronologyArgs`):
 - Reads `v_chronology`, oldest first (`newest_first` turns it round), undated rows last. An integration for several products is one row. Row: `product` or `products, platform, integration, name, type, action, date_added, version_added, date_source`, and `evidence_ids` with the line that gives the date before the use case's own.
@@ -1546,7 +1546,7 @@ def ask(question: str, session_id: str | None = None) -> AskResult:
 - A question is **on topic** when it names an indexed product, platform, category or action, uses the words of integrations (API, mapping, licence, SIEM, playbook and others), or is a short follow-up (10 words or fewer) in a running session.
 - Anything else is **off topic**, and gets the fixed `prompts.OFF_TOPIC` reply, which says what the chat covers.
 
-Neither kind calls the model or tools, or is remembered in the session. The run records `counts.guard` = `definition` or `off_topic`. A question the rules let through but that is not about integrations is caught by the system prompt: the model replies `OUT_OF_SCOPE`, the loop stops at once, and the answer is `OFF_TOPIC` (`counts.guard = model`).
+Neither kind calls the model or tools, or is remembered in the session. The run records `counts.guard` = `definition` or `off_topic`. A question the rules let through but that is not about integrations is caught by the system prompt: the model replies `OUT_OF_SCOPE`, the loop stops at once, and the answer is `OFF_TOPIC` (`counts.guard = model`). *(Phase 5)* When the question names a product or platform and uses a word of integrations (`guard.is_on_subject`), the first such reply is questioned once (`prompts.ON_SUBJECT`), without the scope rule in the system prompt; a second one stands.
 - Field names such as `actor.id` are found in the question too, but not action names (`isolate_host`). A platform's last word counts as its name when it is in no other name ("Sentinel"). A category beats a product of the same name ("SOAR").
 
 *(Phase 3)* **Claim check** (`citations.py`), stricter than the first design. A sentence, list item or table row is refused when:

@@ -133,6 +133,53 @@ def test_names_given_as_the_wrong_argument_are_moved():
     )
 
 
+def test_values_that_say_nothing_new_are_dropped():
+    # The product given twice, and an argument's own name given as a value.
+    result = run_tool(
+        "chronology", {"product": "Okta", "platform": "Okta", "action": "added_after"}
+    )
+    plain = run_tool("chronology", {"product": "Okta"})
+    assert result.error is None and result.rows == plain.rows
+    assert "Ignored platform 'Okta', which is the product." in result.note
+    assert "Ignored action 'added_after', which is not one." in result.note
+    column = run_tool("chronology", {"product": "Okta", "action": "version_added"})
+    assert column.error is None and column.rows == plain.rows
+    # A value moved into a slot is kept when the one it replaced is an argument's name.
+    both = find(use_case_type="isolate_host", action="added_after")
+    assert both.error is None and both.total == find(action="isolate_host").total
+    # Any other wrong value is still explained, not dropped.
+    assert "is not a known action" in run_tool("chronology", {"action": "explode"}).error
+
+
+def test_priorities_take_an_action_wherever_it_is_given(test_db):
+    with test_db.writer_engine().begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO priority_score (product_id, use_case_type, action, score, tier, "
+                "components) VALUES (2, 'incident_response', 'isolate_host', 0.5, 'P2', '{}'), "
+                "(2, 'alert_ingestion', '', 0.9, 'P1', '{}')"
+            )
+        )
+    right = run_tool("priorities", {"product": "CrowdStrike", "action": "isolate_host"})
+    assert [r["tier"] for r in right.rows] == ["P2"]
+    moved = run_tool("priorities", {"product": "CrowdStrike", "use_case_type": "isolate_host"})
+    assert moved.rows == right.rows
+    tier = run_tool("priorities", {"product": "CrowdStrike", "action": "p1"})
+    assert [r["use_case_type"] for r in tier.rows] == ["alert_ingestion"]
+    as_gap = run_tool("priorities", {"product": "CrowdStrike", "missing_on": "alert_ingestion"})
+    assert as_gap.error is None and [r["tier"] for r in as_gap.rows] == ["P1"]
+    gap = run_tool("priorities", {"product": "CrowdStrike", "missing_on": "Splunk SOAR"})
+    assert [r["use_case_type"] for r in gap.rows] == ["alert_ingestion"]
+
+
+def test_compare_mappings_takes_one_platform():
+    one = run_tool("compare_mappings", {"product": "Okta", "platform": "Elastic"})
+    assert one.error is None
+    assert (
+        one.rows == run_tool("compare_mappings", {"product": "Okta", "platforms": ["Elastic"]}).rows
+    )
+
+
 def test_get_integration_lists_parts_and_limits_them():
     result = run_tool("get_integration", {"integration_id": 1})
     assert result.counts == {"use_case": 1, "api_call": 1, "field_mapping": 15, "permission": 0}

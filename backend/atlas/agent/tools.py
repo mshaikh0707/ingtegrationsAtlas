@@ -58,6 +58,7 @@ LINE = 300  # characters of one line
 MAX_HOPS = 4  # mappings followed from a raw field to its last name
 # actor.id, src_ip; not "e.g."
 FIELD_NAME = re.compile(r"(?<![\w./@])[A-Za-z]\w+(?:[._][A-Za-z]\w*)+(?![\w/])")
+TIERS = ("P1", "P2", "P3")
 FILLERS = {"", "null", "none", "all", "any", "unknown", "n/a"}  # "no filter", in models' words
 
 
@@ -217,6 +218,7 @@ class Names:
             "use_case_type": self.use_case_type(raw),
             "action": self.action(raw),
             "product": self.product(raw)[0],
+            "tier": raw.strip().upper() if raw.strip().upper() in TIERS else None,
         }
         return {kind: name for kind, name in kinds.items() if name}
 
@@ -225,21 +227,36 @@ class Names:
 
         Small models give a product as `platform`, or an action as `use_case_type`. A value moves
         only if it is wrong where it is, fits one other argument, and that one is free or wrong.
+        One that repeats the argument it fits is dropped, and so is the name of an argument or a
+        view's column ("version_added") given as a value: neither filters anything.
         """
-        slots = ("platform", "use_case_type", "action")
-        fits = {k: self.fits(given[k]) for k in slots if isinstance(given.get(k), str)}
+        slots = ("platform", "missing_on", "use_case_type", "action")
+        slots = [k for k in slots if k in allowed and isinstance(given.get(k), str)]
+        fits = {k: self.fits(given[k]) for k in slots}
+        if "missing_on" in fits and "platform" in fits["missing_on"]:
+            fits["missing_on"]["missing_on"] = fits["missing_on"].pop("platform")
+        own_words = ARGUMENTS | {c for v in self.cfg.views.values() for c in v.columns}
         out, notes = dict(given), []
         for slot, found in fits.items():
+            if out.get(slot) != given[slot]:
+                continue  # a value moved here has replaced it
             others = [k for k in found if k in allowed]
+            if not found and given[slot].strip().lower() in own_words:
+                del out[slot]
+                notes.append(f"Ignored {slot} '{given[slot]}', which is not one.")
+                continue
             if slot in found or len(others) != 1:
                 continue
             new = others[0]
+            if new in given and self.fits(str(given[new])).get(new) == found[new]:
+                del out[slot]
+                notes.append(f"Ignored {slot} '{given[slot]}', which is the {new}.")
+                continue
             if new in out and (new not in fits or new in fits[new]):
                 continue
             if new in out:
                 notes.append(f"Ignored {new} '{out[new]}', which is not one.")
-            if out.get(slot) == given[slot]:
-                del out[slot]
+            del out[slot]
             out[new] = found[new]
             notes.append(f"Read {slot} '{given[slot]}' as {new} '{found[new]}'.")
         return out, " ".join(notes) or None
@@ -772,6 +789,9 @@ def priorities(c: Connection, names: Names, args: PrioritiesArgs, limit: int) ->
     if args.use_case_type:
         values["type"] = names.need_type(args.use_case_type)
         where.append("p.use_case_type = :type")
+    if args.action:
+        values["action"] = names.need_action(args.action)
+        where.append("p.action = :action")
     found = c.execute(
         text(PRIORITY_SQL.format(uc_where=uc_where, where=" AND ".join(where))), values
     ).all()
@@ -1159,6 +1179,7 @@ TOOLS: dict[str, tuple[type[Args], Callable[..., ToolResult]]] = {
     "read_source": (ReadSourceArgs, read_source),
     "sql": (SqlArgs, sql),
 }
+ARGUMENTS = {name for args, _ in TOOLS.values() for name in args.model_fields}
 
 
 def _schema(args: type[Args]) -> dict:

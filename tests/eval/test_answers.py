@@ -27,6 +27,7 @@ INDEXED = "\nIndexed: 80 integrations. Elastic (20), Splunk SOAR (20)."
         ("The field becomes user.identity.", {"all": ["user.id"]}, False),
         ("The field becomes `user.id` [1].", {"all": [["okta.actor.id", "user.id"]]}, True),
         ("Okta: retry logic is not known.", {"all": ["Okta", ["unknown", "not known"]]}, True),
+        ('It becomes `user.id` by `iff(id == "unknown", "", id)`.', {"all": ["user.id"]}, True),
         ("It collects metrics.", {"all": ["metric"]}, True),
         ("Nothing matched [1]." + INDEXED, {"all": ["Elastic"]}, False),  # names the index only
         ("", {"all": ["Elastic"]}, False),
