@@ -280,7 +280,9 @@ def parse_units(cfg: Config, specs: list[str]) -> dict[str, set[str]]:
         source, sep, key = spec.partition(":")
         source, key = source.strip(), key.strip().strip("/")
         if not sep or not source or not key:
-            raise ValueError(f"{spec!r} is not SOURCE:KEY, e.g. elastic:packages/okta")
+            raise ValueError(
+                f"{spec!r} is not SOURCE:KEY: a source id, a colon and the integration's folder"
+            )
         if source not in cfg.profiles:
             raise ValueError(f"unknown source in {spec!r}: {source}")
         units.setdefault(source, set()).add(key)

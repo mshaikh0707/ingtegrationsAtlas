@@ -76,7 +76,8 @@ def ingest_command(
     selected: bool = typer.Option(False, help="Only the integrations chosen for a deep read"),
     offline: bool = typer.Option(False, help="Read what was fetched before; no network"),
     unit: list[str] = typer.Option(
-        None, help="Only this integration, as SOURCE:KEY (e.g. elastic:packages/okta); repeat"
+        None,
+        help="Only this integration, as SOURCE:KEY (source id, then its folder); repeat",
     ),
     deep: bool = typer.Option(False, help="With --unit: also choose them for a deep read"),
 ) -> None:
