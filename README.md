@@ -112,7 +112,15 @@ uv run atlas derive                               # recompute licences and prior
 
 ### Ingest only some integrations
 
-A full ingest downloads several GB. On a fresh setup you can start small in three ways.
+A full ingest downloads several GB. On a fresh setup you can start small in four ways.
+
+**From a list, in the app.** On the Sources page, "Choose integrations" lists everything a source offers, ingested or not. Search it, tick the ones you want and press "Ingest". On a fresh setup press "Get the list" first: it downloads the source's files but ingests nothing. The same from the command line:
+
+```bash
+uv run atlas ingest --list-only --source elastic   # download and list, ingest nothing
+uv run atlas available elastic --search okta       # prints SOURCE:KEY and the name
+uv run atlas ingest --offline --unit elastic:packages/okta
+```
 
 **A few per source.** `--limit N` reads at most N integrations of each source: those already indexed, then your Deep parse choices, then focus products, then the rest in folder order. Nothing is removed. The "Run ingest" dialog on the Sources page asks for the same number (20 to start with). Single-repository sources still download the repository's index and the files the profile needs; only N are read and stored.
 

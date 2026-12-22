@@ -27,8 +27,8 @@ rules:
     - {role: connector, file: "data_stream/*/agent/stream/*.yml.hbs", jmespath: "\"resource.url\" && @",
        fields: {url_or_path: "\"resource.url\""}}
     # When the input's URL is a setting, its default or example in the manifest gives the path.
-    - {role: manifest, regex: &url_setting "(?m)^ *- name: \\w*url\\w*\\n(?:(?! *- name:).*\\n)*? *(?:description|default): .*?https?://[^/\\s'\"]+(?P<url_or_path>/[^\\s'\"),]*[^\\s'\"),.`])"}
-    - {role: connector, file: "data_stream/*/manifest.yml", regex: *url_setting}
+    - {role: manifest, regex: "(?m)^ *- name: \\w*url\\w*\\n(?:(?! *- name:).*\\n)*? *(?:description|default): .*?https?://[^/\\s'\"]+(?P<url_or_path>/[^\\s'\"),]*[^\\s'\"),.`])"}
+    - {role: connector, file: "data_stream/*/manifest.yml", regex: "(?m)^ *- name: \\w*url\\w*\\n(?:(?! *- name:).*\\n)*? *(?:description|default): .*?https?://[^/\\s'\"]+(?P<url_or_path>/[^\\s'\"),]*[^\\s'\"),.`])"}
   field_mappings:   # raw field -> the package's own field (often) -> ECS field
     - {role: mapping, name_from_path: 1, many: true, target_schema: ECS, jmespath: "processors[?rename].rename",
        fields: {source_field: field, target_field: target_field}}

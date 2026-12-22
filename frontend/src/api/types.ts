@@ -230,6 +230,23 @@ export type SourceProduct = {
 };
 export type SourceProducts = { source_id: string; platform: string; integrations: number; products: SourceProduct[] };
 
+/** GET /sources/{id}/available: what a source offers, ingested or not. */
+export type AvailableStatus = "available" | "indexed" | "deep" | "failed";
+export type AvailableIntegration = {
+  unit_key: string;
+  name: string;
+  folder: string;
+  focus_product: string | null;
+  status: AvailableStatus;
+  integration_id: number | null;
+};
+export type AvailableIntegrations = {
+  source_id: string;
+  platform: string;
+  fetched_at: string | null; // when its files were last downloaded; null: never
+  rows: AvailableIntegration[];
+};
+
 export type ProfileCheck = { ok: boolean; id: string | null; exists: boolean; problems: string[] };
 
 export type SelectionStatus = "queued" | "parsed" | "waiting" | "failed";

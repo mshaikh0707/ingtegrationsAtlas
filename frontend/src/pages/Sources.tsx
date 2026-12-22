@@ -6,6 +6,7 @@ import {
   FileCode,
   FolderGit2,
   Globe,
+  ListChecks,
   LoaderCircle,
   Package,
   Play,
@@ -197,6 +198,14 @@ function SourceCard({ s, onOpen, onIngest, busy }: { s: SourceRow; onOpen: () =>
             </Link>
           </Button>
         )}
+        {s.fetch_mode !== "http_docs" && (
+          <Button variant="outline" size="sm" asChild>
+            <Link to={`/sources/${encodeURIComponent(s.id)}?tab=available`}>
+              <ListChecks />
+              Choose integrations
+            </Link>
+          </Button>
+        )}
         <Button variant="ghost" size="sm" onClick={onOpen}>
           <FileCode />
           Profile
@@ -220,6 +229,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const COUNT_LABELS: [string, string][] = [
+  ["available", "Available"],
   ["new", "New"],
   ["changed", "Changed"],
   ["skipped", "Unchanged"],
@@ -850,6 +860,8 @@ function IngestCard({ running, last }: { running: RunSummary | null; last: RunSu
         <CardDescription>
           {moment(last.started_at)}
           {took !== null && `, ${duration(took)}`}, {Array.isArray(ids) && ids.length ? listed(ids as string[]) : "every source"}
+          {Array.isArray(last.input?.units) ? `, ${plural(last.input.units.length, "chosen integration")}` : ""}
+          {last.input?.list_only ? ", list updated only" : ""}
           {typeof last.input?.limit === "number" ? `, up to ${count(last.input.limit)} per source` : ""}
           {last.input?.reextract ? ", every integration read again" : ""}.{last.error && ` ${last.error}`}
         </CardDescription>

@@ -1,9 +1,12 @@
+from datetime import UTC, datetime
+
 import pytest
 from atlas import trace
 from atlas.agent import loop, sessions
-from atlas.api import routes_runs
+from atlas.api import routes_runs, routes_sources
 from atlas.api.app import app
 from atlas.ingest import pipeline
+from atlas.ingest.available import AvailableUnit, Catalogue
 from atlas.llm.gateway import LLMResult, LLMUnavailable, ToolCall
 from atlas.settings import get_settings
 from fastapi.testclient import TestClient
@@ -216,8 +219,9 @@ def test_only_stored_files_of_a_known_source_are_served(client, stored, path, st
 
 
 def test_ingest_starts_in_the_background(client, monkeypatch):
-    def fake(source_ids, *, reextract, selected_only, limit, on_start):
+    def fake(source_ids, *, reextract, selected_only, limit, on_start, **rest):
         assert (source_ids, reextract, selected_only, limit) == (["elastic"], True, False, 20)
+        assert rest == {"units": None, "deep": False, "offline": False, "list_only": False}
         on_start("run_started")
 
     monkeypatch.setattr(routes_runs, "ingest", fake)
@@ -238,6 +242,65 @@ def test_ingest_requests_are_checked(client, seeded):
     finally:
         lock.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": pipeline.LOCK_KEY})
         lock.close()
+
+
+def test_chosen_integrations_are_ingested(client, monkeypatch):
+    asked = {}
+
+    def fake(source_ids, *, on_start, **kw):
+        asked.update(kw)
+        on_start("run_units")
+
+    monkeypatch.setattr(routes_runs, "ingest", fake)
+    units = ["elastic:packages/okta", "splunk_soar:okta"]
+    r = client.post("/ingest", json={"units": units, "deep": True, "offline": True})
+    assert (r.status_code, r.json()) == (202, {"run_id": "run_units"})
+    assert (asked["units"], asked["deep"], asked["offline"]) == (units, True, True)
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ({"units": ["okta"]}, "is not SOURCE:KEY"),
+        ({"units": ["moon:okta"]}, "unknown source"),
+        ({"units": ["elastic:packages/okta"], "limit": 5}, "not both"),
+        ({"units": ["elastic:packages/okta"], "source_ids": ["sentinel"]}, "not in source_ids"),
+        ({"deep": True}, "named in units"),
+        ({"list_only": True, "limit": 5}, "only source_ids"),
+    ],
+)
+def test_a_bad_choice_of_integrations_is_refused(client, body, message):
+    r = client.post("/ingest", json=body)
+    assert r.status_code == 422 and message in r.json()["detail"]
+
+
+def test_available_integrations_say_what_is_indexed(client, seeded, tmp_path, monkeypatch):
+    monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
+    empty = client.get("/sources/elastic/available").json()
+    assert (empty["fetched_at"], empty["rows"]) == (None, [])
+    with seeded.writer_engine().connect() as c:
+        key, stored = c.execute(
+            text("SELECT unit_key, id FROM integration WHERE source_id = 'elastic' LIMIT 1")
+        ).one()
+    units = [
+        AvailableUnit(unit_key=key, name="Okta", folder="okta"),
+        AvailableUnit(unit_key="packages/zzz", name="Zzz", folder="zzz"),
+    ]
+    listed = Catalogue(fetched_at=datetime(2026, 12, 20, tzinfo=UTC), units=units)
+    monkeypatch.setattr(routes_sources, "catalogue", lambda profile, data_dir: listed)
+    rows = client.get("/sources/elastic/available").json()["rows"]
+    assert rows[0]["status"] in ("indexed", "deep") and rows[0]["integration_id"] == stored
+    assert rows[0]["focus_product"] == "Okta"
+    assert rows[1] == {
+        "unit_key": "packages/zzz",
+        "name": "Zzz",
+        "folder": "zzz",
+        "focus_product": None,
+        "status": "available",
+        "integration_id": None,
+    }
+    assert client.get("/sources/moon/available").status_code == 404
+    assert client.get("/sources/vendor_licensing/available").status_code == 422
 
 
 def test_an_ingest_left_running_is_marked_failed(seeded):
@@ -492,7 +555,7 @@ def test_integrations_are_chosen_for_a_deep_read_and_shown_with_their_state(
 
 
 def test_a_selected_ingest_needs_a_selection(client, monkeypatch):
-    def fake(source_ids, *, reextract, selected_only, limit, on_start):
+    def fake(source_ids, *, reextract, selected_only, limit, on_start, **rest):
         assert selected_only
         on_start("run_selected")
 

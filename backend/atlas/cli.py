@@ -82,6 +82,9 @@ def ingest_command(
         help="Only this integration, as SOURCE:KEY (source id, then its folder); repeat",
     ),
     deep: bool = typer.Option(False, help="With --unit: also choose them for a deep read"),
+    list_only: bool = typer.Option(
+        False, help="Download and list what the sources offer, but read nothing"
+    ),
 ) -> None:
     """Fetch the sources and store what is new or changed, then compute priorities."""
     from atlas.ingest.pipeline import IngestBusy, ingest
@@ -95,6 +98,7 @@ def ingest_command(
             offline=offline,
             units=unit or None,
             deep=deep,
+            list_only=list_only,
         )
     except (IngestBusy, ValueError) as e:
         typer.echo(str(e), err=True)
@@ -104,6 +108,27 @@ def ingest_command(
     typer.echo(f"{summary.run_id}: " + ", ".join(f"{k} {v}" for k, v in summary.counts.items()))
     if summary.counts.get("failed_sources"):
         raise typer.Exit(1)
+
+
+@app.command("available")
+def available_command(
+    source: str,
+    search: str = typer.Option("", help="Only names or folders containing this"),
+) -> None:
+    """List the integrations in a source's saved files, as SOURCE:KEY for `ingest --unit`."""
+    from atlas.ingest.available import catalogue
+
+    profile = get_config().profiles.get(source)
+    if profile is None:
+        raise typer.BadParameter(f"no profile named {source}")
+    listed = catalogue(profile, get_settings().data_dir)
+    if listed.fetched_at is None:
+        typer.echo(f"Nothing is saved. Run: atlas ingest --list-only --source {source}", err=True)
+        raise typer.Exit(1)
+    words = search.lower()
+    for u in listed.units:
+        if words in u.name.lower() or words in u.unit_key.lower():
+            typer.echo(f"{source}:{u.unit_key}\t{u.name}")
 
 
 @app.command("derive")

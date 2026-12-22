@@ -1,5 +1,5 @@
-"""Configured sources: GET /sources, GET /sources/{id}/products, and POST /sources/check,
-which validates a new profile."""
+"""Configured sources: GET /sources, GET /sources/{id}/products, GET /sources/{id}/available
+(what can be ingested), and POST /sources/check, which validates a new profile."""
 
 import re
 from pathlib import Path
@@ -11,6 +11,8 @@ from sqlalchemy import text
 
 from atlas.api.routes_runs import SUMMARY
 from atlas.api.schemas import (
+    AvailableIntegration,
+    AvailableIntegrations,
     ProfileCheck,
     ProfileCheckRequest,
     RunSummary,
@@ -22,6 +24,7 @@ from atlas.api.schemas import (
 )
 from atlas.config.loader import ConfigError, _validate, check_profile, get_config, profile_hash
 from atlas.config.models import SourceProfile
+from atlas.ingest.available import catalogue, focus_names, focus_product
 from atlas.ingest.fetch.archive import SUFFIXES
 from atlas.settings import get_settings
 from atlas.store.db import agent_engine, writer_engine
@@ -180,6 +183,47 @@ def source_products(source_id: str) -> SourceProducts:
     products.sort(key=lambda p: (not p.is_focus, -p.integrations, p.product.lower()))
     return SourceProducts(
         source_id=source_id, platform=profile.platform, integrations=total, products=products
+    )
+
+
+@router.get("/sources/{source_id}/available")
+def available(source_id: str) -> AvailableIntegrations:
+    """Every integration in the source's saved files and whether it is indexed. No network."""
+    config = get_config()
+    profile = config.profiles.get(source_id)
+    if profile is None:
+        raise HTTPException(404, f"No source named {source_id}. See GET /sources for the ids.")
+    if profile.fetch.mode == "http_docs":
+        raise HTTPException(422, f"{source_id} holds documentation pages, not integrations.")
+    listed = catalogue(profile, get_settings().data_dir)
+    with writer_engine().connect() as c:
+        stored = {
+            r.unit_key: r
+            for r in c.execute(
+                text(
+                    "SELECT id, unit_key, status, layer FROM integration "
+                    "WHERE source_id = :source AND status <> 'removed'"
+                ),
+                {"source": source_id},
+            )
+        }
+    names = focus_names(config.products)
+    rows = []
+    for u in listed.units:
+        s = stored.get(u.unit_key)
+        ok = s is not None and s.status == "ok"
+        rows.append(
+            AvailableIntegration(
+                **u.model_dump(),
+                focus_product=focus_product(u, config.products, names),
+                status=("deep" if s.layer == "deep" else "indexed")
+                if ok
+                else ("failed" if s else "available"),
+                integration_id=s.id if ok else None,
+            )
+        )
+    return AvailableIntegrations(
+        source_id=source_id, platform=profile.platform, fetched_at=listed.fetched_at, rows=rows
     )
 
 

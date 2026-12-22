@@ -10,7 +10,7 @@ from sqlalchemy import text
 from atlas.api.evidence import evidence_rows
 from atlas.api.schemas import IngestRequest, IngestStarted, RunDetail, RunSummary
 from atlas.config.loader import get_config
-from atlas.ingest.pipeline import IngestBusy, ingest
+from atlas.ingest.pipeline import IngestBusy, ingest, parse_units
 from atlas.store.db import writer_engine
 from atlas.trace import RunKind
 
@@ -98,6 +98,23 @@ def start_ingest(body: IngestRequest) -> IngestStarted:
         )
     if body.selected_only and body.limit:
         raise HTTPException(422, "Use a limit or the chosen integrations, not both.")
+    if body.units:
+        if body.selected_only or body.limit:
+            raise HTTPException(
+                422, "Name integrations, or use a limit or the selection, not both."
+            )
+        try:
+            named = parse_units(get_config(), body.units)
+        except ValueError as e:
+            raise HTTPException(422, f"{e}.") from None
+        if body.source_ids and (outside := sorted(named.keys() - set(body.source_ids))):
+            raise HTTPException(422, f"units names a source not in source_ids: {outside[0]}.")
+    elif body.deep:
+        raise HTTPException(422, "A deep read needs the integrations named in units.")
+    if body.list_only and (
+        body.units or body.selected_only or body.limit or body.offline or body.reextract
+    ):
+        raise HTTPException(422, "list_only takes only source_ids.")
     if body.selected_only:
         with writer_engine().connect() as c:
             chosen = c.execute(text("SELECT DISTINCT source_id FROM deep_selection")).scalars()
@@ -118,6 +135,10 @@ def start_ingest(body: IngestRequest) -> IngestStarted:
                 reextract=body.reextract,
                 selected_only=body.selected_only,
                 limit=body.limit,
+                units=body.units or None,
+                deep=body.deep,
+                offline=body.offline,
+                list_only=body.list_only,
                 on_start=report,
             )
         except IngestBusy as e:

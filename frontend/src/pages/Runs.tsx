@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { count, dollars, moment, seconds } from "@/format";
+import { count, dollars, moment, plural, seconds } from "@/format";
 
 const KINDS: Record<string, string> = { ask: "Ask", ingest: "Ingest", brief: "Brief", eval: "Eval" };
 
@@ -18,6 +18,8 @@ export function describe(run: RunSummary): string {
   if (typeof input.question === "string") return input.question;
   if (run.kind === "ingest") {
     const ids = Array.isArray(input.source_ids) && input.source_ids.length ? input.source_ids.join(", ") : "every source";
+    if (input.list_only) return `List of what ${ids} offers`;
+    if (Array.isArray(input.units)) return `Ingest of ${plural(input.units.length, "chosen integration")} from ${ids}`;
     return `Ingest of ${ids}${input.reextract ? ", read again" : ""}`;
   }
   return KINDS[run.kind] ?? run.kind;

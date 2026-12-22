@@ -177,6 +177,10 @@ class IngestRequest(BaseModel):
     reextract: bool = False
     selected_only: bool = False  # only the integrations chosen for a deep read
     limit: int | None = Field(default=None, ge=1)  # at most this many per source; None: all
+    units: list[str] = Field(default=[], max_length=500)  # only these, as SOURCE:KEY
+    deep: bool = False  # with units: also choose them for a deep read
+    offline: bool = False  # read the files saved before; no network
+    list_only: bool = False  # download and list what the sources offer; read no integration
 
 
 class IngestStarted(BaseModel):
@@ -241,6 +245,24 @@ class SourceProducts(BaseModel):
     platform: str
     integrations: int  # the source's integrations, all products
     products: list[SourceProduct]  # focus products first, then by integrations
+
+
+class AvailableIntegration(BaseModel):
+    unit_key: str  # with the source id, what POST /ingest takes in `units`
+    name: str
+    folder: str
+    focus_product: str | None  # the focus product it is named after
+    status: Literal["available", "indexed", "deep", "failed"]
+    integration_id: int | None  # once indexed
+
+
+class AvailableIntegrations(BaseModel):
+    """What a source offers, ingested or not: GET /sources/{id}/available."""
+
+    source_id: str
+    platform: str
+    fetched_at: datetime | None  # when its files were last downloaded; None: never
+    rows: list[AvailableIntegration]  # by name
 
 
 class ProfileCheckRequest(BaseModel):

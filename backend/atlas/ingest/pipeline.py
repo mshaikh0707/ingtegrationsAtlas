@@ -16,7 +16,15 @@ from atlas import trace
 from atlas.config.loader import Config, get_config, profile_hash
 from atlas.config.models import ProductsConfig, SourceProfile
 from atlas.derive import priority
-from atlas.ingest import chronology, heuristics, licence_rules, licensing, rules, writer
+from atlas.ingest import (
+    available,
+    chronology,
+    heuristics,
+    licence_rules,
+    licensing,
+    rules,
+    writer,
+)
 from atlas.ingest.discover import Unit, discover
 from atlas.ingest.extract import deep_extract
 from atlas.ingest.fetch import FetchedSource, fetch
@@ -315,6 +323,21 @@ def parse_units(cfg: Config, specs: list[str]) -> dict[str, set[str]]:
     return units
 
 
+def _derive(cfg: Config, profiles: list[SourceProfile], total: Counter[str]) -> None:
+    """Link products, then read licences and compute priorities, which depend on the links."""
+    with writer_engine().begin() as c:
+        total["relinked"] = relink(c, cfg.products)
+    # Licence pages are read once the use cases are linked to their products.
+    for profile in profiles:
+        if profile.fetch.urls_from == "licensing":
+            total.update(read_licences(cfg, profile))
+    with writer_engine().begin() as c:
+        total.update(licensing.from_connector_docs(c, cfg))
+    # Priorities depend on every product's rows, so they follow the links.
+    with writer_engine().begin() as c:
+        total.update({f"priority_{k}": n for k, n in priority.derive(c, cfg.priority).items()})
+
+
 def ingest(
     source_ids: list[str] | None = None,
     *,
@@ -324,6 +347,7 @@ def ingest(
     offline: bool = False,
     units: list[str] | None = None,
     deep: bool = False,
+    list_only: bool = False,
     on_start: Callable[[str], None] | None = None,
 ) -> RunSummary:
     """Ingest the sources, or all of them. Raises IngestBusy if another ingest is running.
@@ -335,6 +359,8 @@ def ingest(
     left as they are.
     `offline` reads the clones and files fetched before, with no network; documentation
     pages are then left as they are.
+    `list_only` downloads the sources and lists what they offer (see `available`), but reads
+    no integration, so people can choose from the list.
     `on_start` gets the run id as soon as the run exists.
     """
     cfg = get_config()
@@ -345,6 +371,8 @@ def ingest(
     chosen: dict[str, set[str]] = {}
     if deep and not units:
         raise ValueError("a deep read needs the integrations named (--unit)")
+    if list_only and (units or selected_only or limit or offline or reextract):
+        raise ValueError("--list-only cannot be combined with other options than --source")
     if units:
         if selected_only or limit:
             raise ValueError("--unit cannot be combined with --selected or --limit")
@@ -379,12 +407,15 @@ def ingest(
         "offline": offline,
         "units": units,
         "deep": deep,
+        "list_only": list_only,
     }
     with _alone(), trace.run("ingest", request) as run:
         if on_start:
             on_start(run.id)
         for profile in profiles:
             started = time.perf_counter()
+            if list_only and profile.fetch.mode == "http_docs":
+                continue
             if offline and profile.fetch.mode == "http_docs":
                 sources[profile.id] = {"offline": 1}
                 continue
@@ -393,13 +424,15 @@ def ingest(
                 fetched = fetch(*args, offline=True) if offline else fetch(*args)
                 fetched_s = time.perf_counter() - started
                 # Documentation pages back up facts; they are not integrations themselves.
-                counts = (
-                    Counter(pages=len(profile.fetch.urls) - len(fetched.failures))
-                    if profile.fetch.mode == "http_docs"
-                    else _ingest_source(
+                if list_only:
+                    listed = available.catalogue(profile, get_settings().data_dir)
+                    counts = Counter(available=len(listed.units))
+                elif profile.fetch.mode == "http_docs":
+                    counts = Counter(pages=len(profile.fetch.urls) - len(fetched.failures))
+                else:
+                    counts = _ingest_source(
                         run, cfg, profile, fetched, reextract, limit, chosen.get(profile.id)
                     )
-                )
             except Exception as e:
                 log.exception("%s could not be ingested", profile.id)
                 sources[profile.id] = {"error": f"{type(e).__name__}: {e}"}
@@ -421,16 +454,7 @@ def ingest(
                     "commit": roots[0].commit_or_version if len(roots) == 1 else None,
                 }
             )
-        with writer_engine().begin() as c:
-            total["relinked"] = relink(c, cfg.products)
-        # Licence pages are read once the use cases are linked to their products.
-        for profile in profiles:
-            if profile.fetch.urls_from == "licensing":
-                total.update(read_licences(cfg, profile))
-        with writer_engine().begin() as c:
-            total.update(licensing.from_connector_docs(c, cfg))
-        # Priorities depend on every product's rows, so they follow the links.
-        with writer_engine().begin() as c:
-            total.update({f"priority_{k}": n for k, n in priority.derive(c, cfg.priority).items()})
+        if not list_only:
+            _derive(cfg, profiles, total)
         run.counts = {**total, "sources": sources}
     return RunSummary(run_id=run.id, counts=dict(total), sources=sources)
