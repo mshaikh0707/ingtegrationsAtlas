@@ -189,6 +189,46 @@ def test_a_selected_ingest_without_a_selection_reads_nothing(ready, test_db):
     assert summary.sources == {} and rows(test_db, "SELECT count(*) FROM integration") == [(0,)]
 
 
+def test_named_units_are_the_only_ones_read(ready, test_db, monkeypatch):
+    read = []
+    monkeypatch.setattr(
+        pipeline,
+        "deep_extract",
+        lambda cfg, profile, unit, rec, role: read.append(unit.unit_key) or Counter(),
+    )
+    summary = pipeline.ingest(units=["elastic:packages/okta", "splunk_soar:okta", "elastic:nope"])
+    assert set(summary.sources) == {"elastic", "splunk_soar"}
+    assert summary.counts["new"] == 2 and summary.counts["not_found"] == 1
+    assert rows(test_db, "SELECT source_id, unit_key FROM integration ORDER BY 1") == [
+        ("elastic", "packages/okta"),
+        ("splunk_soar", "okta"),
+    ]
+    assert read == [] and rows(test_db, "SELECT count(*) FROM deep_selection") == [(0,)]
+
+    # With deep, they are chosen for a deep read first, then read in depth.
+    pipeline.ingest(units=["splunk_soar:okta"], deep=True)
+    assert read == ["okta"]
+    assert rows(test_db, "SELECT source_id, unit_key FROM deep_selection") == [
+        ("splunk_soar", "okta")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"units": ["okta"]}, "not SOURCE:KEY"),
+        ({"units": ["nosuch:okta"]}, "unknown source"),
+        ({"units": ["elastic:packages/okta"], "limit": 3}, "cannot be combined"),
+        ({"units": ["elastic:packages/okta"], "selected_only": True}, "cannot be combined"),
+        ({"units": ["elastic:packages/okta"], "source_ids": ["sentinel"]}, "not in --source"),
+        ({"deep": True}, "needs the integrations named"),
+    ],
+)
+def test_bad_units_are_refused(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        pipeline.ingest(**kwargs)
+
+
 @pytest.mark.network
 def test_real_sources(test_db):
     summary = pipeline.ingest()

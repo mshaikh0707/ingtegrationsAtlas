@@ -75,6 +75,10 @@ def ingest_command(
     limit: int = typer.Option(None, help="Only the first N integrations of each source"),
     selected: bool = typer.Option(False, help="Only the integrations chosen for a deep read"),
     offline: bool = typer.Option(False, help="Read what was fetched before; no network"),
+    unit: list[str] = typer.Option(
+        None, help="Only this integration, as SOURCE:KEY (e.g. elastic:packages/okta); repeat"
+    ),
+    deep: bool = typer.Option(False, help="With --unit: also choose them for a deep read"),
 ) -> None:
     """Fetch the sources and store what is new or changed, then compute priorities."""
     from atlas.ingest.pipeline import IngestBusy, ingest
@@ -86,6 +90,8 @@ def ingest_command(
             limit=limit,
             selected_only=selected,
             offline=offline,
+            units=unit or None,
+            deep=deep,
         )
     except (IngestBusy, ValueError) as e:
         typer.echo(str(e), err=True)

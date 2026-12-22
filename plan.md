@@ -13,7 +13,7 @@ This is the build spec for coding agents and developers. Use it with:
 
 **Amended 21 Dec 2026** while building the first `atlas ask` and the mapping comparison, marked *(Phase 3)*, in §2, §3, §4.1, §4.2, §4.5, §5.1, §5.2, §6.3, §6.4, §6.10, §7.1, §7.2, §7.4, §7.5, §8, T24–T26 and T28–T30.
 
-**Amended 21 Dec 2026** while building deep parsing of chosen integrations, marked *(Phase 2)*, in §4.1, §4.5, §5.1, §6.5–§6.7, §6.10, §7.1, §7.5, §8 and T17–T19; and for the Settings page in §4.7, §7.5 and §8. On 22 Dec, for the build brief, the chat changes and the product page, in §7.4, §7.5, §8, T26, T27 and T31; and for chronology and priority in §5.1, §6.9, §6.10, §7.5, §8, T20 and T22; and for licence sentences in connector docs and the mockup's Licensing, Timeline and Priority tabs in §4.1, §5.1, §6.9, §7.5, §8 and T21; and for the chat's subject guard and glossary in §7.4.
+**Amended 21 Dec 2026** while building deep parsing of chosen integrations, marked *(Phase 2)*, in §4.1, §4.5, §5.1, §6.5–§6.7, §6.10, §7.1, §7.5, §8 and T17–T19; and for the Settings page in §4.7, §7.5 and §8. On 22 Dec, for the build brief, the chat changes and the product page, in §7.4, §7.5, §8, T26, T27 and T31; and for chronology and priority in §5.1, §6.9, §6.10, §7.5, §8, T20 and T22; and for licence sentences in connector docs and the mockup's Licensing, Timeline and Priority tabs in §4.1, §5.1, §6.9, §7.5, §8 and T21; and for the chat's subject guard and glossary in §7.4; and for `atlas ingest --unit` in §6.10.
 
 If this plan and the HLD/LLD disagree on a contract (a model, table, tool or endpoint), **this plan wins**. Update the HLD/LLD afterwards.
 
@@ -1367,6 +1367,10 @@ atlas eval [--extraction] [--answers] [--cost]
 atlas serve [--port 8010]
 # (Phase 2)
 atlas ingest --selected                               # only the integrations chosen for a deep parse
+atlas ingest --unit SOURCE:KEY [--unit ...] [--deep]  # only these integrations (KEY is the unit key, e.g.
+                                                      # elastic:packages/okta); --deep adds them to
+                                                      # deep_selection first. Not with --selected or --limit;
+                                                      # a key not found is counted as not_found
 atlas ingest --offline                                # (Phase 2) the clones and files fetched before, no network;
                                                       # documentation pages are left as they are
 atlas extract pending                                 # requests an offline model has not answered

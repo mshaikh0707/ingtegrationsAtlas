@@ -187,7 +187,8 @@ def _ingest_source(
     todo = units[:limit] if limit else units
     if only is not None:
         todo = [u for u in units if u.unit_key in only]
-        counts["not_found"] += len(only - {u.unit_key for u in todo})
+        if missing := len(only - {u.unit_key for u in todo}):
+            counts["not_found"] = missing
     phash = profile_hash(profile)
     known: dict[str, str] = {}
     with writer_engine().begin() as c:
@@ -272,6 +273,20 @@ def read_licences(cfg: Config, profile: SourceProfile) -> Counter[str]:
         return licensing.run(c, cfg, profile, get_settings().data_dir, get_settings().licence_role)
 
 
+def parse_units(cfg: Config, specs: list[str]) -> dict[str, set[str]]:
+    """Unit keys by source from `SOURCE:KEY` strings. Raises ValueError on a bad one."""
+    units: dict[str, set[str]] = {}
+    for spec in specs:
+        source, sep, key = spec.partition(":")
+        source, key = source.strip(), key.strip().strip("/")
+        if not sep or not source or not key:
+            raise ValueError(f"{spec!r} is not SOURCE:KEY, e.g. elastic:packages/okta")
+        if source not in cfg.profiles:
+            raise ValueError(f"unknown source in {spec!r}: {source}")
+        units.setdefault(source, set()).add(key)
+    return units
+
+
 def ingest(
     source_ids: list[str] | None = None,
     *,
@@ -279,11 +294,15 @@ def ingest(
     limit: int | None = None,
     selected_only: bool = False,
     offline: bool = False,
+    units: list[str] | None = None,
+    deep: bool = False,
     on_start: Callable[[str], None] | None = None,
 ) -> RunSummary:
     """Ingest the sources, or all of them. Raises IngestBusy if another ingest is running.
 
     `selected_only` reads just the integrations in deep_selection, nothing else.
+    `units` reads just these `SOURCE:KEY` integrations, nothing else; with `deep` they are
+    first added to deep_selection, so they are also read in depth.
     `offline` reads the clones and files fetched before, with no network; documentation
     pages are then left as they are.
     `on_start` gets the run id as soon as the run exists.
@@ -294,6 +313,27 @@ def ingest(
         raise ValueError(f"unknown source: {', '.join(sorted(unknown))}")
     profiles = [p for i, p in cfg.profiles.items() if not source_ids or i in source_ids]
     chosen: dict[str, set[str]] = {}
+    if deep and not units:
+        raise ValueError("a deep read needs the integrations named (--unit)")
+    if units:
+        if selected_only or limit:
+            raise ValueError("--unit cannot be combined with --selected or --limit")
+        chosen = parse_units(cfg, units)
+        outside = set(chosen) - {p.id for p in profiles}
+        if outside:
+            raise ValueError(f"--unit names a source not in --source: {', '.join(sorted(outside))}")
+        profiles = [p for p in profiles if p.id in chosen]
+        if deep:
+            with writer_engine().begin() as c:
+                for sid, keys in chosen.items():
+                    for key in keys:
+                        c.execute(
+                            text(
+                                "INSERT INTO deep_selection (source_id, unit_key) "
+                                "VALUES (:s, :u) ON CONFLICT DO NOTHING"
+                            ),
+                            {"s": sid, "u": key},
+                        )
     if selected_only:
         with writer_engine().connect() as c:
             for sid, key in c.execute(text("SELECT source_id, unit_key FROM deep_selection")):
@@ -307,6 +347,8 @@ def ingest(
         "limit": limit,
         "selected_only": selected_only,
         "offline": offline,
+        "units": units,
+        "deep": deep,
     }
     with _alone(), trace.run("ingest", request) as run:
         if on_start:

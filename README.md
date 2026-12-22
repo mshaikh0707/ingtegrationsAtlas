@@ -91,23 +91,65 @@ Splunk add-ons cannot be downloaded without a Splunkbase login. Put each unpacke
 uv run atlas ingest            # every source; the first run clones the repositories (several GB)
 ```
 
-What the first run does:
-1. It reads every integration's listing by rules, with no LLM (about 2,000 integrations).
-2. It reads the integrations of the focus products in depth with the `extract` model.
+What a run does:
+1. It reads every integration's listing by rules, with no LLM (about 2,000 integrations). This is the catalog.
+2. It reads the integrations chosen for a deep read (none on a fresh database) with the `extract` model.
 3. It reads the vendor licence pages.
 4. It computes the priorities.
 
-Later runs only send new or changed integrations to the LLM.
+Later runs only read new or changed integrations again.
 
 Useful options:
 
 ```bash
 uv run atlas ingest --source elastic --limit 20   # one source, first 20 integrations: a quick test
 uv run atlas ingest --selected                    # only the integrations chosen on the Deep parse page
+uv run atlas ingest --unit elastic:packages/okta  # only this integration (see below)
 uv run atlas ingest --offline                     # read what was fetched before, no network
 uv run atlas ingest --offline --reextract         # read every integration again, e.g. after a rule change
 uv run atlas derive                               # recompute licences and priorities only
 ```
+
+### Ingest only some integrations
+
+A full ingest downloads several GB. On a fresh setup you can start small in three ways.
+
+**A few per source.** `--limit N` reads the first N integrations of each source, in folder order. Single-repository sources still download the repository's index and the files the profile needs; only N are read and stored.
+
+```bash
+uv run atlas ingest --source elastic --limit 10
+uv run atlas ingest --source sentinel --source splunk_soar --limit 5
+uv run atlas derive
+```
+
+**Exact integrations by name.** `--unit SOURCE:KEY` reads just the integrations you name; repeat it for several. Add `--deep` to also have the model read them in depth (it adds them to the Deep parse selection first).
+
+```bash
+uv run atlas ingest --unit elastic:packages/okta \
+                    --unit "sentinel:Solutions/Okta Single Sign-On" \
+                    --unit splunk_soar:okta
+uv run atlas ingest --unit splunk_soar:crowdstrikeoauth --deep
+```
+
+The key is the integration's folder in its source:
+
+| Source id | Key | Example |
+|---|---|---|
+| `elastic` | `packages/<package>` | `elastic:packages/okta` |
+| `sentinel` | `Solutions/<solution folder>` (quote it: it has spaces) | `"sentinel:Solutions/Okta Single Sign-On"` |
+| `splunk_soar` | the app's repository name | `splunk_soar:okta` |
+| `datadog` | `<repository>/<integration folder>` | `datadog:integrations-core/nginx` |
+| `splunk_addons` | the add-on folder in `data/splunk/` | `splunk_addons:Splunk_TA_okta` |
+
+For Splunk SOAR and Datadog only the named repositories are cloned, so this is the lightest start. A key that does not exist is reported as `not_found` in the run summary. `--unit` cannot be combined with `--selected` or `--limit`; with `--source`, every unit must belong to a source named there.
+
+**Chosen in the app.** Fill the catalog of one source (rules only, no model), choose integrations on the **Deep parse** page (platform, then product, then integrations), and start the read there or with `uv run atlas ingest --selected`.
+
+```bash
+uv run atlas ingest --source elastic
+```
+
+Deep reads need a model: set `ANTHROPIC_API_KEY`, or answer the saved requests as described next.
 
 ### Without an API key: answers from a Claude Code session
 
