@@ -1,0 +1,165 @@
+{
+ "source_id": "datadog",
+ "unit_key": "integrations-core/eset_protect",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "1.2.0",
+  "at": "CHANGELOG.md:5"
+ },
+ "use_cases": [
+  {
+   "raw_name": "Submitted Data Type::Logs",
+   "aliases": [
+    "Logs"
+   ],
+   "type": [
+    "log_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "manifest.json:49"
+  }
+ ],
+ "optional_use_cases": [],
+ "endpoints": [],
+ "optional_endpoints": [],
+ "mapping_files": [
+  "assets/logs/eset-protect.yaml"
+ ],
+ "mappings": [
+  {
+   "source": [
+    "target"
+   ],
+   "target": "usr.name",
+   "at": "assets/logs/eset-protect.yaml:140"
+  },
+  {
+   "source": [
+    "username"
+   ],
+   "target": "usr.name",
+   "at": "assets/logs/eset-protect.yaml:157"
+  },
+  {
+   "source": [
+    "user"
+   ],
+   "target": "usr.name",
+   "at": "assets/logs/eset-protect.yaml:157"
+  },
+  {
+   "source": [
+    "account"
+   ],
+   "target": "usr.name",
+   "at": "assets/logs/eset-protect.yaml:157"
+  },
+  {
+   "source": [
+    "event"
+   ],
+   "target": "evt.name",
+   "at": "assets/logs/eset-protect.yaml:169"
+  },
+  {
+   "source": [
+    "os_name"
+   ],
+   "target": "os.name",
+   "at": "assets/logs/eset-protect.yaml:179"
+  },
+  {
+   "source": [
+    "severity"
+   ],
+   "target": "status",
+   "at": "assets/logs/eset-protect.yaml:189"
+  },
+  {
+   "source": [
+    "source_address"
+   ],
+   "target": "network.client.ip",
+   "at": "assets/logs/eset-protect.yaml:253"
+  },
+  {
+   "source": [
+    "source_port"
+   ],
+   "target": "network.client.port",
+   "at": "assets/logs/eset-protect.yaml:263"
+  },
+  {
+   "source": [
+    "target_address"
+   ],
+   "target": "network.destination.ip",
+   "at": "assets/logs/eset-protect.yaml:287"
+  },
+  {
+   "source": [
+    "target_port"
+   ],
+   "target": "network.destination.port",
+   "at": "assets/logs/eset-protect.yaml:297"
+  }
+ ],
+ "optional_mappings": [
+  {
+   "source": [
+    "occured"
+   ],
+   "target": "@timestamp",
+   "at": "assets/logs/eset-protect.yaml:123"
+  },
+  {
+   "source": [
+    "occured"
+   ],
+   "target": "timestamp",
+   "at": "assets/logs/eset-protect.yaml:123"
+  },
+  {
+   "source": [
+    "occured"
+   ],
+   "target": "date",
+   "at": "assets/logs/eset-protect.yaml:123"
+  },
+  {
+   "source": [
+    "occured"
+   ],
+   "target": "official date",
+   "at": "assets/logs/eset-protect.yaml:123"
+  },
+  {
+   "source": [
+    "event_type"
+   ],
+   "target": "service",
+   "at": "assets/logs/eset-protect.yaml:128"
+  },
+  {
+   "source": [
+    "network.client.ip"
+   ],
+   "target": "network.client.geoip",
+   "at": "assets/logs/eset-protect.yaml:273"
+  },
+  {
+   "source": [
+    "network.destination.ip"
+   ],
+   "target": "network.destination.geoip",
+   "at": "assets/logs/eset-protect.yaml:307"
+  }
+ ],
+ "error_handling": {},
+ "permissions": [],
+ "optional_permissions": [],
+ "notes": ""
+}

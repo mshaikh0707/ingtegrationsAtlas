@@ -1,0 +1,75 @@
+{
+ "source_id": "splunk_soar",
+ "unit_key": "ciscoumbrella",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "2.0.0",
+  "at": "ciscoumbrella.json:7"
+ },
+ "use_cases": [
+  {
+   "raw_name": "list blocked domains",
+   "type": [
+    "alert_enrichment"
+   ],
+   "action": [
+    null
+   ],
+   "at": "ciscoumbrella.json:55"
+  },
+  {
+   "raw_name": "block domain",
+   "type": [
+    "incident_response"
+   ],
+   "action": [
+    "block_domain"
+   ],
+   "at": "ciscoumbrella.json:153"
+  },
+  {
+   "raw_name": "unblock domain",
+   "type": [
+    "incident_response"
+   ],
+   "action": [
+    null
+   ],
+   "at": "ciscoumbrella.json:249"
+  }
+ ],
+ "optional_use_cases": [],
+ "endpoints": [
+  {
+   "method": "GET",
+   "path": "/1.0/domains",
+   "at": "ciscoumbrella_connector.py:226",
+   "base": "/1.0"
+  },
+  {
+   "method": "DELETE",
+   "path": "/1.0/domains",
+   "at": "ciscoumbrella_connector.py:284",
+   "base": "/1.0"
+  },
+  {
+   "method": "POST",
+   "path": "/1.0/events",
+   "at": "ciscoumbrella_connector.py:307",
+   "base": "/1.0"
+  }
+ ],
+ "optional_endpoints": [],
+ "mapping_files": [],
+ "mappings": [],
+ "optional_mappings": [],
+ "error_handling": {
+  "has_retry": true,
+  "handles_429": true,
+  "at": "ciscoumbrella_connector.py:167"
+ },
+ "permissions": [],
+ "optional_permissions": [],
+ "notes": ""
+}

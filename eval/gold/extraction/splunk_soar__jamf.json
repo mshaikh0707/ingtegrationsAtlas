@@ -1,0 +1,63 @@
+{
+ "source_id": "splunk_soar",
+ "unit_key": "jamf",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "1.0.0",
+  "at": "jamf.json:14"
+ },
+ "use_cases": [
+  {
+   "raw_name": "get system info",
+   "type": [
+    "alert_enrichment"
+   ],
+   "action": [
+    null
+   ],
+   "at": "jamf.json:56"
+  },
+  {
+   "raw_name": "get user",
+   "type": [
+    "alert_enrichment",
+    "identity_management"
+   ],
+   "action": [
+    null
+   ],
+   "at": "jamf.json:119"
+  }
+ ],
+ "optional_use_cases": [],
+ "endpoints": [
+  {
+   "method": "GET",
+   "path": "/accounts",
+   "at": "jamf_connector.py:199"
+  },
+  {
+   "method": "GET",
+   "path": "/computers/id/{id}",
+   "at": "jamf_connector.py:218"
+  },
+  {
+   "method": "GET",
+   "path": "/users/name/{username}",
+   "at": "jamf_connector.py:235"
+  }
+ ],
+ "optional_endpoints": [],
+ "mapping_files": [],
+ "mappings": [],
+ "optional_mappings": [],
+ "error_handling": {
+  "has_retry": false,
+  "handles_429": false,
+  "at": "jamf_connector.py:166"
+ },
+ "permissions": [],
+ "optional_permissions": [],
+ "notes": ""
+}

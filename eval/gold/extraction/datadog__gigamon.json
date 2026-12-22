@@ -1,0 +1,235 @@
+{
+ "source_id": "datadog",
+ "unit_key": "integrations-extras/gigamon",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "1.0.0",
+  "at": "CHANGELOG.md:3"
+ },
+ "use_cases": [
+  {
+   "raw_name": "Submitted Data Type::Logs",
+   "aliases": [
+    "Logs"
+   ],
+   "type": [
+    "log_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "manifest.json:47"
+  }
+ ],
+ "optional_use_cases": [],
+ "endpoints": [],
+ "optional_endpoints": [],
+ "mapping_files": [
+  "assets/logs/gigamon.yaml"
+ ],
+ "mappings": [
+  {
+   "source": [
+    "dns_query"
+   ],
+   "target": "dns.question.name",
+   "at": "assets/logs/gigamon.yaml:172"
+  },
+  {
+   "source": [
+    "dns_host_type"
+   ],
+   "target": "dns.answer.type",
+   "at": "assets/logs/gigamon.yaml:182"
+  },
+  {
+   "source": [
+    "http_uri_full"
+   ],
+   "target": "http.url_details.path",
+   "at": "assets/logs/gigamon.yaml:192"
+  },
+  {
+   "source": [
+    "http_host"
+   ],
+   "target": "http.url_details.host",
+   "at": "assets/logs/gigamon.yaml:202"
+  },
+  {
+   "source": [
+    "http_version"
+   ],
+   "target": "http.version",
+   "at": "assets/logs/gigamon.yaml:212"
+  },
+  {
+   "source": [
+    "http_method"
+   ],
+   "target": "http.method",
+   "at": "assets/logs/gigamon.yaml:222"
+  },
+  {
+   "source": [
+    "src_port"
+   ],
+   "target": "network.client.port",
+   "at": "assets/logs/gigamon.yaml:240"
+  },
+  {
+   "source": [
+    "dst_port"
+   ],
+   "target": "network.destination.port",
+   "at": "assets/logs/gigamon.yaml:250"
+  },
+  {
+   "source": [
+    "src_ip"
+   ],
+   "target": "network.client.ip",
+   "at": "assets/logs/gigamon.yaml:260"
+  },
+  {
+   "source": [
+    "dst_ip"
+   ],
+   "target": "network.destination.ip",
+   "at": "assets/logs/gigamon.yaml:270"
+  },
+  {
+   "source": [
+    "app_id"
+   ],
+   "target": "gigamon.app_id",
+   "at": "assets/logs/gigamon.yaml:280"
+  },
+  {
+   "source": [
+    "ssl_cipher_suite_id"
+   ],
+   "target": "gigamon.ssl_cipher_suite_id",
+   "at": "assets/logs/gigamon.yaml:290"
+  },
+  {
+   "source": [
+    "ssl_issuer"
+   ],
+   "target": "gigamon.ssl_issuer",
+   "at": "assets/logs/gigamon.yaml:300"
+  },
+  {
+   "source": [
+    "ssl_common_name"
+   ],
+   "target": "gigamon.ssl_common_name",
+   "at": "assets/logs/gigamon.yaml:310"
+  },
+  {
+   "source": [
+    "ssl_validity_not_after"
+   ],
+   "target": "gigamon.ssl_validity_not_after",
+   "at": "assets/logs/gigamon.yaml:320"
+  },
+  {
+   "source": [
+    "ssl_validity_not_before"
+   ],
+   "target": "gigamon.ssl_validity_not_before",
+   "at": "assets/logs/gigamon.yaml:330"
+  },
+  {
+   "source": [
+    "ip_version"
+   ],
+   "target": "gigamon.ip_version",
+   "at": "assets/logs/gigamon.yaml:340"
+  },
+  {
+   "source": [
+    "dst_packets"
+   ],
+   "target": "gigamon.dst_packets",
+   "at": "assets/logs/gigamon.yaml:350"
+  },
+  {
+   "source": [
+    "src_packets"
+   ],
+   "target": "gigamon.src_packets",
+   "at": "assets/logs/gigamon.yaml:360"
+  },
+  {
+   "source": [
+    "app_name"
+   ],
+   "target": "gigamon.app_name",
+   "at": "assets/logs/gigamon.yaml:370"
+  },
+  {
+   "source": [
+    "dns_ttl"
+   ],
+   "target": "gigamon.dns_ttl",
+   "at": "assets/logs/gigamon.yaml:380"
+  },
+  {
+   "source": [
+    "dst_mac"
+   ],
+   "target": "gigamon.dst_mac",
+   "at": "assets/logs/gigamon.yaml:390"
+  },
+  {
+   "source": [
+    "src_mac"
+   ],
+   "target": "gigamon.src_mac",
+   "at": "assets/logs/gigamon.yaml:400"
+  }
+ ],
+ "optional_mappings": [
+  {
+   "source": [
+    "ts"
+   ],
+   "target": "@timestamp",
+   "at": "assets/logs/gigamon.yaml:167"
+  },
+  {
+   "source": [
+    "ts"
+   ],
+   "target": "timestamp",
+   "at": "assets/logs/gigamon.yaml:167"
+  },
+  {
+   "source": [
+    "ts"
+   ],
+   "target": "date",
+   "at": "assets/logs/gigamon.yaml:167"
+  },
+  {
+   "source": [
+    "ts"
+   ],
+   "target": "official date",
+   "at": "assets/logs/gigamon.yaml:167"
+  },
+  {
+   "source": [
+    "http_user_agent"
+   ],
+   "target": "http.useragent_details.os.family",
+   "at": "assets/logs/gigamon.yaml:232"
+  }
+ ],
+ "error_handling": {},
+ "permissions": [],
+ "optional_permissions": [],
+ "notes": ""
+}

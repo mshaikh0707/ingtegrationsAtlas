@@ -19,6 +19,7 @@ IntegrationAtlas answers questions about public security and observability integ
 | Load data | `uv run atlas ingest` (`--offline` re-reads saved files, `--reextract` forces extraction, `--limit N` per source, `--unit SOURCE:KEY [--deep]` for named integrations, `--selected` for the Deep parse choice) |
 | Derive priorities and licensing | `uv run atlas derive` |
 | Ask from the CLI | `uv run atlas ask "..."` |
+| Evaluate | `uv run atlas eval` (`--extraction` and `--cost` take seconds; `--answers` asks all 50 questions again); writes `eval/report.md` |
 | API | `make serve`, or `uv run atlas serve --port 8010`; docs at `/docs` |
 | Front end | `make web` (Vite on 5173; API base from `VITE_API_URL`, default `http://localhost:8010`) |
 | Lint, format, tests | `make check` (ruff check, ruff format --check, `pytest -m "not network and not llm"`); about 10 minutes |
@@ -33,6 +34,7 @@ A task is done only when `make check` is green. Run one pytest session at a time
 - `backend/atlas/derive/`: priority scores and tiers.
 - `backend/atlas/agent/`: `guard` (subject guard and glossary answers), `loop`, `tools`, `citations`, `sessions`, `brief`, `prompts`.
 - `backend/atlas/api/`: FastAPI app, one `routes_*.py` per area.
+- `backend/atlas/eval/`: scores extraction, product grouping, evidence and answers against the labels in `eval/`.
 - `backend/atlas/llm/`: the only way to call a model (gateway, cost, cache, embeddings, session outbox).
 - `backend/atlas/store/views.sql`: the `v_*` views and the read-only `atlas_agent` role.
 - `migrations/versions/`: Alembic migrations, numbered `00NN_*.py`.

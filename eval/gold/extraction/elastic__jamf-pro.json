@@ -1,0 +1,245 @@
+{
+ "source_id": "elastic",
+ "unit_key": "packages/jamf_pro",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "4.0.0",
+  "at": "manifest.yml:4"
+ },
+ "use_cases": [
+  {
+   "raw_name": "access",
+   "aliases": [
+    "Jamf Pro Access Logs"
+   ],
+   "type": [
+    "log_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "data_stream/access/manifest.yml:1"
+  },
+  {
+   "raw_name": "change_management",
+   "aliases": [
+    "Jamf Pro Change Management Logs"
+   ],
+   "type": [
+    "log_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "data_stream/change_management/manifest.yml:1"
+  },
+  {
+   "raw_name": "events",
+   "aliases": [
+    "Jamf Pro Events"
+   ],
+   "type": [
+    "log_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "data_stream/events/manifest.yml:1"
+  },
+  {
+   "raw_name": "inventory",
+   "aliases": [
+    "Inventory data"
+   ],
+   "type": [
+    "asset_inventory"
+   ],
+   "action": [
+    null
+   ],
+   "at": "data_stream/inventory/manifest.yml:1"
+  }
+ ],
+ "optional_use_cases": [],
+ "endpoints": [
+  {
+   "method": "GET",
+   "path": "/api/v4/computers-inventory",
+   "at": "data_stream/inventory/agent/stream/cel.yml.hbs:36"
+  }
+ ],
+ "optional_endpoints": [
+  {
+   "method": "POST",
+   "path": "/api/oauth/token",
+   "at": "data_stream/inventory/agent/stream/cel.yml.hbs:14"
+  }
+ ],
+ "mapping_files": [
+  "data_stream/events/elasticsearch/ingest_pipeline/default.yml"
+ ],
+ "mappings": [
+  {
+   "source": [
+    "json"
+   ],
+   "target": "jamf_pro.events",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:11"
+  },
+  {
+   "source": [
+    "jamf_pro.events.event.computer"
+   ],
+   "target": "jamf_pro.events.event.is_computer",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:24"
+  },
+  {
+   "source": [
+    "jamf_pro.events.webhook.event_timestamp"
+   ],
+   "target": "host.entity.lifecycle.last_activity",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:83"
+  },
+  {
+   "source": [
+    "jamf_pro.events.event.ip_address"
+   ],
+   "target": "host.ip",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:93"
+  },
+  {
+   "source": [
+    "jamf_pro.events.event.computer.reported_ip_address"
+   ],
+   "target": "host.ip",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:101"
+  },
+  {
+   "source": [
+    "jamf_pro.events.event.username"
+   ],
+   "target": "user.name",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:115"
+  },
+  {
+   "source": [
+    "jamf_pro.events.event.computer.username"
+   ],
+   "target": "user.name",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:121"
+  },
+  {
+   "source": [
+    "jamf_pro.events.event.computer.email_address"
+   ],
+   "target": "user.email",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:127"
+  },
+  {
+   "source": [
+    "jamf_pro.events.event.email_address"
+   ],
+   "target": "user.email",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:133"
+  },
+  {
+   "source": [
+    "jamf_pro.events.event.os_version"
+   ],
+   "target": "host.os.version",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:143"
+  },
+  {
+   "source": [
+    "jamf_pro.events.event.computer.os_version"
+   ],
+   "target": "host.os.version",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:149"
+  },
+  {
+   "source": [
+    "jamf_pro.events.event.computer.device_name"
+   ],
+   "target": "host.name",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:159"
+  },
+  {
+   "source": [
+    "jamf_pro.events.event.computer.udid"
+   ],
+   "target": "host.id",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:165"
+  },
+  {
+   "source": [
+    "jamf_pro.events.webhook.webhook_event"
+   ],
+   "target": "event.action",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:195"
+  },
+  {
+   "source": [
+    "jamf_pro.events.event.computer.ip_address"
+   ],
+   "target": "source.ip",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:262"
+  }
+ ],
+ "optional_mappings": [
+  {
+   "source": [
+    "host.ip"
+   ],
+   "target": "host.geo",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:171"
+  },
+  {
+   "source": [
+    "user.name"
+   ],
+   "target": "related.user",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:178"
+  },
+  {
+   "source": [
+    "user.email"
+   ],
+   "target": "related.user",
+   "at": "data_stream/events/elasticsearch/ingest_pipeline/default.yml:184"
+  }
+ ],
+ "error_handling": {},
+ "permissions": [
+  {
+   "scope_or_role": "Read Computer Inventory Collection",
+   "at": "docs/README.md:51"
+  },
+  {
+   "scope_or_role": "Read Computers",
+   "at": "docs/README.md:52"
+  },
+  {
+   "scope_or_role": "s3:GetObject",
+   "at": "docs/README.md:114"
+  },
+  {
+   "scope_or_role": "s3:ListBucket",
+   "at": "docs/README.md:114"
+  },
+  {
+   "scope_or_role": "sqs:ReceiveMessage",
+   "at": "docs/README.md:115"
+  },
+  {
+   "scope_or_role": "sqs:DeleteMessage",
+   "at": "docs/README.md:115"
+  },
+  {
+   "scope_or_role": "sqs:ChangeMessageVisibility",
+   "at": "docs/README.md:116"
+  }
+ ],
+ "optional_permissions": [],
+ "notes": "Mappings are labelled for the events stream only."
+}

@@ -1,0 +1,710 @@
+{
+ "source_id": "elastic",
+ "unit_key": "packages/okta",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "3.20.1",
+  "at": "manifest.yml:3"
+ },
+ "use_cases": [
+  {
+   "raw_name": "system",
+   "aliases": [
+    "Okta system logs"
+   ],
+   "type": [
+    "log_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "data_stream/system/manifest.yml:2"
+  }
+ ],
+ "optional_use_cases": [],
+ "endpoints": [
+  {
+   "method": "GET",
+   "path": "/api/v1/logs",
+   "at": "manifest.yml:53"
+  }
+ ],
+ "optional_endpoints": [
+  {
+   "method": "POST",
+   "path": "/oauth2/v1/token",
+   "at": "data_stream/system/agent/stream/httpjson.yml.hbs:36"
+  }
+ ],
+ "mapping_files": [
+  "data_stream/system/elasticsearch/ingest_pipeline/default.yml"
+ ],
+ "mappings": [
+  {
+   "source": [
+    "json.published"
+   ],
+   "target": "@timestamp",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:68"
+  },
+  {
+   "source": [
+    "json.displayMessage"
+   ],
+   "target": "okta.display_message",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:78"
+  },
+  {
+   "source": [
+    "json.eventType"
+   ],
+   "target": "okta.event_type",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:84"
+  },
+  {
+   "source": [
+    "json.uuid"
+   ],
+   "target": "okta.uuid",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:210"
+  },
+  {
+   "source": [
+    "json.actor.alternateId"
+   ],
+   "target": "okta.actor.alternate_id",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:216"
+  },
+  {
+   "source": [
+    "okta.actor.alternate_id"
+   ],
+   "target": "user.name",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:222"
+  },
+  {
+   "source": [
+    "user.name"
+   ],
+   "target": "user.email",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:227"
+  },
+  {
+   "source": [
+    "user.name"
+   ],
+   "target": "source.user.name",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:233"
+  },
+  {
+   "source": [
+    "source.user.name"
+   ],
+   "target": "source.user.email",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:238"
+  },
+  {
+   "source": [
+    "user.name"
+   ],
+   "target": "client.user.name",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:243"
+  },
+  {
+   "source": [
+    "client.user.name"
+   ],
+   "target": "client.user.email",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:248"
+  },
+  {
+   "source": [
+    "json.actor.displayName"
+   ],
+   "target": "okta.actor.display_name",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:253"
+  },
+  {
+   "source": [
+    "json.actor.id"
+   ],
+   "target": "okta.actor.id",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:259"
+  },
+  {
+   "source": [
+    "json.actor.type"
+   ],
+   "target": "okta.actor.type",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:265"
+  },
+  {
+   "source": [
+    "json.client.device"
+   ],
+   "target": "okta.client.device",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:271"
+  },
+  {
+   "source": [
+    "json.device"
+   ],
+   "target": "okta.device",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:277"
+  },
+  {
+   "source": [
+    "json.client.geographicalContext.geolocation"
+   ],
+   "target": "client.geo.location",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:287"
+  },
+  {
+   "source": [
+    "json.client.geographicalContext.city"
+   ],
+   "target": "client.geo.city_name",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:293"
+  },
+  {
+   "source": [
+    "json.client.geographicalContext.state"
+   ],
+   "target": "client.geo.region_name",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:299"
+  },
+  {
+   "source": [
+    "json.client.geographicalContext.country"
+   ],
+   "target": "client.geo.country_name",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:305"
+  },
+  {
+   "source": [
+    "json.client.geographicalContext.postalCode"
+   ],
+   "target": "client.geo.postal_code",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:311"
+  },
+  {
+   "source": [
+    "json.client.id"
+   ],
+   "target": "okta.client.id",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:317"
+  },
+  {
+   "source": [
+    "json.client.ipAddress"
+   ],
+   "target": "okta.client.ip",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:323"
+  },
+  {
+   "source": [
+    "json.client.userAgent.browser"
+   ],
+   "target": "okta.client.user_agent.browser",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:330"
+  },
+  {
+   "source": [
+    "json.client.userAgent.os"
+   ],
+   "target": "okta.client.user_agent.os",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:336"
+  },
+  {
+   "source": [
+    "json.client.userAgent.rawUserAgent"
+   ],
+   "target": "okta.client.user_agent.raw_user_agent",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:342"
+  },
+  {
+   "source": [
+    "json.client.zone"
+   ],
+   "target": "okta.client.zone",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:348"
+  },
+  {
+   "source": [
+    "json.outcome.reason"
+   ],
+   "target": "okta.outcome.reason",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:354"
+  },
+  {
+   "source": [
+    "json.outcome.result"
+   ],
+   "target": "okta.outcome.result",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:360"
+  },
+  {
+   "source": [
+    "json.target"
+   ],
+   "target": "okta.target",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:366"
+  },
+  {
+   "source": [
+    "json.transaction.id"
+   ],
+   "target": "okta.transaction.id",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:372"
+  },
+  {
+   "source": [
+    "json.transaction.type"
+   ],
+   "target": "okta.transaction.type",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:378"
+  },
+  {
+   "source": [
+    "json.transaction.detail.requestApiTokenId"
+   ],
+   "target": "okta.transaction.detail.request_api_token_id",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:384"
+  },
+  {
+   "source": [
+    "json.transaction.detail.rootApiTokenId"
+   ],
+   "target": "okta.transaction.detail.root_api_token_id",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:390"
+  },
+  {
+   "source": [
+    "json.authenticationContext.authenticationProvider"
+   ],
+   "target": "okta.authentication_context.authentication_provider",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:403"
+  },
+  {
+   "source": [
+    "json.authenticationContext.authenticationStep"
+   ],
+   "target": "okta.authentication_context.authentication_step",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:409"
+  },
+  {
+   "source": [
+    "json.authenticationContext.credentialProvider"
+   ],
+   "target": "okta.authentication_context.credential_provider",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:415"
+  },
+  {
+   "source": [
+    "json.authenticationContext.credentialType"
+   ],
+   "target": "okta.authentication_context.credential_type",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:421"
+  },
+  {
+   "source": [
+    "json.authenticationContext.externalSessionId"
+   ],
+   "target": "okta.authentication_context.external_session_id",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:427"
+  },
+  {
+   "source": [
+    "json.authenticationContext.interface"
+   ],
+   "target": "okta.authentication_context.authentication_provider",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:433"
+  },
+  {
+   "source": [
+    "json.authenticationContext.issuer"
+   ],
+   "target": "okta.authentication_context.issuer",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:439"
+  },
+  {
+   "source": [
+    "json.authenticationContext.rootSessionId"
+   ],
+   "target": "okta.authentication_context.root_session_id",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:445"
+  },
+  {
+   "source": [
+    "json.securityContext.asNumber"
+   ],
+   "target": "okta.security_context.as.number",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:450"
+  },
+  {
+   "source": [
+    "json.securityContext.asOrg"
+   ],
+   "target": "okta.security_context.as.organization.name",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:456"
+  },
+  {
+   "source": [
+    "json.securityContext.domain"
+   ],
+   "target": "okta.security_context.domain",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:462"
+  },
+  {
+   "source": [
+    "json.securityContext.isProxy"
+   ],
+   "target": "okta.security_context.is_proxy",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:468"
+  },
+  {
+   "source": [
+    "json.securityContext.isp"
+   ],
+   "target": "okta.security_context.isp",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:474"
+  },
+  {
+   "source": [
+    "json.securityContext.risk.level"
+   ],
+   "target": "okta.security_context.risk.level",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:480"
+  },
+  {
+   "source": [
+    "json.securityContext.tlsFingerprint.ja4"
+   ],
+   "target": "okta.security_context.tls_fingerprint.ja4",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:486"
+  },
+  {
+   "source": [
+    "json.request.ipChain"
+   ],
+   "target": "okta.request.ip_chain",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:510"
+  },
+  {
+   "source": [
+    "okta.client.user_agent.raw_user_agent"
+   ],
+   "target": "user_agent.original",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:538"
+  },
+  {
+   "source": [
+    "okta.client.ip"
+   ],
+   "target": "client.ip",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:544"
+  },
+  {
+   "source": [
+    "okta.client.ip"
+   ],
+   "target": "source.ip",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:549"
+  },
+  {
+   "source": [
+    "okta.event_type"
+   ],
+   "target": "event.action",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:554"
+  },
+  {
+   "source": [
+    "okta.security_context.as.organization.name"
+   ],
+   "target": "client.as.organization.name",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:560"
+  },
+  {
+   "source": [
+    "okta.security_context.domain"
+   ],
+   "target": "client.domain",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:566"
+  },
+  {
+   "source": [
+    "okta.security_context.domain"
+   ],
+   "target": "source.domain",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:572"
+  },
+  {
+   "source": [
+    "okta.uuid"
+   ],
+   "target": "event.id",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:578"
+  },
+  {
+   "source": [
+    "okta_target_user.display_name"
+   ],
+   "target": "user.target.full_name",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:669"
+  },
+  {
+   "source": [
+    "okta_target_user.id"
+   ],
+   "target": "user.target.id",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:674"
+  },
+  {
+   "source": [
+    "okta_target_user.login"
+   ],
+   "target": "user.target.email",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:679"
+  },
+  {
+   "source": [
+    "okta_target_group.display_name"
+   ],
+   "target": "user.target.group.name",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:684"
+  },
+  {
+   "source": [
+    "okta_target_group.id"
+   ],
+   "target": "user.target.group.id",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:689"
+  },
+  {
+   "source": [
+    "okta.actor.id"
+   ],
+   "target": "client.user.id",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:700"
+  },
+  {
+   "source": [
+    "okta.actor.id"
+   ],
+   "target": "source.user.id",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:706"
+  },
+  {
+   "source": [
+    "okta.actor.id"
+   ],
+   "target": "user.id",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:712"
+  },
+  {
+   "source": [
+    "okta.actor.display_name"
+   ],
+   "target": "client.user.full_name",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:718"
+  },
+  {
+   "source": [
+    "okta.actor.display_name"
+   ],
+   "target": "source.user.full_name",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:724"
+  },
+  {
+   "source": [
+    "okta.actor.display_name"
+   ],
+   "target": "user.full_name",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:730"
+  },
+  {
+   "source": [
+    "source.as.asn"
+   ],
+   "target": "source.as.number",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:833"
+  },
+  {
+   "source": [
+    "source.as.organization_name"
+   ],
+   "target": "source.as.organization.name",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:838"
+  },
+  {
+   "source": [
+    "destination.as.asn"
+   ],
+   "target": "destination.as.number",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:843"
+  },
+  {
+   "source": [
+    "destination.as.organization_name"
+   ],
+   "target": "destination.as.organization.name",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:848"
+  },
+  {
+   "source": [
+    "okta_url.domain"
+   ],
+   "target": "host.name",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:864"
+  }
+ ],
+ "optional_mappings": [
+  {
+   "source": [
+    "message"
+   ],
+   "target": "event.original",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:28"
+  },
+  {
+   "source": [
+    "event.original"
+   ],
+   "target": "json",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:39"
+  },
+  {
+   "source": [
+    "json.uuid"
+   ],
+   "target": "_id",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:61"
+  },
+  {
+   "source": [
+    "okta.request.ip_chain"
+   ],
+   "target": "_ingest._value.geographical_context",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:516"
+  },
+  {
+   "source": [
+    "_ingest._value.geographicalContext"
+   ],
+   "target": "_ingest._value.geographical_context",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:516"
+  },
+  {
+   "source": [
+    "okta.request.ip_chain"
+   ],
+   "target": "_ingest._value.geographical_context.postal_code",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:527"
+  },
+  {
+   "source": [
+    "_ingest._value.geographical_context.postalCode"
+   ],
+   "target": "_ingest._value.geographical_context.postal_code",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:527"
+  },
+  {
+   "source": [
+    "okta.outcome.result"
+   ],
+   "target": "okta.outcome.result_lower",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:584"
+  },
+  {
+   "source": [
+    "okta.actor.display_name"
+   ],
+   "target": "related.user",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:736"
+  },
+  {
+   "source": [
+    "user.target.full_name"
+   ],
+   "target": "related.user",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:742"
+  },
+  {
+   "source": [
+    "user.name"
+   ],
+   "target": "related.user",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:748"
+  },
+  {
+   "source": [
+    "user.id"
+   ],
+   "target": "related.user",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:754"
+  },
+  {
+   "source": [
+    "source.ip"
+   ],
+   "target": "related.ip",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:760"
+  },
+  {
+   "source": [
+    "destination.ip"
+   ],
+   "target": "related.ip",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:766"
+  },
+  {
+   "source": [
+    "user_agent.original"
+   ],
+   "target": "user_agent",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:801"
+  },
+  {
+   "source": [
+    "source.ip"
+   ],
+   "target": "source.geo",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:805"
+  },
+  {
+   "source": [
+    "destination.ip"
+   ],
+   "target": "destination.geo",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:810"
+  },
+  {
+   "source": [
+    "source.ip"
+   ],
+   "target": "source.as",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:815"
+  },
+  {
+   "source": [
+    "destination.ip"
+   ],
+   "target": "destination.as",
+   "at": "data_stream/system/elasticsearch/ingest_pipeline/default.yml:824"
+  }
+ ],
+ "error_handling": {
+  "handles_429": true,
+  "at": "data_stream/system/agent/stream/httpjson.yml.hbs:12"
+ },
+ "permissions": [
+  {
+   "scope_or_role": "okta.logs.read",
+   "at": "data_stream/system/agent/stream/httpjson.yml.hbs:43"
+  }
+ ],
+ "optional_permissions": [],
+ "notes": "Parsed in depth by a model, so this one also tests the deep layer."
+}

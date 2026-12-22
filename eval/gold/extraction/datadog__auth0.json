@@ -1,0 +1,297 @@
+{
+ "source_id": "datadog",
+ "unit_key": "integrations-extras/auth0",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "1.1.0",
+  "at": "CHANGELOG.md:3"
+ },
+ "use_cases": [
+  {
+   "raw_name": "Submitted Data Type::Logs",
+   "aliases": [
+    "Logs"
+   ],
+   "type": [
+    "log_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "README.md:64"
+  },
+  {
+   "raw_name": "Submitted Data Type::Metrics",
+   "aliases": [
+    "Metrics"
+   ],
+   "type": [
+    "metrics_collection"
+   ],
+   "action": [
+    null
+   ],
+   "at": "manifest.json:30"
+  }
+ ],
+ "optional_use_cases": [],
+ "endpoints": [],
+ "optional_endpoints": [],
+ "mapping_files": [
+  "assets/logs/auth0.yaml"
+ ],
+ "mappings": [
+  {
+   "source": [
+    "data.ip"
+   ],
+   "target": "network.client.ip",
+   "at": "assets/logs/auth0.yaml:196"
+  },
+  {
+   "source": [
+    "data.user_agent"
+   ],
+   "target": "http.useragent",
+   "at": "assets/logs/auth0.yaml:212"
+  },
+  {
+   "source": [
+    "data.user_id"
+   ],
+   "target": "usr.id",
+   "at": "assets/logs/auth0.yaml:229"
+  },
+  {
+   "source": [
+    "data.user_name"
+   ],
+   "target": "usr.name",
+   "at": "assets/logs/auth0.yaml:239"
+  },
+  {
+   "source": [
+    "data.details.request.auth.user.email"
+   ],
+   "target": "usr.email",
+   "at": "assets/logs/auth0.yaml:249"
+  },
+  {
+   "source": [
+    "data.type"
+   ],
+   "target": "evt.name",
+   "at": "assets/logs/auth0.yaml:259"
+  },
+  {
+   "source": [
+    "data.type"
+   ],
+   "target": "message",
+   "at": "assets/logs/auth0.yaml:266"
+  },
+  {
+   "source": [
+    "data.log_id"
+   ],
+   "target": "ocsf.metadata.uid",
+   "at": "assets/logs/auth0.yaml:308"
+  },
+  {
+   "source": [
+    "data.date"
+   ],
+   "target": "ocsf.time_dt",
+   "at": "assets/logs/auth0.yaml:318"
+  },
+  {
+   "source": [
+    "data.type"
+   ],
+   "target": "ocsf.metadata.event_code",
+   "at": "assets/logs/auth0.yaml:348"
+  },
+  {
+   "source": [
+    "data.$event_schema.version"
+   ],
+   "target": "ocsf.metadata.log_version",
+   "at": "assets/logs/auth0.yaml:364"
+  },
+  {
+   "source": [
+    "data.ip"
+   ],
+   "target": "ocsf.src_endpoint.ip",
+   "at": "assets/logs/auth0.yaml:413"
+  },
+  {
+   "source": [
+    "data.user_agent"
+   ],
+   "target": "ocsf.http_request.user_agent",
+   "at": "assets/logs/auth0.yaml:423"
+  },
+  {
+   "source": [
+    "data.details.request.userAgent"
+   ],
+   "target": "ocsf.http_request.user_agent",
+   "at": "assets/logs/auth0.yaml:423"
+  },
+  {
+   "source": [
+    "data.client_name"
+   ],
+   "target": "ocsf.actor.app_name",
+   "at": "assets/logs/auth0.yaml:434"
+  },
+  {
+   "source": [
+    "data.client_id"
+   ],
+   "target": "ocsf.actor.app_uid",
+   "at": "assets/logs/auth0.yaml:444"
+  },
+  {
+   "source": [
+    "data.user_id"
+   ],
+   "target": "ocsf.actor.user.uid",
+   "at": "assets/logs/auth0.yaml:454"
+  },
+  {
+   "source": [
+    "data.user_name"
+   ],
+   "target": "ocsf.actor.user.name",
+   "at": "assets/logs/auth0.yaml:464"
+  },
+  {
+   "source": [
+    "data.details.request.path"
+   ],
+   "target": "ocsf.http_request.url.path",
+   "at": "assets/logs/auth0.yaml:474"
+  },
+  {
+   "source": [
+    "ocsf.metadata.event_code"
+   ],
+   "target": "ocsf.activity_name",
+   "at": "assets/logs/auth0.yaml:522"
+  },
+  {
+   "source": [
+    "data.user_id"
+   ],
+   "target": "ocsf.user.uid",
+   "at": "assets/logs/auth0.yaml:631"
+  },
+  {
+   "source": [
+    "data.user_name"
+   ],
+   "target": "ocsf.user.name",
+   "at": "assets/logs/auth0.yaml:641"
+  },
+  {
+   "source": [
+    "data.hostname"
+   ],
+   "target": "ocsf.dst_endpoint.hostname",
+   "at": "assets/logs/auth0.yaml:902"
+  },
+  {
+   "source": [
+    "data.type"
+   ],
+   "target": "ocsf.api.operation",
+   "at": "assets/logs/auth0.yaml:1036"
+  },
+  {
+   "source": [
+    "data.details.request"
+   ],
+   "target": "ocsf.api.request.data",
+   "at": "assets/logs/auth0.yaml:1046"
+  },
+  {
+   "source": [
+    "data.details.response"
+   ],
+   "target": "ocsf.api.response.data",
+   "at": "assets/logs/auth0.yaml:1056"
+  },
+  {
+   "source": [
+    "ocsf.type_uid_float"
+   ],
+   "target": "ocsf.type_uid",
+   "at": "assets/logs/auth0.yaml:1191"
+  }
+ ],
+ "optional_mappings": [
+  {
+   "source": [
+    "data.date"
+   ],
+   "target": "@timestamp",
+   "at": "assets/logs/auth0.yaml:191"
+  },
+  {
+   "source": [
+    "data.date"
+   ],
+   "target": "timestamp",
+   "at": "assets/logs/auth0.yaml:191"
+  },
+  {
+   "source": [
+    "data.date"
+   ],
+   "target": "date",
+   "at": "assets/logs/auth0.yaml:191"
+  },
+  {
+   "source": [
+    "data.date"
+   ],
+   "target": "official date",
+   "at": "assets/logs/auth0.yaml:191"
+  },
+  {
+   "source": [
+    "network.client.ip"
+   ],
+   "target": "network.client.geoip",
+   "at": "assets/logs/auth0.yaml:206"
+  },
+  {
+   "source": [
+    "http.useragent"
+   ],
+   "target": "http.useragent_details",
+   "at": "assets/logs/auth0.yaml:222"
+  },
+  {
+   "source": [
+    "data.description"
+   ],
+   "target": "message",
+   "at": "assets/logs/auth0.yaml:292"
+  },
+  {
+   "source": [
+    "evt.name"
+   ],
+   "target": "message",
+   "at": "assets/logs/auth0.yaml:292"
+  }
+ ],
+ "error_handling": {},
+ "permissions": [],
+ "optional_permissions": [],
+ "notes": "The manifest declares only metrics, but the README and the log pipeline show that logs are the main use."
+}

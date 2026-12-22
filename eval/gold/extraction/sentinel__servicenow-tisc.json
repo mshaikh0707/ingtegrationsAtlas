@@ -1,0 +1,152 @@
+{
+ "source_id": "sentinel",
+ "unit_key": "Solutions/ServiceNow TISC",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "3.0.0",
+  "at": "Data/Solution_ServiceNowTISC.json:18"
+ },
+ "use_cases": [
+  {
+   "raw_name": "ServiceNow TISC Incident Enrichment",
+   "aliases": [
+    "ServiceNowTISC-Incident_Enrichment"
+   ],
+   "type": [
+    "alert_enrichment"
+   ],
+   "action": [
+    null
+   ],
+   "at": "Playbooks/Enrichment/ServiceNowTISC-Incident_Enrichment/azuredeploy.json:5"
+  },
+  {
+   "raw_name": "Export Domain Entity to TISC",
+   "aliases": [
+    "ServiceNowTISC-Export_Domain_Entity"
+   ],
+   "type": [
+    "other",
+    "threat_intel_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "Playbooks/ExportToTISC/ServiceNowTISC-Export_Domain_Entity/azuredeploy.json:5"
+  },
+  {
+   "raw_name": "Export Hash Entity to TISC",
+   "aliases": [
+    "ServiceNowTISC-Export_Hash_Entity"
+   ],
+   "type": [
+    "other",
+    "threat_intel_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "Playbooks/ExportToTISC/ServiceNowTISC-Export_Hash_Entity/azuredeploy.json:5"
+  },
+  {
+   "raw_name": "Export all Incident Entities to TISC",
+   "aliases": [
+    "ServiceNowTISC-Export_Incident_Entities"
+   ],
+   "type": [
+    "other",
+    "threat_intel_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "Playbooks/ExportToTISC/ServiceNowTISC-Export_Incident_Entities/azuredeploy.json:5"
+  },
+  {
+   "raw_name": "Export IP Entity to TISC",
+   "aliases": [
+    "ServiceNowTISC-Export_IP_Entity"
+   ],
+   "type": [
+    "other",
+    "threat_intel_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "Playbooks/ExportToTISC/ServiceNowTISC-Export_IP_Entity/azuredeploy.json:5"
+  },
+  {
+   "raw_name": "Export URL Entity to TISC",
+   "aliases": [
+    "ServiceNowTISC-Export_URL_Entity"
+   ],
+   "type": [
+    "other",
+    "threat_intel_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "Playbooks/ExportToTISC/ServiceNowTISC-Export_URL_Entity/azuredeploy.json:5"
+  },
+  {
+   "raw_name": "ServiceNow TISC Batch Indicator Uploader",
+   "aliases": [
+    "ServiceNowTISC-Batch_Indicator_Uploader"
+   ],
+   "type": [
+    "threat_intel_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "Playbooks/ImportFromTISC/ServiceNowTISC-Batch_Indicator_Uploader/azuredeploy.json:5"
+  },
+  {
+   "raw_name": "ServiceNow TISC Import Observables from TISC",
+   "aliases": [
+    "ServiceNowTISC-Import_Observables_Batch"
+   ],
+   "type": [
+    "threat_intel_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "Playbooks/ImportFromTISC/ServiceNowTISC-Import_Observables_Batch/azuredeploy.json:5"
+  }
+ ],
+ "optional_use_cases": [],
+ "endpoints": [
+  {
+   "method": "POST",
+   "path": "/api/sn_sec_tisc/threat_intel_data/observables_indicator_stix_format",
+   "at": "Playbooks/Connectors/ServiceNowTISCCustomConnector/azuredeploy.json:60"
+  },
+  {
+   "method": "POST",
+   "path": "/api/sn_sec_tisc/threat_intel_data/observables",
+   "at": "Playbooks/Connectors/ServiceNowTISCCustomConnector/azuredeploy.json:216"
+  },
+  {
+   "method": "POST",
+   "path": "/api/sn_sec_tisc/threat_intel_data/add_observables",
+   "at": "Playbooks/Connectors/ServiceNowTISCCustomConnector/azuredeploy.json:304"
+  }
+ ],
+ "optional_endpoints": [],
+ "mapping_files": [],
+ "mappings": [],
+ "optional_mappings": [],
+ "error_handling": {},
+ "permissions": [
+  {
+   "scope_or_role": "sn_sec_tisc.api_azure_sentinel_solution",
+   "at": "README.md:25"
+  }
+ ],
+ "optional_permissions": [],
+ "notes": "Exporting indicators has no type of its own in the taxonomy, so 'other' and 'threat_intel_ingestion' are both accepted."
+}

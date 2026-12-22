@@ -1,0 +1,83 @@
+{
+ "source_id": "splunk_soar",
+ "unit_key": "cloudflare",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "1.0.0",
+  "at": "cloudflare.json:19"
+ },
+ "use_cases": [
+  {
+   "raw_name": "block ip",
+   "type": [
+    "incident_response"
+   ],
+   "action": [
+    "block_ip"
+   ],
+   "at": "cloudflare.json:58"
+  },
+  {
+   "raw_name": "update rule",
+   "type": [
+    "incident_response",
+    "other"
+   ],
+   "action": [
+    null
+   ],
+   "at": "cloudflare.json:148"
+  },
+  {
+   "raw_name": "block useragent",
+   "type": [
+    "incident_response"
+   ],
+   "action": [
+    null
+   ],
+   "at": "cloudflare.json:237"
+  }
+ ],
+ "optional_use_cases": [],
+ "endpoints": [
+  {
+   "method": "GET",
+   "path": "/zones",
+   "at": "cloudflare_consts.py:8"
+  },
+  {
+   "method": "GET",
+   "path": "/zones/{zone_id}/firewall/rules",
+   "at": "cloudflare_consts.py:9"
+  },
+  {
+   "method": "POST",
+   "path": "/zones/{zone_id}/firewall/rules",
+   "at": "cloudflare_consts.py:9"
+  },
+  {
+   "method": "PUT",
+   "path": "/zones/{zone_id}/firewall/rules",
+   "at": "cloudflare_consts.py:9"
+  },
+  {
+   "method": "POST",
+   "path": "/zones/{zone_id}/filters",
+   "at": "cloudflare_consts.py:10"
+  }
+ ],
+ "optional_endpoints": [],
+ "mapping_files": [],
+ "mappings": [],
+ "optional_mappings": [],
+ "error_handling": {
+  "has_retry": false,
+  "handles_429": false,
+  "at": "cloudflare_connector.py:148"
+ },
+ "permissions": [],
+ "optional_permissions": [],
+ "notes": ""
+}

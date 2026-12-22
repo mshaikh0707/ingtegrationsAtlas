@@ -1,0 +1,305 @@
+{
+ "source_id": "elastic",
+ "unit_key": "packages/cisco_umbrella",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "1.35.0",
+  "at": "manifest.yml:4"
+ },
+ "use_cases": [
+  {
+   "raw_name": "log",
+   "aliases": [
+    "Cisco Umbrella logs"
+   ],
+   "type": [
+    "log_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "data_stream/log/manifest.yml:1"
+  }
+ ],
+ "optional_use_cases": [],
+ "endpoints": [],
+ "optional_endpoints": [],
+ "mapping_files": [
+  "data_stream/log/elasticsearch/ingest_pipeline/default.yml"
+ ],
+ "mappings": [
+  {
+   "source": [
+    "cisco.umbrella._tmp.identities"
+   ],
+   "target": "cisco.umbrella.identities",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:399"
+  },
+  {
+   "source": [
+    "cisco.umbrella.hostname"
+   ],
+   "target": "host.name",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:468"
+  },
+  {
+   "source": [
+    "user.email"
+   ],
+   "target": "user.id",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:535"
+  },
+  {
+   "source": [
+    "cisco.umbrella._tmp.time"
+   ],
+   "target": "@timestamp",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:558"
+  },
+  {
+   "source": [
+    "cisco.umbrella.direction"
+   ],
+   "target": "network.direction",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:604"
+  },
+  {
+   "source": [
+    "source.address"
+   ],
+   "target": "source.ip",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:783"
+  },
+  {
+   "source": [
+    "destination.address"
+   ],
+   "target": "destination.ip",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:793"
+  },
+  {
+   "source": [
+    "cisco.umbrella.source_country"
+   ],
+   "target": "source.geo.country_iso_code",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:819"
+  },
+  {
+   "source": [
+    "source.as.asn"
+   ],
+   "target": "source.as.number",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:832"
+  },
+  {
+   "source": [
+    "source.as.organization_name"
+   ],
+   "target": "source.as.organization.name",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:836"
+  },
+  {
+   "source": [
+    "destination.as.asn"
+   ],
+   "target": "destination.as.number",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:852"
+  },
+  {
+   "source": [
+    "destination.as.organization_name"
+   ],
+   "target": "destination.as.organization.name",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:856"
+  }
+ ],
+ "optional_mappings": [
+  {
+   "source": [
+    "message"
+   ],
+   "target": "event.original",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:14"
+  },
+  {
+   "source": [
+    "cisco.umbrella.audit.before"
+   ],
+   "target": "cisco.umbrella.audit.before_values",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:321"
+  },
+  {
+   "source": [
+    "cisco.umbrella.audit.after"
+   ],
+   "target": "cisco.umbrella.audit.after_values",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:339"
+  },
+  {
+   "source": [
+    "url.original"
+   ],
+   "target": "url",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:359"
+  },
+  {
+   "source": [
+    "dns.question.name"
+   ],
+   "target": "dns.question",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:572"
+  },
+  {
+   "source": [
+    "user_agent.original"
+   ],
+   "target": "user_agent",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:582"
+  },
+  {
+   "source": [
+    "cisco.umbrella.action"
+   ],
+   "target": "event.action",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:704"
+  },
+  {
+   "source": [
+    "http.request.method"
+   ],
+   "target": "event.action",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:708"
+  },
+  {
+   "source": [
+    "source.ip"
+   ],
+   "target": "source.geo",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:815"
+  },
+  {
+   "source": [
+    "source.ip"
+   ],
+   "target": "source.as",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:824"
+  },
+  {
+   "source": [
+    "destination.ip"
+   ],
+   "target": "destination.geo",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:840"
+  },
+  {
+   "source": [
+    "destination.ip"
+   ],
+   "target": "destination.as",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:844"
+  },
+  {
+   "source": [
+    "user.name"
+   ],
+   "target": "related.user",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:887"
+  },
+  {
+   "source": [
+    "source.ip"
+   ],
+   "target": "related.ip",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:892"
+  },
+  {
+   "source": [
+    "source.nat.ip"
+   ],
+   "target": "related.ip",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:897"
+  },
+  {
+   "source": [
+    "destination.ip"
+   ],
+   "target": "related.ip",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:902"
+  },
+  {
+   "source": [
+    "cisco.umbrella.egress_ip"
+   ],
+   "target": "related.ip",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:907"
+  },
+  {
+   "source": [
+    "cisco.umbrella.server_name"
+   ],
+   "target": "related.hosts",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:912"
+  },
+  {
+   "source": [
+    "cisco.umbrella.email_sender"
+   ],
+   "target": "related.user",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:917"
+  },
+  {
+   "source": [
+    "cisco.umbrella.email_recipients"
+   ],
+   "target": "related.user",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:922"
+  },
+  {
+   "source": [
+    "host.name"
+   ],
+   "target": "related.hosts",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:930"
+  },
+  {
+   "source": [
+    "source.domain"
+   ],
+   "target": "related.hosts",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:935"
+  },
+  {
+   "source": [
+    "dns.question.name"
+   ],
+   "target": "related.hosts",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:940"
+  },
+  {
+   "source": [
+    "cisco.umbrella.fqdns"
+   ],
+   "target": "related.hosts",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:945"
+  },
+  {
+   "source": [
+    "cisco.umbrella.sha_sha256"
+   ],
+   "target": "related.hash",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:953"
+  },
+  {
+   "source": [
+    "file.hash.sha256"
+   ],
+   "target": "related.hash",
+   "at": "data_stream/log/elasticsearch/ingest_pipeline/default.yml:958"
+  }
+ ],
+ "error_handling": {},
+ "permissions": [],
+ "optional_permissions": [],
+ "notes": "Logs are read from S3, so no product API is called. Columns named by the csv processors have no source field name and are not mappings."
+}

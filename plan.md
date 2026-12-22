@@ -13,7 +13,7 @@ This is the build spec for coding agents and developers. Use it with:
 
 **Amended 21 Dec 2026** while building the first `atlas ask` and the mapping comparison, marked *(Phase 3)*, in §2, §3, §4.1, §4.2, §4.5, §5.1, §5.2, §6.3, §6.4, §6.10, §7.1, §7.2, §7.4, §7.5, §8, T24–T26 and T28–T30.
 
-**Amended 21 Dec 2026** while building deep parsing of chosen integrations, marked *(Phase 2)*, in §4.1, §4.5, §5.1, §6.5–§6.7, §6.10, §7.1, §7.5, §8 and T17–T19; and for the Settings page in §4.7, §7.5 and §8. On 22 Dec, for the build brief, the chat changes and the product page, in §7.4, §7.5, §8, T26, T27 and T31; and for chronology and priority in §5.1, §6.9, §6.10, §7.5, §8, T20 and T22; and for licence sentences in connector docs and the mockup's Licensing, Timeline and Priority tabs in §4.1, §5.1, §6.9, §7.5, §8 and T21; and for the chat's subject guard and glossary in §7.4; and for `atlas ingest --unit` in §6.10; and for the `priorities` and `licensing` tools in §7.2 and T24; and for browsing a source by product in §7.5 and §8; and for the map and the redesign in §7.5 and §8; and for the ingest limit in §6.10, §7.5 and §8; and for the `chronology`, `sql` and `read_source` tools in §7.2, §7.4 and T24.
+**Amended 21 Dec 2026** while building deep parsing of chosen integrations, marked *(Phase 2)*, in §4.1, §4.5, §5.1, §6.5–§6.7, §6.10, §7.1, §7.5, §8 and T17–T19; and for the Settings page in §4.7, §7.5 and §8. On 22 Dec, for the build brief, the chat changes and the product page, in §7.4, §7.5, §8, T26, T27 and T31; and for chronology and priority in §5.1, §6.9, §6.10, §7.5, §8, T20 and T22; and for licence sentences in connector docs and the mockup's Licensing, Timeline and Priority tabs in §4.1, §5.1, §6.9, §7.5, §8 and T21; and for the chat's subject guard and glossary in §7.4; and for `atlas ingest --unit` in §6.10; and for the `priorities` and `licensing` tools in §7.2 and T24; and for browsing a source by product in §7.5 and §8; and for the map and the redesign in §7.5 and §8; and for the ingest limit in §6.10, §7.5 and §8; and for the `chronology`, `sql` and `read_source` tools in §7.2, §7.4 and T24; and for the evaluation, marked *(Phase 5)*, in §6.10, T32 and T33.
 
 If this plan and the HLD/LLD disagree on a contract (a model, table, tool or endpoint), **this plan wins**. Update the HLD/LLD afterwards.
 
@@ -142,10 +142,10 @@ integrationatlas/
     llm/         gateway.py  embed.py  cost.py  cache.py
     agent/       tools.py  args.py  loop.py  citations.py  prompts.py  sessions.py  brief.py
     api/         app.py  schemas.py  routes_*.py
-    eval/        extraction.py  answers.py  report.py
+    eval/        gold.py  extraction.py  answers.py  report.py
   migrations/    (alembic)
   frontend/      src/{pages,components,api}/...
-  eval/          gold/extraction/*.json  gold/products.json  questions.yaml  report.md
+  eval/          gold/extraction/*.json  gold/products.json  questions.yaml  answers.json  report.md
   tests/         fixtures/<source_id>/<unit>/...  test_*.py
   data/          (git-ignored) repos/  files/<source_id>/  splunk/
 ```
@@ -1363,7 +1363,7 @@ atlas derive                                          # chronology, licensing jo
                                                       # (no fetch), then priority; dates come at ingest
 atlas llm smoke                                       # JSON + tool call on agent and extract roles
 atlas ask "question" [--session ID]
-atlas eval [--extraction] [--answers] [--cost]
+atlas eval [--extraction] [--answers] [--cost]          # (Phase 5) no option: all; writes eval/report.md
 atlas serve [--port 8010]
 # (Phase 2)
 atlas ingest --selected                               # only the integrations chosen for a deep parse
@@ -1985,21 +1985,19 @@ Work in order within a stream. "Deps" must be done first. Every task ends with `
 
 ### Phase 5: evaluation and delivery (Tue 22 – Thu 24 Dec)
 
-**T32 · Gold sets and extraction eval** · D · deps T19
-- Formats:
-  - `eval/gold/extraction/<source>__<unit>.json`: expected use cases (raw_name, type, action, category), endpoints (method, path_template), mappings (source to target), error handling flags, permissions.
-  - `eval/gold/products.json`: a list of `{raw_name, product}` for 100 sampled catalog names.
-- `atlas eval --extraction` computes precision and recall per field type (matching on normalised keys) and the product-grouping accuracy.
+**T32 · Gold sets and extraction eval** · D · deps T19 *(Phase 5: as built)*
+- Formats are the Pydantic models in `backend/atlas/eval/gold.py`. Every file has `status: draft | checked` and `checked_by`; a label is `checked` only when a person has read it against the source.
+  - `eval/gold/extraction/<source>__<unit>.json`: `version`, `use_cases` (raw_name, aliases, accepted types and actions), `endpoints` (method, path, optional base path), `mapping_files` with their `mappings` (any of several source fields, to a target), `error_handling` flags and `permissions`, each with `at: path:line`. `optional_*` lists hold facts that are right to find and not wrong to miss. The category is not labelled, because it follows from the type.
+  - `eval/gold/products.json`: `{source_id, unit_key, raw_name, product, unsure?}` for every indexed name (80, not 100 sampled, since the index holds 80). `unsure` names are not scored.
+- `atlas eval --extraction` computes precision and recall per kind of fact and platform (one-to-one on normalised keys), product grouping (the same members together, whatever the name), and reads every stored quote again at its cited lines.
 - **Done when:** it runs on the 20 labelled integrations and prints a table.
 
-**T33 · Answer eval, cost and report** · D · deps T25, T32
-- Format of `eval/questions.yaml`: `{id, group, question, expect: {type: count|set|contains|free, value}, evidence_paths: [..]}`.
-- Scoring:
-  - `count` and `set` by exact comparison on parsed answers (the agent is asked for a JSON tail when `ATLAS_EVAL=1`)
-  - `contains` by substring
-  - `free` by the `judge` role with a rubric
-- Citation validity: re-read each citation's file lines and check its quote.
-- Cost: from `llm_call`, total and per deep integration, plus 10 units re-run with rules disabled (`--no-rules` flag on ingest).
+**T33 · Answer eval, cost and report** · D · deps T25, T32 *(Phase 5: as built)*
+- Format of `eval/questions.yaml`: `{id, group, basis: source|index, question, expect}`, where `expect` holds `count`, or `all` (texts, or lists of alternatives) with `none`, or `not_covered: true`. `basis: index` marks an expected answer that was computed from the index.
+- Scoring is by text rules only (`answers.score`): the first number for `count`; every `all` entry named outside a sentence that says no; no `none` text outside such a sentence. There is no JSON tail and no `judge` model, so the answers are the ones a user gets and a score can be repeated. Unanswered and failed questions count as wrong.
+- Answers are saved in `eval/answers.json` after each question; without `--answers` the saved ones are scored again.
+- Citation validity: re-read each citation's file lines and check its quote. Citations of a search are counted apart.
+- Cost: from `llm_call`, per role and per call; estimated from text length for roles on the session outbox, which report no tokens. The run with rules disabled (`--no-rules`) was not built.
 - Latency: median and p95.
 - `atlas eval` writes `eval/report.md` with the method, numbers and the product merge log.
 - **Done when:** the report generates end to end on the real index.

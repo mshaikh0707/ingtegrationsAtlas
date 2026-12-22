@@ -1,0 +1,116 @@
+{
+ "source_id": "datadog",
+ "unit_key": "integrations-core/cloudgen_firewall",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "1.1.0",
+  "at": "CHANGELOG.md:5"
+ },
+ "use_cases": [
+  {
+   "raw_name": "Submitted Data Type::Logs",
+   "aliases": [
+    "Logs"
+   ],
+   "type": [
+    "log_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "manifest.json:40"
+  }
+ ],
+ "optional_use_cases": [],
+ "endpoints": [],
+ "optional_endpoints": [],
+ "mapping_files": [
+  "assets/logs/cloudgen_firewall.yaml"
+ ],
+ "mappings": [
+  {
+   "source": [
+    "timestamp"
+   ],
+   "target": "syslog.timestamp",
+   "at": "assets/logs/cloudgen_firewall.yaml:429"
+  },
+  {
+   "source": [
+    "hostname"
+   ],
+   "target": "syslog.hostname",
+   "at": "assets/logs/cloudgen_firewall.yaml:439"
+  },
+  {
+   "source": [
+    "component"
+   ],
+   "target": "cloudgen_firewall.component",
+   "at": "assets/logs/cloudgen_firewall.yaml:459"
+  },
+  {
+   "source": [
+    "ip"
+   ],
+   "target": "cloudgen_firewall.ip",
+   "at": "assets/logs/cloudgen_firewall.yaml:469"
+  },
+  {
+   "source": [
+    "process"
+   ],
+   "target": "cloudgen_firewall.process",
+   "at": "assets/logs/cloudgen_firewall.yaml:479"
+  },
+  {
+   "source": [
+    "pid"
+   ],
+   "target": "cloudgen_firewall.pid",
+   "at": "assets/logs/cloudgen_firewall.yaml:489"
+  },
+  {
+   "source": [
+    "session_status"
+   ],
+   "target": "cloudgen_firewall.session_status",
+   "at": "assets/logs/cloudgen_firewall.yaml:499"
+  }
+ ],
+ "optional_mappings": [
+  {
+   "source": [
+    "level"
+   ],
+   "target": "status",
+   "at": "assets/logs/cloudgen_firewall.yaml:449"
+  },
+  {
+   "source": [
+    "timestamp"
+   ],
+   "target": "@timestamp",
+   "at": "assets/logs/cloudgen_firewall.yaml:454"
+  },
+  {
+   "source": [
+    "timestamp"
+   ],
+   "target": "date",
+   "at": "assets/logs/cloudgen_firewall.yaml:454"
+  },
+  {
+   "source": [
+    "timestamp"
+   ],
+   "target": "official date",
+   "at": "assets/logs/cloudgen_firewall.yaml:454"
+  }
+ ],
+ "error_handling": {},
+ "permissions": [],
+ "optional_permissions": [],
+ "notes": "Fields parsed out of the raw line by grok have no source field name, so they are not mappings."
+}

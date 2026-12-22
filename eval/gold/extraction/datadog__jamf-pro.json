@@ -1,0 +1,165 @@
+{
+ "source_id": "datadog",
+ "unit_key": "integrations-core/jamf_pro",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "1.0.0",
+  "at": "CHANGELOG.md:3"
+ },
+ "use_cases": [
+  {
+   "raw_name": "Submitted Data Type::Logs",
+   "aliases": [
+    "Logs"
+   ],
+   "type": [
+    "log_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "manifest.json:50"
+  }
+ ],
+ "optional_use_cases": [],
+ "endpoints": [],
+ "optional_endpoints": [],
+ "mapping_files": [
+  "assets/logs/jamf-pro.yaml"
+ ],
+ "mappings": [
+  {
+   "source": [
+    "webhook.webhookEvent"
+   ],
+   "target": "evt.name",
+   "at": "assets/logs/jamf-pro.yaml:88"
+  },
+  {
+   "source": [
+    "event"
+   ],
+   "target": "event.computer",
+   "at": "assets/logs/jamf-pro.yaml:106"
+  },
+  {
+   "source": [
+    "event.targetUser.uid"
+   ],
+   "target": "usr.id",
+   "at": "assets/logs/jamf-pro.yaml:122"
+  },
+  {
+   "source": [
+    "event.targetUser.username"
+   ],
+   "target": "usr.name",
+   "at": "assets/logs/jamf-pro.yaml:132"
+  },
+  {
+   "source": [
+    "event.targetUser.email"
+   ],
+   "target": "usr.email",
+   "at": "assets/logs/jamf-pro.yaml:142"
+  },
+  {
+   "source": [
+    "event.restAPIOperationType"
+   ],
+   "target": "http.method",
+   "at": "assets/logs/jamf-pro.yaml:158"
+  },
+  {
+   "source": [
+    "event.authorizedUsername"
+   ],
+   "target": "usr.name",
+   "at": "assets/logs/jamf-pro.yaml:168"
+  },
+  {
+   "source": [
+    "event.computer.username"
+   ],
+   "target": "usr.name",
+   "at": "assets/logs/jamf-pro.yaml:186"
+  },
+  {
+   "source": [
+    "event.computer.emailAddress"
+   ],
+   "target": "usr.email",
+   "at": "assets/logs/jamf-pro.yaml:196"
+  },
+  {
+   "source": [
+    "event.computer.ipAddress"
+   ],
+   "target": "network.client.ip",
+   "at": "assets/logs/jamf-pro.yaml:206"
+  },
+  {
+   "source": [
+    "event.username"
+   ],
+   "target": "usr.name",
+   "at": "assets/logs/jamf-pro.yaml:231"
+  },
+  {
+   "source": [
+    "event.ipAddress"
+   ],
+   "target": "network.client.ip",
+   "at": "assets/logs/jamf-pro.yaml:241"
+  }
+ ],
+ "optional_mappings": [
+  {
+   "source": [
+    "webhook.webhookEvent"
+   ],
+   "target": "service",
+   "at": "assets/logs/jamf-pro.yaml:78"
+  },
+  {
+   "source": [
+    "webhook.eventTimestamp"
+   ],
+   "target": "@timestamp",
+   "at": "assets/logs/jamf-pro.yaml:83"
+  },
+  {
+   "source": [
+    "webhook.eventTimestamp"
+   ],
+   "target": "timestamp",
+   "at": "assets/logs/jamf-pro.yaml:83"
+  },
+  {
+   "source": [
+    "webhook.eventTimestamp"
+   ],
+   "target": "date",
+   "at": "assets/logs/jamf-pro.yaml:83"
+  },
+  {
+   "source": [
+    "webhook.eventTimestamp"
+   ],
+   "target": "official date",
+   "at": "assets/logs/jamf-pro.yaml:83"
+  },
+  {
+   "source": [
+    "network.client.ip"
+   ],
+   "target": "network.client.geoip",
+   "at": "assets/logs/jamf-pro.yaml:216"
+  }
+ ],
+ "error_handling": {},
+ "permissions": [],
+ "optional_permissions": [],
+ "notes": ""
+}

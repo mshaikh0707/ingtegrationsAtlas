@@ -1,0 +1,498 @@
+{
+ "source_id": "sentinel",
+ "unit_key": "Solutions/Okta Single Sign-On",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "3.2.3",
+  "at": "data/Solution_Okta.json:62"
+ },
+ "use_cases": [
+  {
+   "raw_name": "Okta Single Sign-On (via Codeless Connector Framework)",
+   "aliases": [
+    "Okta Single Sign-On",
+    "OktaSSOv2"
+   ],
+   "type": [
+    "log_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DataConnectorDefinition.json:10"
+  },
+  {
+   "raw_name": "User enrichment - Okta",
+   "aliases": [
+    "Okta-EnrichIncidentWithUserDetails"
+   ],
+   "type": [
+    "alert_enrichment"
+   ],
+   "action": [
+    null
+   ],
+   "at": "Playbooks/OktaPlaybooks/Okta-EnrichIncidentWithUserDetails/azuredeploy.json:5"
+  },
+  {
+   "raw_name": "Prompt Okta user",
+   "aliases": [
+    "Okta-PromptUser"
+   ],
+   "type": [
+    "incident_response"
+   ],
+   "action": [
+    "reset_password",
+    null
+   ],
+   "at": "Playbooks/OktaPlaybooks/Okta-PromptUser/azuredeploy.json:5"
+  },
+  {
+   "raw_name": "Response on Okta user from Teams",
+   "aliases": [
+    "Okta-ResponseFromTeams"
+   ],
+   "type": [
+    "incident_response"
+   ],
+   "action": [
+    "disable_user",
+    "reset_password"
+   ],
+   "at": "Playbooks/OktaPlaybooks/Okta-ResponseFromTeams/azuredeploy.json:5"
+  }
+ ],
+ "optional_use_cases": [
+  {
+   "raw_name": "[DEPRECATED] Okta Single Sign-On (using Azure Function)",
+   "aliases": [
+    "Okta Single Sign-On (using Azure Function)",
+    "OktaSSO"
+   ],
+   "at": "Data Connectors/OktaSingleSign-On/Connector_REST_API_FunctionApp_Okta.json:3"
+  },
+  {
+   "raw_name": "Okta Single Sign-On (Polling CCP)",
+   "aliases": [
+    "OktaSSO_Polling"
+   ],
+   "at": "Data Connectors/OktaNativePollerConnector/azuredeploy_Okta_native_poller_connector.json:19"
+  }
+ ],
+ "endpoints": [
+  {
+   "method": "GET",
+   "path": "/api/v1/logs",
+   "at": "Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_PollingConfig.json:35"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/users/{userId}",
+   "at": "Playbooks/OktaCustomConnector/azuredeploy.json:67"
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/users/{userId}",
+   "at": "Playbooks/OktaCustomConnector/azuredeploy.json:67"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/users/{userId}/lifecycle/suspend",
+   "at": "Playbooks/OktaCustomConnector/azuredeploy.json:435"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/users/{userId}/lifecycle/unsuspend",
+   "at": "Playbooks/OktaCustomConnector/azuredeploy.json:470"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/users/{userId}/lifecycle/reset_password",
+   "at": "Playbooks/OktaCustomConnector/azuredeploy.json:505"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/users/{userId}/groups",
+   "at": "Playbooks/OktaCustomConnector/azuredeploy.json:544"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/users/{userId}/sessions",
+   "at": "Playbooks/OktaCustomConnector/azuredeploy.json:592"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/groups/{groupId}/users/{userId}",
+   "at": "Playbooks/OktaCustomConnector/azuredeploy.json:627"
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/groups/{groupId}/users/{userId}",
+   "at": "Playbooks/OktaCustomConnector/azuredeploy.json:627"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/groups/{groupId}/users",
+   "at": "Playbooks/OktaCustomConnector/azuredeploy.json:697"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/users/{userId}/factors",
+   "at": "Playbooks/OktaCustomConnector/azuredeploy.json:720"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/users/{userId}/factors/{factorId}",
+   "at": "Playbooks/OktaCustomConnector/azuredeploy.json:960"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/groups",
+   "at": "Playbooks/OktaCustomConnector/azuredeploy.json:992"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/users/{userId}/lifecycle/expire_password",
+   "at": "Playbooks/OktaCustomConnector/azuredeploy.json:1043"
+  }
+ ],
+ "optional_endpoints": [],
+ "mapping_files": [
+  "Parsers/OktaSSO.yaml"
+ ],
+ "mappings": [
+  {
+   "source": [
+    "OriginalActorAlternateId"
+   ],
+   "target": "actor_alternateId_s",
+   "at": "Parsers/OktaSSO.yaml:109"
+  },
+  {
+   "source": [
+    "ActorDetailEntry"
+   ],
+   "target": "actor_detailEntry_s",
+   "at": "Parsers/OktaSSO.yaml:110"
+  },
+  {
+   "source": [
+    "DomainName"
+   ],
+   "target": "domain_s",
+   "at": "Parsers/OktaSSO.yaml:111"
+  },
+  {
+   "source": [
+    "ActorDisplayName"
+   ],
+   "target": "actor_displayName_s",
+   "at": "Parsers/OktaSSO.yaml:112"
+  },
+  {
+   "source": [
+    "OriginalUserId"
+   ],
+   "target": "actor_id_s",
+   "at": "Parsers/OktaSSO.yaml:113"
+  },
+  {
+   "source": [
+    "OriginalUserType"
+   ],
+   "target": "actor_type_s",
+   "at": "Parsers/OktaSSO.yaml:114"
+  },
+  {
+   "source": [
+    "AuthenticationContextAuthenticationProvider"
+   ],
+   "target": "authenticationContext_authenticationProvider_s",
+   "at": "Parsers/OktaSSO.yaml:115"
+  },
+  {
+   "source": [
+    "AuthenticationContextAuthenticationStep"
+   ],
+   "target": "authenticationContext_authenticationStep_d",
+   "at": "Parsers/OktaSSO.yaml:116"
+  },
+  {
+   "source": [
+    "AuthenticationContextCredentialProvider"
+   ],
+   "target": "authenticationContext_credentialProvider_s",
+   "at": "Parsers/OktaSSO.yaml:117"
+  },
+  {
+   "source": [
+    "LogonMethod"
+   ],
+   "target": "authenticationContext_credentialType_s",
+   "at": "Parsers/OktaSSO.yaml:118"
+  },
+  {
+   "source": [
+    "ActorSessionId"
+   ],
+   "target": "authenticationContext_externalSessionId_s",
+   "at": "Parsers/OktaSSO.yaml:119"
+  },
+  {
+   "source": [
+    "AuthenticationContextInterface"
+   ],
+   "target": "authenticationContext_interface_s",
+   "at": "Parsers/OktaSSO.yaml:120"
+  },
+  {
+   "source": [
+    "AuthenticationContextIssuerId"
+   ],
+   "target": "authenticationContext_issuerId_s",
+   "at": "Parsers/OktaSSO.yaml:121"
+  },
+  {
+   "source": [
+    "AuthenticationContextIssuerType"
+   ],
+   "target": "authenticationContext_issuerType_s",
+   "at": "Parsers/OktaSSO.yaml:122"
+  },
+  {
+   "source": [
+    "OriginalClientDevice"
+   ],
+   "target": "client_device_s",
+   "at": "Parsers/OktaSSO.yaml:123"
+  },
+  {
+   "source": [
+    "SrcGeoCity"
+   ],
+   "target": "client_geographicalContext_city_s",
+   "at": "Parsers/OktaSSO.yaml:124"
+  },
+  {
+   "source": [
+    "SrcGeoCountry"
+   ],
+   "target": "client_geographicalContext_country_s",
+   "at": "Parsers/OktaSSO.yaml:125"
+  },
+  {
+   "source": [
+    "SrcGeoLatitude"
+   ],
+   "target": "client_geographicalContext_geolocation_lat_d",
+   "at": "Parsers/OktaSSO.yaml:126"
+  },
+  {
+   "source": [
+    "SrcGeoLongtitude"
+   ],
+   "target": "client_geographicalContext_geolocation_lon_d",
+   "at": "Parsers/OktaSSO.yaml:127"
+  },
+  {
+   "source": [
+    "SrcGeoPostalCode"
+   ],
+   "target": "client_geographicalContext_postalCode_s",
+   "at": "Parsers/OktaSSO.yaml:128"
+  },
+  {
+   "source": [
+    "SrcGeoRegion"
+   ],
+   "target": "client_geographicalContext_state_s",
+   "at": "Parsers/OktaSSO.yaml:129"
+  },
+  {
+   "source": [
+    "SrcDvcId"
+   ],
+   "target": "client_id_s",
+   "at": "Parsers/OktaSSO.yaml:130"
+  },
+  {
+   "source": [
+    "SrcIpAddr"
+   ],
+   "target": "client_ipAddress_s",
+   "at": "Parsers/OktaSSO.yaml:131"
+  },
+  {
+   "source": [
+    "ActingAppName"
+   ],
+   "target": "client_userAgent_browser_s",
+   "at": "Parsers/OktaSSO.yaml:132"
+  },
+  {
+   "source": [
+    "SrcDvcOs"
+   ],
+   "target": "client_userAgent_os_s",
+   "at": "Parsers/OktaSSO.yaml:133"
+  },
+  {
+   "source": [
+    "HttpUserAgent"
+   ],
+   "target": "client_userAgent_rawUserAgent_s",
+   "at": "Parsers/OktaSSO.yaml:134"
+  },
+  {
+   "source": [
+    "SrcZone"
+   ],
+   "target": "client_zone_s",
+   "at": "Parsers/OktaSSO.yaml:135"
+  },
+  {
+   "source": [
+    "DebugData"
+   ],
+   "target": "debugContext_debugData_s",
+   "at": "Parsers/OktaSSO.yaml:136"
+  },
+  {
+   "source": [
+    "EventMessage"
+   ],
+   "target": "displayMessage_s",
+   "at": "Parsers/OktaSSO.yaml:137"
+  },
+  {
+   "source": [
+    "EventOriginalType"
+   ],
+   "target": "eventType_s",
+   "at": "Parsers/OktaSSO.yaml:138"
+  },
+  {
+   "source": [
+    "LegacyEventType"
+   ],
+   "target": "legacyEventType_s",
+   "at": "Parsers/OktaSSO.yaml:139"
+  },
+  {
+   "source": [
+    "EventOriginalUid"
+   ],
+   "target": "uuid_g",
+   "at": "Parsers/OktaSSO.yaml:140"
+  },
+  {
+   "source": [
+    "EventOriginalResultDetails"
+   ],
+   "target": "outcome_reason_s",
+   "at": "Parsers/OktaSSO.yaml:141"
+  },
+  {
+   "source": [
+    "OriginalOutcomeResult"
+   ],
+   "target": "outcome_result_s",
+   "at": "Parsers/OktaSSO.yaml:142"
+  },
+  {
+   "source": [
+    "Request"
+   ],
+   "target": "request_ipChain_s",
+   "at": "Parsers/OktaSSO.yaml:143"
+  },
+  {
+   "source": [
+    "SecurityContextAsNumber"
+   ],
+   "target": "securityContext_asNumber_d",
+   "at": "Parsers/OktaSSO.yaml:144"
+  },
+  {
+   "source": [
+    "SecurityContextAsOrg"
+   ],
+   "target": "securityContext_asOrg_s",
+   "at": "Parsers/OktaSSO.yaml:145"
+  },
+  {
+   "source": [
+    "SecurityContextDomain"
+   ],
+   "target": "securityContext_domain_s",
+   "at": "Parsers/OktaSSO.yaml:146"
+  },
+  {
+   "source": [
+    "SrcIsp"
+   ],
+   "target": "securityContext_isp_s",
+   "at": "Parsers/OktaSSO.yaml:147"
+  },
+  {
+   "source": [
+    "SecurityContextIsProxy"
+   ],
+   "target": "securityContext_isProxy_b",
+   "at": "Parsers/OktaSSO.yaml:148"
+  },
+  {
+   "source": [
+    "OriginalSeverity"
+   ],
+   "target": "severity_s",
+   "at": "Parsers/OktaSSO.yaml:149"
+  },
+  {
+   "source": [
+    "OriginalTarget"
+   ],
+   "target": "target_s",
+   "at": "Parsers/OktaSSO.yaml:150"
+  },
+  {
+   "source": [
+    "TransactionDetail"
+   ],
+   "target": "transaction_details_s",
+   "at": "Parsers/OktaSSO.yaml:151"
+  },
+  {
+   "source": [
+    "TransactionId"
+   ],
+   "target": "transaction_id_s",
+   "at": "Parsers/OktaSSO.yaml:152"
+  },
+  {
+   "source": [
+    "TransactionType"
+   ],
+   "target": "transaction_type_s",
+   "at": "Parsers/OktaSSO.yaml:153"
+  },
+  {
+   "source": [
+    "Version"
+   ],
+   "target": "version_s",
+   "at": "Parsers/OktaSSO.yaml:154"
+  }
+ ],
+ "optional_mappings": [],
+ "error_handling": {
+  "has_retry": true,
+  "handles_429": true,
+  "at": "Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_PollingConfig.json:40"
+ },
+ "permissions": [],
+ "optional_permissions": [],
+ "notes": "The parser renames the new table's columns back to the old names. The custom connector is not a use case; its operations are endpoints."
+}

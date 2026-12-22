@@ -199,6 +199,16 @@ cd frontend && npx tsc -b   # type-check the web app
 
 The tests use their own database, `atlas_test`, on the same server. Run one test session at a time, or give each its own database: `ATLAS_TEST_DB=atlas_test_b uv run pytest tests/api`. Start them about 25 seconds apart, because both create the shared read-only role.
 
+### Measure accuracy
+
+```bash
+uv run atlas eval                # everything; asks 50 questions, so it takes a while on a local model
+uv run atlas eval --extraction   # extraction, product grouping and stored quotes only (no model)
+uv run atlas eval --cost         # model calls, tokens and cost
+```
+
+It compares the index and the answers with the labels in `eval/` and writes `eval/report.md`. To check a label, open the file and line in its `at` field, correct it if needed, then set `status` to `checked` and put your name in `checked_by`.
+
 ## Start fresh
 
 To delete all indexed data and begin again:

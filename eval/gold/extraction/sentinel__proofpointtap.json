@@ -1,0 +1,434 @@
+{
+ "source_id": "sentinel",
+ "unit_key": "Solutions/ProofPointTap",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "3.1.3",
+  "at": "Data/Solution_ProofTap.json:25"
+ },
+ "use_cases": [
+  {
+   "raw_name": "Proofpoint TAP (via Codeless Connector Platform)",
+   "aliases": [
+    "Proofpoint TAP",
+    "ProofpointTAPv2"
+   ],
+   "type": [
+    "log_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "Data Connectors/ProofpointTAP_CCP/ProofpointTAP_defination.json:10"
+  },
+  {
+   "raw_name": "ProofpointTAP-AddForensicsInfoToIncident",
+   "type": [
+    "alert_enrichment"
+   ],
+   "action": [
+    null
+   ],
+   "at": "Playbooks/ProofpointTAP-AddForensicsInfoToIncident/azuredeploy.json:5"
+  },
+  {
+   "raw_name": "ProofpointTAP-CheckAccountInVAP",
+   "type": [
+    "alert_enrichment"
+   ],
+   "action": [
+    null
+   ],
+   "at": "Playbooks/ProofpointTAP-CheckAccountInVAP/azuredeploy.json:5"
+  }
+ ],
+ "optional_use_cases": [
+  {
+   "raw_name": "[Deprecated] Proofpoint TAP",
+   "aliases": [
+    "ProofpointTAP"
+   ],
+   "at": "Data Connectors/ProofpointTAP_API_FunctionApp.json:3"
+  }
+ ],
+ "endpoints": [
+  {
+   "method": "GET",
+   "path": "/v2/siem/clicks/blocked",
+   "at": "Data Connectors/ProofpointTAP_CCP/ProofpointTAP_pollingconfig.json:21"
+  },
+  {
+   "method": "GET",
+   "path": "/v2/siem/clicks/permitted",
+   "at": "Data Connectors/ProofpointTAP_CCP/ProofpointTAP_pollingconfig.json:113"
+  },
+  {
+   "method": "GET",
+   "path": "/v2/siem/messages/blocked",
+   "at": "Data Connectors/ProofpointTAP_CCP/ProofpointTAP_pollingconfig.json:67"
+  },
+  {
+   "method": "GET",
+   "path": "/v2/siem/messages/delivered",
+   "at": "Data Connectors/ProofpointTAP_CCP/ProofpointTAP_pollingconfig.json:159"
+  },
+  {
+   "method": "GET",
+   "path": "/v2/campaign/{campaignId}",
+   "at": "Playbooks/ProofpointTAPConnector/azuredeploy.json:69"
+  },
+  {
+   "method": "GET",
+   "path": "/v2/people/vap",
+   "at": "Playbooks/ProofpointTAPConnector/azuredeploy.json:271"
+  },
+  {
+   "method": "GET",
+   "path": "/v2/forensics",
+   "at": "Playbooks/ProofpointTAPConnector/azuredeploy.json:458"
+  },
+  {
+   "method": "GET",
+   "path": "/v2/people/top-clickers",
+   "at": "Playbooks/ProofpointTAPConnector/azuredeploy.json:657"
+  },
+  {
+   "method": "POST",
+   "path": "/v2/url/decode",
+   "at": "Playbooks/ProofpointTAPConnector/azuredeploy.json:802"
+  }
+ ],
+ "optional_endpoints": [
+  {
+   "method": "GET",
+   "path": "/v2/siem/all",
+   "at": "Data Connectors/azuredeploy_ProofpointTAP_API_FunctionApp.json:29"
+  }
+ ],
+ "mapping_files": [
+  "Parsers/ProofpointTAPEvent.yaml"
+ ],
+ "mappings": [
+  {
+   "source": [
+    "campaignId_s",
+    "campaignId"
+   ],
+   "target": "CampaignId",
+   "at": "Parsers/ProofpointTAPEvent.yaml:14"
+  },
+  {
+   "source": [
+    "ccAddresses_s",
+    "ccAddresses"
+   ],
+   "target": "CcAddresses",
+   "at": "Parsers/ProofpointTAPEvent.yaml:15"
+  },
+  {
+   "source": [
+    "classification_s",
+    "classification"
+   ],
+   "target": "Classification",
+   "at": "Parsers/ProofpointTAPEvent.yaml:16"
+  },
+  {
+   "source": [
+    "clickIP_s",
+    "clickIP"
+   ],
+   "target": "ClickIP",
+   "at": "Parsers/ProofpointTAPEvent.yaml:17"
+  },
+  {
+   "source": [
+    "clickTime_t",
+    "clickTime"
+   ],
+   "target": "ClickTime",
+   "at": "Parsers/ProofpointTAPEvent.yaml:18"
+  },
+  {
+   "source": [
+    "cluster_s",
+    "cluster"
+   ],
+   "target": "Cluster",
+   "at": "Parsers/ProofpointTAPEvent.yaml:19"
+  },
+  {
+   "source": [
+    "completelyRewritten_b",
+    "completelyRewritten"
+   ],
+   "target": "CompletelyRewritten",
+   "at": "Parsers/ProofpointTAPEvent.yaml:20"
+  },
+  {
+   "source": [
+    "fromAddress_s",
+    "fromAddress"
+   ],
+   "target": "SrcUsername",
+   "at": "Parsers/ProofpointTAPEvent.yaml:21"
+  },
+  {
+   "source": [
+    "GUID_s",
+    "GUID"
+   ],
+   "target": "EventOriginalUid",
+   "at": "Parsers/ProofpointTAPEvent.yaml:22"
+  },
+  {
+   "source": [
+    "headerFrom_s",
+    "headerFrom"
+   ],
+   "target": "HeaderFrom",
+   "at": "Parsers/ProofpointTAPEvent.yaml:23"
+  },
+  {
+   "source": [
+    "headerReplyTo_s",
+    "headerReplyTo"
+   ],
+   "target": "HeaderReplyTo",
+   "at": "Parsers/ProofpointTAPEvent.yaml:24"
+  },
+  {
+   "source": [
+    "id_g",
+    "id"
+   ],
+   "target": "Id",
+   "at": "Parsers/ProofpointTAPEvent.yaml:25"
+  },
+  {
+   "source": [
+    "impostorScore_d",
+    "impostorScore"
+   ],
+   "target": "ImpostorScore",
+   "at": "Parsers/ProofpointTAPEvent.yaml:26"
+  },
+  {
+   "source": [
+    "malwareScore_d",
+    "malwareScore"
+   ],
+   "target": "MalwareScore",
+   "at": "Parsers/ProofpointTAPEvent.yaml:27"
+  },
+  {
+   "source": [
+    "messageID_s",
+    "messageID"
+   ],
+   "target": "MessageId",
+   "at": "Parsers/ProofpointTAPEvent.yaml:28"
+  },
+  {
+   "source": [
+    "messageParts_s",
+    "messageParts"
+   ],
+   "target": "MessageParts",
+   "at": "Parsers/ProofpointTAPEvent.yaml:29"
+  },
+  {
+   "source": [
+    "messageSize_d",
+    "messageSize"
+   ],
+   "target": "NetworkBytes",
+   "at": "Parsers/ProofpointTAPEvent.yaml:30"
+  },
+  {
+   "source": [
+    "messageTime_t",
+    "messageTime"
+   ],
+   "target": "EventEndTime",
+   "at": "Parsers/ProofpointTAPEvent.yaml:31"
+  },
+  {
+   "source": [
+    "modulesRun_s",
+    "modulesRun"
+   ],
+   "target": "ModulesRun",
+   "at": "Parsers/ProofpointTAPEvent.yaml:32"
+  },
+  {
+   "source": [
+    "phishScore_d",
+    "phishScore"
+   ],
+   "target": "PhishScore",
+   "at": "Parsers/ProofpointTAPEvent.yaml:33"
+  },
+  {
+   "source": [
+    "policyRoutes_s",
+    "policyRoutes"
+   ],
+   "target": "PolicyRoutes",
+   "at": "Parsers/ProofpointTAPEvent.yaml:34"
+  },
+  {
+   "source": [
+    "QID_s",
+    "QID"
+   ],
+   "target": "Qid",
+   "at": "Parsers/ProofpointTAPEvent.yaml:35"
+  },
+  {
+   "source": [
+    "quarantineFolder_s",
+    "quarantineFolder"
+   ],
+   "target": "QuarantineFolder",
+   "at": "Parsers/ProofpointTAPEvent.yaml:36"
+  },
+  {
+   "source": [
+    "quarantineRule_s",
+    "quarantineRule"
+   ],
+   "target": "QuarantineRule",
+   "at": "Parsers/ProofpointTAPEvent.yaml:37"
+  },
+  {
+   "source": [
+    "recipient_s",
+    "recipient_string",
+    "recipient_dynamic"
+   ],
+   "target": "Recipient",
+   "at": "Parsers/ProofpointTAPEvent.yaml:38"
+  },
+  {
+   "source": [
+    "replyToAddress_s",
+    "replyToAddress"
+   ],
+   "target": "ReplyToAddress",
+   "at": "Parsers/ProofpointTAPEvent.yaml:39"
+  },
+  {
+   "source": [
+    "sender_s",
+    "sender"
+   ],
+   "target": "Sender",
+   "at": "Parsers/ProofpointTAPEvent.yaml:40"
+  },
+  {
+   "source": [
+    "senderIP_s",
+    "senderIP"
+   ],
+   "target": "SrcIpAddr",
+   "at": "Parsers/ProofpointTAPEvent.yaml:41"
+  },
+  {
+   "source": [
+    "spamScore_d",
+    "spamScore"
+   ],
+   "target": "SpamScore",
+   "at": "Parsers/ProofpointTAPEvent.yaml:42"
+  },
+  {
+   "source": [
+    "subject_s",
+    "subject"
+   ],
+   "target": "Subject",
+   "at": "Parsers/ProofpointTAPEvent.yaml:43"
+  },
+  {
+   "source": [
+    "threatID"
+   ],
+   "target": "ThreatID",
+   "at": "Parsers/ProofpointTAPEvent.yaml:44"
+  },
+  {
+   "source": [
+    "threatsInfoMap_s",
+    "threatsInfoMap"
+   ],
+   "target": "ThreatsInfoMap",
+   "at": "Parsers/ProofpointTAPEvent.yaml:45"
+  },
+  {
+   "source": [
+    "threatStatus_s",
+    "threatStatus"
+   ],
+   "target": "ThreatStatus",
+   "at": "Parsers/ProofpointTAPEvent.yaml:46"
+  },
+  {
+   "source": [
+    "threatTime_t",
+    "threatTime"
+   ],
+   "target": "ThreatTime",
+   "at": "Parsers/ProofpointTAPEvent.yaml:47"
+  },
+  {
+   "source": [
+    "threatUrl_s",
+    "threatURL"
+   ],
+   "target": "ThreatUrl",
+   "at": "Parsers/ProofpointTAPEvent.yaml:48"
+  },
+  {
+   "source": [
+    "toAddresses_s",
+    "toAddresses"
+   ],
+   "target": "DstUsername",
+   "at": "Parsers/ProofpointTAPEvent.yaml:49"
+  },
+  {
+   "source": [
+    "url_s",
+    "url"
+   ],
+   "target": "Url",
+   "at": "Parsers/ProofpointTAPEvent.yaml:50"
+  },
+  {
+   "source": [
+    "userAgent_s",
+    "userAgent"
+   ],
+   "target": "UserAgent",
+   "at": "Parsers/ProofpointTAPEvent.yaml:51"
+  },
+  {
+   "source": [
+    "xmailer_s",
+    "xmailer"
+   ],
+   "target": "Xmailer",
+   "at": "Parsers/ProofpointTAPEvent.yaml:52"
+  }
+ ],
+ "optional_mappings": [],
+ "error_handling": {
+  "has_retry": true,
+  "at": "Data Connectors/ProofpointTAP_CCP/ProofpointTAP_pollingconfig.json:25"
+ },
+ "permissions": [],
+ "optional_permissions": [],
+ "notes": ""
+}

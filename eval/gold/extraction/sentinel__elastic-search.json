@@ -1,0 +1,58 @@
+{
+ "source_id": "sentinel",
+ "unit_key": "Solutions/Elastic Search",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "2.0.0",
+  "at": "Data/Solution_ElasticSearch.json:12"
+ },
+ "use_cases": [
+  {
+   "raw_name": "ElasticSearch-EnrichIncident",
+   "type": [
+    "alert_enrichment"
+   ],
+   "action": [
+    null
+   ],
+   "at": "Playbooks/ElasticSearchPlaybooks/ElasticSearch-EnrichIncident/azuredeploy.json:5"
+  }
+ ],
+ "optional_use_cases": [],
+ "endpoints": [
+  {
+   "method": "POST",
+   "path": "/{index}/_search",
+   "at": "Playbooks/CustomConnector/ElasticSearchCustomConnector/azuredeploy.json:72"
+  },
+  {
+   "method": "POST",
+   "path": "/{index}/_async_search",
+   "at": "Playbooks/CustomConnector/ElasticSearchCustomConnector/azuredeploy.json:137"
+  },
+  {
+   "method": "GET",
+   "path": "/_async_search/status/{SearchId}",
+   "at": "Playbooks/CustomConnector/ElasticSearchCustomConnector/azuredeploy.json:204"
+  },
+  {
+   "method": "POST",
+   "path": "/_async_search/{SearchId}",
+   "at": "Playbooks/CustomConnector/ElasticSearchCustomConnector/azuredeploy.json:234"
+  },
+  {
+   "method": "GET",
+   "path": "/{index}/_search_shards",
+   "at": "Playbooks/CustomConnector/ElasticSearchCustomConnector/azuredeploy.json:264"
+  }
+ ],
+ "optional_endpoints": [],
+ "mapping_files": [],
+ "mappings": [],
+ "optional_mappings": [],
+ "error_handling": {},
+ "permissions": [],
+ "optional_permissions": [],
+ "notes": "No parser or connector, so no field mappings."
+}

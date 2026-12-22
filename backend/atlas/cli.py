@@ -235,6 +235,40 @@ def ask_command(question: str) -> None:
     )
 
 
+@app.command("eval")
+def eval_command(
+    extraction: bool = typer.Option(False, help="Show extraction and product grouping scores"),
+    answers: bool = typer.Option(False, help="Ask every question again (calls the model)"),
+    cost: bool = typer.Option(False, help="Show model calls, tokens and cost"),
+) -> None:
+    """Compare the index and the answers with the labels in eval/, and write eval/report.md.
+
+    With no option, runs everything. Without --answers, the last saved answers are scored.
+    """
+    from atlas.eval import report
+    from atlas.eval.gold import GoldError
+
+    everything = not (extraction or answers or cost)
+    try:
+        e = report.evaluate(ask_questions=answers or everything)
+    except GoldError as err:
+        typer.echo(str(err), err=True)
+        raise typer.Exit(1) from None
+    if extraction or everything:
+        typer.echo(report.extraction_table(e.extraction) + "\n")
+        typer.echo(f"Products grouped as labelled: {e.grouping.exact}/{e.grouping.names}")
+        typer.echo(f"Evidence quotes found: {e.evidence.valid}/{e.evidence.checked}\n")
+    if e.given and e.citations and (answers or everything):
+        typer.echo(report.answers_table(e.verdicts) + "\n")
+        typer.echo(f"Citations valid: {e.citations.valid}/{e.citations.sources}")
+        typer.echo("Median {:.1f} s, 95th percentile {:.1f} s\n".format(*report.latency(e.given)))
+    if cost or everything:
+        typer.echo(report.cost_table(e.costs) + "\n")
+    path = report.EVAL_DIR / "report.md"
+    path.write_text(report.render(e), encoding="utf-8")
+    typer.echo(f"Wrote {path.as_posix()}")
+
+
 @app.command()
 def serve(port: int = 8010, host: str = "127.0.0.1") -> None:
     """Run the API."""

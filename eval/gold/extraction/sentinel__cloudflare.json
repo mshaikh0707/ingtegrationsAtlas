@@ -1,0 +1,817 @@
+{
+ "source_id": "sentinel",
+ "unit_key": "Solutions/Cloudflare",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "3.0.3",
+  "at": "Data/Solution_Cloudflare.json:42"
+ },
+ "use_cases": [
+  {
+   "raw_name": "Cloudflare (Using Blob Container) (via Codeless Connector Framework)",
+   "aliases": [
+    "Cloudflare (Using Blob Container)",
+    "CloudflareDefinition"
+   ],
+   "type": [
+    "log_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "Data Connectors/CloudflareLog_CCF/CloudflareLog_ConnectorDefinition.json:10"
+  }
+ ],
+ "optional_use_cases": [
+  {
+   "raw_name": "[DEPRECATED] Cloudflare",
+   "aliases": [
+    "Cloudflare"
+   ],
+   "at": "Data Connectors/Cloudflare_API_FunctionApp.json:3"
+  }
+ ],
+ "endpoints": [],
+ "optional_endpoints": [],
+ "mapping_files": [
+  "Parsers/Cloudflare.yaml"
+ ],
+ "mappings": [
+  {
+   "source": [
+    "ClientDeviceType_s",
+    "Source_s",
+    "ClientDeviceType",
+    "Source"
+   ],
+   "target": "ClientDeviceType",
+   "at": "Parsers/Cloudflare.yaml:13"
+  },
+  {
+   "source": [
+    "ClientSSLCipher_s",
+    "ClientTlsCipher_s",
+    "ClientSSLCipher",
+    "ClientTlsCipher"
+   ],
+   "target": "TlsCipher",
+   "at": "Parsers/Cloudflare.yaml:14"
+  },
+  {
+   "source": [
+    "ClientSSLProtocol_s",
+    "ClientTlsProtocol_s",
+    "ClientSSLProtocol",
+    "ClientTlsProtocol"
+   ],
+   "target": "TlsVersion",
+   "at": "Parsers/Cloudflare.yaml:15"
+  },
+  {
+   "source": [
+    "FirewallMatchesActions_s",
+    "Event_s",
+    "Action_s",
+    "FirewallMatchesActions",
+    "Event",
+    "Action"
+   ],
+   "target": "DvcAction",
+   "at": "Parsers/Cloudflare.yaml:16"
+  },
+  {
+   "source": [
+    "FirewallMatchesRuleIDs_s",
+    "RuleID_s",
+    "FirewallMatchesRuleIDs",
+    "RuleID"
+   ],
+   "target": "NetworkRuleName",
+   "at": "Parsers/Cloudflare.yaml:17"
+  },
+  {
+   "source": [
+    "ClientRequestBytes_d",
+    "ClientBytes_d",
+    "ClientRequestBytes",
+    "ClientBytes"
+   ],
+   "target": "SrcBytes",
+   "at": "Parsers/Cloudflare.yaml:18"
+  },
+  {
+   "source": [
+    "ClientSrcPort_d",
+    "ClientPort_d",
+    "ClientSrcPort",
+    "ClientPort"
+   ],
+   "target": "SrcPortNumber",
+   "at": "Parsers/Cloudflare.yaml:19"
+  },
+  {
+   "source": [
+    "EdgeResponseBytes_d",
+    "OriginBytes_d",
+    "EdgeResponseBytes",
+    "OriginBytes"
+   ],
+   "target": "DstBytes",
+   "at": "Parsers/Cloudflare.yaml:20"
+  },
+  {
+   "source": [
+    "BotScore_d",
+    "BotScore"
+   ],
+   "target": "BotScore",
+   "at": "Parsers/Cloudflare.yaml:21"
+  },
+  {
+   "source": [
+    "BotScoreSrc_s",
+    "BotScoreSrc"
+   ],
+   "target": "BotScoreSrc",
+   "at": "Parsers/Cloudflare.yaml:22"
+  },
+  {
+   "source": [
+    "CacheCacheStatus_s",
+    "CacheCacheStatus"
+   ],
+   "target": "CacheCacheStatus",
+   "at": "Parsers/Cloudflare.yaml:23"
+  },
+  {
+   "source": [
+    "CacheResponseBytes_d",
+    "CacheResponseBytes"
+   ],
+   "target": "CacheResponseBytes",
+   "at": "Parsers/Cloudflare.yaml:24"
+  },
+  {
+   "source": [
+    "CacheResponseStatus_d",
+    "CacheResponseStatus"
+   ],
+   "target": "CacheResponseStatus",
+   "at": "Parsers/Cloudflare.yaml:25"
+  },
+  {
+   "source": [
+    "CacheTieredFill_b",
+    "CacheTieredFill"
+   ],
+   "target": "CacheTieredFill",
+   "at": "Parsers/Cloudflare.yaml:26"
+  },
+  {
+   "source": [
+    "ClientASN_d",
+    "ClientASN"
+   ],
+   "target": "ClientASN",
+   "at": "Parsers/Cloudflare.yaml:27"
+  },
+  {
+   "source": [
+    "ClientCountry_s",
+    "ClientCountry"
+   ],
+   "target": "SrcGeoCountry",
+   "at": "Parsers/Cloudflare.yaml:28"
+  },
+  {
+   "source": [
+    "ClientIP_s",
+    "ClientIP"
+   ],
+   "target": "SrcIpAddr",
+   "at": "Parsers/Cloudflare.yaml:29"
+  },
+  {
+   "source": [
+    "ClientIPClass_s",
+    "ClientIPClass"
+   ],
+   "target": "ClientIPClass",
+   "at": "Parsers/Cloudflare.yaml:30"
+  },
+  {
+   "source": [
+    "ClientRequestHost_s",
+    "ClientRequestHost"
+   ],
+   "target": "HttpRequestHeaderHost",
+   "at": "Parsers/Cloudflare.yaml:31"
+  },
+  {
+   "source": [
+    "ClientRequestMethod_s",
+    "ClientRequestMethod"
+   ],
+   "target": "HttpRequestMethod",
+   "at": "Parsers/Cloudflare.yaml:32"
+  },
+  {
+   "source": [
+    "ClientRequestPath_s",
+    "ClientRequestPath"
+   ],
+   "target": "ClientRequestPath",
+   "at": "Parsers/Cloudflare.yaml:33"
+  },
+  {
+   "source": [
+    "ClientRequestProtocol_s",
+    "ClientRequestProtocol"
+   ],
+   "target": "ClientRequestProtocol",
+   "at": "Parsers/Cloudflare.yaml:34"
+  },
+  {
+   "source": [
+    "ClientRequestReferer_s",
+    "ClientRequestReferer"
+   ],
+   "target": "HttpReferrerOriginal",
+   "at": "Parsers/Cloudflare.yaml:35"
+  },
+  {
+   "source": [
+    "ClientRequestURI_s",
+    "ClientRequestURI"
+   ],
+   "target": "ClientRequestURI",
+   "at": "Parsers/Cloudflare.yaml:36"
+  },
+  {
+   "source": [
+    "ClientRequestUserAgent_s",
+    "ClientRequestUserAgent"
+   ],
+   "target": "HttpUserAgentOriginal",
+   "at": "Parsers/Cloudflare.yaml:37"
+  },
+  {
+   "source": [
+    "ClientXRequestedWith_s",
+    "ClientXRequestedWith"
+   ],
+   "target": "ClientXRequestedWith",
+   "at": "Parsers/Cloudflare.yaml:38"
+  },
+  {
+   "source": [
+    "EdgeColoCode_s",
+    "EdgeColoCode"
+   ],
+   "target": "EdgeColoCode",
+   "at": "Parsers/Cloudflare.yaml:39"
+  },
+  {
+   "source": [
+    "EdgeColoID_d",
+    "EdgeColoID"
+   ],
+   "target": "EdgeColoID",
+   "at": "Parsers/Cloudflare.yaml:40"
+  },
+  {
+   "source": [
+    "EdgeEndTimestamp_t",
+    "EdgeEndTimestamp"
+   ],
+   "target": "EdgeEndTimestamp",
+   "at": "Parsers/Cloudflare.yaml:41"
+  },
+  {
+   "source": [
+    "EdgePathingOp_s",
+    "EdgePathingOp"
+   ],
+   "target": "EdgePathingOp",
+   "at": "Parsers/Cloudflare.yaml:42"
+  },
+  {
+   "source": [
+    "EdgePathingSrc_s",
+    "EdgePathingSrc"
+   ],
+   "target": "EdgePathingSrc",
+   "at": "Parsers/Cloudflare.yaml:43"
+  },
+  {
+   "source": [
+    "EdgePathingStatus_s",
+    "EdgePathingStatus"
+   ],
+   "target": "EdgePathingStatus",
+   "at": "Parsers/Cloudflare.yaml:44"
+  },
+  {
+   "source": [
+    "EdgeRateLimitAction_s",
+    "EdgeRateLimitAction"
+   ],
+   "target": "EdgeRateLimitAction",
+   "at": "Parsers/Cloudflare.yaml:45"
+  },
+  {
+   "source": [
+    "EdgeRateLimitID_d",
+    "EdgeRateLimitID"
+   ],
+   "target": "EdgeRateLimitID",
+   "at": "Parsers/Cloudflare.yaml:46"
+  },
+  {
+   "source": [
+    "EdgeRequestHost_s",
+    "EdgeRequestHost"
+   ],
+   "target": "EdgeRequestHost",
+   "at": "Parsers/Cloudflare.yaml:47"
+  },
+  {
+   "source": [
+    "EdgeResponseCompressionRatio_d",
+    "EdgeResponseCompressionRatio"
+   ],
+   "target": "EdgeResponseCompressionRatio",
+   "at": "Parsers/Cloudflare.yaml:48"
+  },
+  {
+   "source": [
+    "EdgeResponseContentType_s",
+    "EdgeResponseContentType"
+   ],
+   "target": "HttpContentType",
+   "at": "Parsers/Cloudflare.yaml:49"
+  },
+  {
+   "source": [
+    "EdgeResponseStatus_d",
+    "EdgeResponseStatus"
+   ],
+   "target": "EdgeResponseStatus",
+   "at": "Parsers/Cloudflare.yaml:50"
+  },
+  {
+   "source": [
+    "EdgeServerIP_s",
+    "EdgeServerIP"
+   ],
+   "target": "EdgeServerIP",
+   "at": "Parsers/Cloudflare.yaml:51"
+  },
+  {
+   "source": [
+    "EdgeStartTimestamp_t",
+    "EdgeStartTimestamp"
+   ],
+   "target": "EdgeStartTimestamp",
+   "at": "Parsers/Cloudflare.yaml:52"
+  },
+  {
+   "source": [
+    "FirewallMatchesSources_s",
+    "FirewallMatchesSources"
+   ],
+   "target": "FirewallMatchesSources",
+   "at": "Parsers/Cloudflare.yaml:53"
+  },
+  {
+   "source": [
+    "OriginIP_s",
+    "OriginIP"
+   ],
+   "target": "DstIpAddr",
+   "at": "Parsers/Cloudflare.yaml:54"
+  },
+  {
+   "source": [
+    "OriginResponseBytes_d",
+    "OriginResponseBytes"
+   ],
+   "target": "OriginResponseBytes",
+   "at": "Parsers/Cloudflare.yaml:55"
+  },
+  {
+   "source": [
+    "OriginResponseHTTPExpires_s",
+    "OriginResponseHTTPExpires"
+   ],
+   "target": "OriginResponseHTTPExpires",
+   "at": "Parsers/Cloudflare.yaml:56"
+  },
+  {
+   "source": [
+    "OriginResponseHTTPLastModified_s",
+    "OriginResponseHTTPLastModified"
+   ],
+   "target": "OriginResponseHTTPLastModified",
+   "at": "Parsers/Cloudflare.yaml:57"
+  },
+  {
+   "source": [
+    "OriginResponseStatus_d",
+    "OriginResponseStatus"
+   ],
+   "target": "HttpStatusCode",
+   "at": "Parsers/Cloudflare.yaml:58"
+  },
+  {
+   "source": [
+    "OriginResponseTime_d",
+    "OriginResponseTime"
+   ],
+   "target": "OriginResponseTime",
+   "at": "Parsers/Cloudflare.yaml:59"
+  },
+  {
+   "source": [
+    "OriginSSLProtocol_s",
+    "OriginSSLProtocol"
+   ],
+   "target": "OriginSSLProtocol",
+   "at": "Parsers/Cloudflare.yaml:60"
+  },
+  {
+   "source": [
+    "ParentRayID_s",
+    "ParentRayID"
+   ],
+   "target": "ParentRayID",
+   "at": "Parsers/Cloudflare.yaml:61"
+  },
+  {
+   "source": [
+    "RayID_s",
+    "RayID"
+   ],
+   "target": "RayID",
+   "at": "Parsers/Cloudflare.yaml:62"
+  },
+  {
+   "source": [
+    "SecurityLevel_s",
+    "SecurityLevel"
+   ],
+   "target": "SecurityLevel",
+   "at": "Parsers/Cloudflare.yaml:63"
+  },
+  {
+   "source": [
+    "WAFAction_s",
+    "WAFAction"
+   ],
+   "target": "WAFAction",
+   "at": "Parsers/Cloudflare.yaml:64"
+  },
+  {
+   "source": [
+    "WAFFlags_s",
+    "WAFFlags"
+   ],
+   "target": "WAFFlags",
+   "at": "Parsers/Cloudflare.yaml:65"
+  },
+  {
+   "source": [
+    "WAFMatchedVar_s",
+    "WAFMatchedVar"
+   ],
+   "target": "WAFMatchedVar",
+   "at": "Parsers/Cloudflare.yaml:66"
+  },
+  {
+   "source": [
+    "WAFProfile_s",
+    "WAFProfile"
+   ],
+   "target": "WAFProfile",
+   "at": "Parsers/Cloudflare.yaml:67"
+  },
+  {
+   "source": [
+    "WAFRuleID_s",
+    "WAFRuleID"
+   ],
+   "target": "WAFRuleID",
+   "at": "Parsers/Cloudflare.yaml:68"
+  },
+  {
+   "source": [
+    "WAFRuleMessage_s",
+    "WAFRuleMessage"
+   ],
+   "target": "WAFRuleMessage",
+   "at": "Parsers/Cloudflare.yaml:69"
+  },
+  {
+   "source": [
+    "WorkerCPUTime_d",
+    "WorkerCPUTime"
+   ],
+   "target": "WorkerCPUTime",
+   "at": "Parsers/Cloudflare.yaml:70"
+  },
+  {
+   "source": [
+    "WorkerStatus_s",
+    "WorkerStatus"
+   ],
+   "target": "WorkerStatus",
+   "at": "Parsers/Cloudflare.yaml:71"
+  },
+  {
+   "source": [
+    "WorkerSubrequest_b",
+    "WorkerSubrequest"
+   ],
+   "target": "WorkerSubrequest",
+   "at": "Parsers/Cloudflare.yaml:72"
+  },
+  {
+   "source": [
+    "WorkerSubrequestCount_d",
+    "WorkerSubrequestCount"
+   ],
+   "target": "WorkerSubrequestCount",
+   "at": "Parsers/Cloudflare.yaml:73"
+  },
+  {
+   "source": [
+    "ZoneID_d",
+    "ZoneID"
+   ],
+   "target": "ZoneID",
+   "at": "Parsers/Cloudflare.yaml:74"
+  },
+  {
+   "source": [
+    "Application_s",
+    "Application"
+   ],
+   "target": "Application",
+   "at": "Parsers/Cloudflare.yaml:75"
+  },
+  {
+   "source": [
+    "ClientMatchedIpFirewall_s",
+    "ClientMatchedIpFirewall"
+   ],
+   "target": "ClientMatchedIpFirewall",
+   "at": "Parsers/Cloudflare.yaml:76"
+  },
+  {
+   "source": [
+    "ClientProto_s",
+    "ClientProto"
+   ],
+   "target": "NetworkProtocol",
+   "at": "Parsers/Cloudflare.yaml:77"
+  },
+  {
+   "source": [
+    "ClientTcpRtt_d",
+    "ClientTcpRtt"
+   ],
+   "target": "ClientTcpRtt",
+   "at": "Parsers/Cloudflare.yaml:78"
+  },
+  {
+   "source": [
+    "ClientTlsClientHelloServerName_s",
+    "ClientTlsClientHelloServerName"
+   ],
+   "target": "ClientTlsClientHelloServerName",
+   "at": "Parsers/Cloudflare.yaml:79"
+  },
+  {
+   "source": [
+    "ClientTlsStatus_s",
+    "ClientTlsStatus"
+   ],
+   "target": "ClientTlsStatus",
+   "at": "Parsers/Cloudflare.yaml:80"
+  },
+  {
+   "source": [
+    "ColoCode_s",
+    "ColoCode"
+   ],
+   "target": "ColoCode",
+   "at": "Parsers/Cloudflare.yaml:81"
+  },
+  {
+   "source": [
+    "ConnectTimestamp_t",
+    "ConnectTimestamp"
+   ],
+   "target": "ConnectTimestamp",
+   "at": "Parsers/Cloudflare.yaml:82"
+  },
+  {
+   "source": [
+    "DisconnectTimestamp_t",
+    "DisconnectTimestamp"
+   ],
+   "target": "DisconnectTimestamp",
+   "at": "Parsers/Cloudflare.yaml:83"
+  },
+  {
+   "source": [
+    "IpFirewall_b",
+    "IpFirewall"
+   ],
+   "target": "IpFirewall",
+   "at": "Parsers/Cloudflare.yaml:84"
+  },
+  {
+   "source": [
+    "OriginPort_d",
+    "OriginPort"
+   ],
+   "target": "DstPortNumber",
+   "at": "Parsers/Cloudflare.yaml:85"
+  },
+  {
+   "source": [
+    "OriginProto_s",
+    "OriginProto"
+   ],
+   "target": "OriginProto",
+   "at": "Parsers/Cloudflare.yaml:86"
+  },
+  {
+   "source": [
+    "OriginTcpRtt_d",
+    "OriginTcpRtt"
+   ],
+   "target": "OriginTcpRtt",
+   "at": "Parsers/Cloudflare.yaml:87"
+  },
+  {
+   "source": [
+    "OriginTlsCipher_s",
+    "OriginTlsCipher"
+   ],
+   "target": "OriginTlsCipher",
+   "at": "Parsers/Cloudflare.yaml:88"
+  },
+  {
+   "source": [
+    "OriginTlsFingerprint_s",
+    "OriginTlsFingerprint"
+   ],
+   "target": "OriginTlsFingerprint",
+   "at": "Parsers/Cloudflare.yaml:89"
+  },
+  {
+   "source": [
+    "OriginTlsMode_s",
+    "OriginTlsMode"
+   ],
+   "target": "OriginTlsMode",
+   "at": "Parsers/Cloudflare.yaml:90"
+  },
+  {
+   "source": [
+    "OriginTlsProtocol_s",
+    "OriginTlsProtocol"
+   ],
+   "target": "OriginTlsProtocol",
+   "at": "Parsers/Cloudflare.yaml:91"
+  },
+  {
+   "source": [
+    "OriginTlsStatus_s",
+    "OriginTlsStatus"
+   ],
+   "target": "OriginTlsStatus",
+   "at": "Parsers/Cloudflare.yaml:92"
+  },
+  {
+   "source": [
+    "ProxyProtocol_s",
+    "ProxyProtocol"
+   ],
+   "target": "ProxyProtocol",
+   "at": "Parsers/Cloudflare.yaml:93"
+  },
+  {
+   "source": [
+    "Status_d",
+    "Status"
+   ],
+   "target": "EventResult",
+   "at": "Parsers/Cloudflare.yaml:94"
+  },
+  {
+   "source": [
+    "Timestamp_t",
+    "Timestamp"
+   ],
+   "target": "Timestamp",
+   "at": "Parsers/Cloudflare.yaml:95"
+  },
+  {
+   "source": [
+    "ClientASNDescription_s",
+    "ClientASNDescription"
+   ],
+   "target": "ClientASNDescription",
+   "at": "Parsers/Cloudflare.yaml:96"
+  },
+  {
+   "source": [
+    "ClientRefererHost_s",
+    "ClientRefererHost"
+   ],
+   "target": "ClientRefererHost",
+   "at": "Parsers/Cloudflare.yaml:97"
+  },
+  {
+   "source": [
+    "ClientRefererPath_s",
+    "ClientRefererPath"
+   ],
+   "target": "ClientRefererPath",
+   "at": "Parsers/Cloudflare.yaml:98"
+  },
+  {
+   "source": [
+    "ClientRefererQuery_s",
+    "ClientRefererQuery"
+   ],
+   "target": "ClientRefererQuery",
+   "at": "Parsers/Cloudflare.yaml:99"
+  },
+  {
+   "source": [
+    "ClientRefererScheme_s",
+    "ClientRefererScheme"
+   ],
+   "target": "ClientRefererScheme",
+   "at": "Parsers/Cloudflare.yaml:100"
+  },
+  {
+   "source": [
+    "ClientRequestQuery_s",
+    "ClientRequestQuery"
+   ],
+   "target": "ClientRequestQuery",
+   "at": "Parsers/Cloudflare.yaml:101"
+  },
+  {
+   "source": [
+    "ClientRequestScheme_s",
+    "ClientRequestScheme"
+   ],
+   "target": "ClientRequestScheme",
+   "at": "Parsers/Cloudflare.yaml:102"
+  },
+  {
+   "source": [
+    "Datetime_t",
+    "Datetime"
+   ],
+   "target": "Datetime",
+   "at": "Parsers/Cloudflare.yaml:103"
+  },
+  {
+   "source": [
+    "Kind_s",
+    "Kind"
+   ],
+   "target": "EventSubType",
+   "at": "Parsers/Cloudflare.yaml:104"
+  },
+  {
+   "source": [
+    "MatchIndex_d",
+    "MatchIndex"
+   ],
+   "target": "MatchIndex",
+   "at": "Parsers/Cloudflare.yaml:105"
+  },
+  {
+   "source": [
+    "OriginatorRayID_s",
+    "OriginatorRayID"
+   ],
+   "target": "OriginatorRayID",
+   "at": "Parsers/Cloudflare.yaml:106"
+  }
+ ],
+ "optional_mappings": [],
+ "error_handling": {},
+ "permissions": [],
+ "optional_permissions": [],
+ "notes": "Logs come from Blob storage, so no product API is called. Each target lists every source column it can be filled from."
+}

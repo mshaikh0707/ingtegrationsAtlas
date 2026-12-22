@@ -1,0 +1,344 @@
+{
+ "source_id": "splunk_soar",
+ "unit_key": "okta",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "3.0.0",
+  "at": "okta.json:16"
+ },
+ "use_cases": [
+  {
+   "raw_name": "send push notification",
+   "type": [
+    "identity_management",
+    "incident_response"
+   ],
+   "action": [
+    null
+   ],
+   "at": "okta.json:56"
+  },
+  {
+   "raw_name": "list users",
+   "type": [
+    "alert_enrichment",
+    "identity_management"
+   ],
+   "action": [
+    null
+   ],
+   "at": "okta.json:469"
+  },
+  {
+   "raw_name": "list user groups",
+   "type": [
+    "alert_enrichment",
+    "identity_management"
+   ],
+   "action": [
+    null
+   ],
+   "at": "okta.json:820"
+  },
+  {
+   "raw_name": "add group",
+   "type": [
+    "identity_management"
+   ],
+   "action": [
+    null
+   ],
+   "at": "okta.json:1083"
+  },
+  {
+   "raw_name": "reset password",
+   "type": [
+    "incident_response",
+    "identity_management"
+   ],
+   "action": [
+    "reset_password"
+   ],
+   "at": "okta.json:1275"
+  },
+  {
+   "raw_name": "set password",
+   "type": [
+    "incident_response",
+    "identity_management"
+   ],
+   "action": [
+    null
+   ],
+   "at": "okta.json:1378"
+  },
+  {
+   "raw_name": "disable user",
+   "type": [
+    "incident_response",
+    "identity_management"
+   ],
+   "action": [
+    "disable_user"
+   ],
+   "at": "okta.json:1871"
+  },
+  {
+   "raw_name": "clear user sessions",
+   "type": [
+    "incident_response",
+    "identity_management"
+   ],
+   "action": [
+    null
+   ],
+   "at": "okta.json:1949"
+  },
+  {
+   "raw_name": "enable user",
+   "type": [
+    "incident_response",
+    "identity_management"
+   ],
+   "action": [
+    null
+   ],
+   "at": "okta.json:2026"
+  },
+  {
+   "raw_name": "get user",
+   "type": [
+    "alert_enrichment",
+    "identity_management"
+   ],
+   "action": [
+    null
+   ],
+   "at": "okta.json:2104"
+  },
+  {
+   "raw_name": "get group",
+   "type": [
+    "alert_enrichment",
+    "identity_management"
+   ],
+   "action": [
+    null
+   ],
+   "at": "okta.json:2647"
+  },
+  {
+   "raw_name": "list providers",
+   "type": [
+    "alert_enrichment",
+    "identity_management"
+   ],
+   "action": [
+    null
+   ],
+   "at": "okta.json:2889"
+  },
+  {
+   "raw_name": "list roles",
+   "type": [
+    "alert_enrichment",
+    "identity_management"
+   ],
+   "action": [
+    null
+   ],
+   "at": "okta.json:3222"
+  },
+  {
+   "raw_name": "assign role",
+   "type": [
+    "identity_management"
+   ],
+   "action": [
+    null
+   ],
+   "at": "okta.json:3529"
+  },
+  {
+   "raw_name": "unassign role",
+   "type": [
+    "identity_management"
+   ],
+   "action": [
+    null
+   ],
+   "at": "okta.json:3688"
+  },
+  {
+   "raw_name": "add group user",
+   "type": [
+    "identity_management"
+   ],
+   "action": [
+    null
+   ],
+   "at": "okta.json:3787"
+  },
+  {
+   "raw_name": "remove group user",
+   "type": [
+    "identity_management",
+    "incident_response"
+   ],
+   "action": [
+    null
+   ],
+   "at": "okta.json:3928"
+  },
+  {
+   "raw_name": "get user groups",
+   "type": [
+    "alert_enrichment",
+    "identity_management"
+   ],
+   "action": [
+    null
+   ],
+   "at": "okta.json:4066"
+  }
+ ],
+ "optional_use_cases": [],
+ "endpoints": [
+  {
+   "method": "GET",
+   "path": "/api/v1/users/me",
+   "at": "okta_connector.py:277",
+   "base": "/api/v1"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/users",
+   "at": "okta_connector.py:388",
+   "base": "/api/v1"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/groups",
+   "at": "okta_connector.py:423",
+   "base": "/api/v1"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/groups",
+   "at": "okta_connector.py:694",
+   "base": "/api/v1"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/idps",
+   "at": "okta_connector.py:732",
+   "base": "/api/v1"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/users/{user_id}/lifecycle/reset_password",
+   "at": "okta_connector.py:461",
+   "base": "/api/v1"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/users/{user_id}",
+   "at": "okta_connector.py:486",
+   "base": "/api/v1"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/users/{user_id}/lifecycle/suspend",
+   "at": "okta_connector.py:507",
+   "base": "/api/v1"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/users/{user_id}/lifecycle/unsuspend",
+   "at": "okta_connector.py:574",
+   "base": "/api/v1"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/users/{user_id}/sessions",
+   "at": "okta_connector.py:529",
+   "base": "/api/v1"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/users/{user_id}",
+   "at": "okta_connector.py:512",
+   "base": "/api/v1"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/groups/{group_id}",
+   "at": "okta_connector.py:637",
+   "base": "/api/v1"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/users/{user_id}/groups",
+   "at": "okta_connector.py:667",
+   "base": "/api/v1"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/users/{user_id}/roles",
+   "at": "okta_connector.py:761",
+   "base": "/api/v1"
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/users/{user_id}/roles",
+   "at": "okta_connector.py:795",
+   "base": "/api/v1"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/users/{user_id}/roles/{role_id}",
+   "at": "okta_connector.py:827",
+   "base": "/api/v1"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/users/{user_id}/factors",
+   "at": "okta_connector.py:866",
+   "base": "/api/v1"
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/groups/{group_id}/users/{user_id}",
+   "at": "okta_connector.py:977",
+   "base": "/api/v1"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/groups/{group_id}/users/{user_id}",
+   "at": "okta_connector.py:977",
+   "base": "/api/v1"
+  }
+ ],
+ "optional_endpoints": [],
+ "mapping_files": [],
+ "mappings": [],
+ "optional_mappings": [],
+ "error_handling": {
+  "has_retry": false,
+  "handles_429": false,
+  "at": "okta_connector.py:234"
+ },
+ "permissions": [
+  {
+   "scope_or_role": "SUPER_ADMIN",
+   "at": "README.md:76",
+   "aliases": [
+    "Super admin",
+    "Super Administrator"
+   ]
+  }
+ ],
+ "optional_permissions": [],
+ "notes": "The two calls that verify a push notification follow links returned by the API, so they have no fixed path."
+}

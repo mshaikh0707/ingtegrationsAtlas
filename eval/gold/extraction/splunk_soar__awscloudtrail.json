@@ -1,0 +1,46 @@
+{
+ "source_id": "splunk_soar",
+ "unit_key": "awscloudtrail",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "2.2.11",
+  "at": "awscloudtrail.json:14"
+ },
+ "use_cases": [
+  {
+   "raw_name": "describe trails",
+   "type": [
+    "alert_enrichment"
+   ],
+   "action": [
+    null
+   ],
+   "at": "awscloudtrail.json:112"
+  },
+  {
+   "raw_name": "run query",
+   "type": [
+    "alert_enrichment"
+   ],
+   "action": [
+    null
+   ],
+   "at": "awscloudtrail.json:285"
+  }
+ ],
+ "optional_use_cases": [],
+ "endpoints": [],
+ "optional_endpoints": [],
+ "mapping_files": [],
+ "mappings": [],
+ "optional_mappings": [],
+ "error_handling": {
+  "has_retry": false,
+  "handles_429": false,
+  "at": "awscloudtrail_connector.py:99"
+ },
+ "permissions": [],
+ "optional_permissions": [],
+ "notes": "The API is called through the AWS SDK, so there are no HTTP paths to label. 'test connectivity' is not a use case."
+}

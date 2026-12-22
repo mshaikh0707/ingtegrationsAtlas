@@ -1,0 +1,281 @@
+{
+ "source_id": "elastic",
+ "unit_key": "packages/proofpoint_tap",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "1.34.0",
+  "at": "manifest.yml:4"
+ },
+ "use_cases": [
+  {
+   "raw_name": "clicks_blocked",
+   "aliases": [
+    "Clicks Blocked"
+   ],
+   "type": [
+    "log_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "data_stream/clicks_blocked/manifest.yml:1"
+  },
+  {
+   "raw_name": "clicks_permitted",
+   "aliases": [
+    "Clicks Permitted"
+   ],
+   "type": [
+    "log_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "data_stream/clicks_permitted/manifest.yml:1"
+  },
+  {
+   "raw_name": "message_blocked",
+   "aliases": [
+    "Message Blocked"
+   ],
+   "type": [
+    "log_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "data_stream/message_blocked/manifest.yml:1"
+  },
+  {
+   "raw_name": "message_delivered",
+   "aliases": [
+    "Message Delivered"
+   ],
+   "type": [
+    "log_ingestion"
+   ],
+   "action": [
+    null
+   ],
+   "at": "data_stream/message_delivered/manifest.yml:1"
+  }
+ ],
+ "optional_use_cases": [],
+ "endpoints": [
+  {
+   "method": "GET",
+   "path": "/v2/siem/clicks/blocked",
+   "at": "data_stream/clicks_blocked/agent/stream/httpjson.yml.hbs:14"
+  },
+  {
+   "method": "GET",
+   "path": "/v2/siem/clicks/permitted",
+   "at": "data_stream/clicks_permitted/agent/stream/httpjson.yml.hbs:14"
+  },
+  {
+   "method": "GET",
+   "path": "/v2/siem/messages/blocked",
+   "at": "data_stream/message_blocked/agent/stream/httpjson.yml.hbs:14"
+  },
+  {
+   "method": "GET",
+   "path": "/v2/siem/messages/delivered",
+   "at": "data_stream/message_delivered/agent/stream/httpjson.yml.hbs:14"
+  }
+ ],
+ "optional_endpoints": [],
+ "mapping_files": [
+  "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml"
+ ],
+ "mappings": [
+  {
+   "source": [
+    "json.sender"
+   ],
+   "target": "email.from.address",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:65"
+  },
+  {
+   "source": [
+    "json.messageID"
+   ],
+   "target": "email.message_id",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:75"
+  },
+  {
+   "source": [
+    "json.recipient"
+   ],
+   "target": "email.to.address",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:80"
+  },
+  {
+   "source": [
+    "json.clickTime"
+   ],
+   "target": "proofpoint_tap.clicks_blocked.click_time",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:90"
+  },
+  {
+   "source": [
+    "proofpoint_tap.clicks_blocked.click_time"
+   ],
+   "target": "@timestamp",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:102"
+  },
+  {
+   "source": [
+    "json.id"
+   ],
+   "target": "event.id",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:108"
+  },
+  {
+   "source": [
+    "json.clickIP"
+   ],
+   "target": "destination.ip",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:113"
+  },
+  {
+   "source": [
+    "destination.as.asn"
+   ],
+   "target": "destination.as.number",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:151"
+  },
+  {
+   "source": [
+    "destination.as.organization_name"
+   ],
+   "target": "destination.as.organization.name",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:156"
+  },
+  {
+   "source": [
+    "json.senderIP"
+   ],
+   "target": "source.ip",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:161"
+  },
+  {
+   "source": [
+    "json.threatTime"
+   ],
+   "target": "proofpoint_tap.clicks_blocked.threat.time",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:175"
+  },
+  {
+   "source": [
+    "json.url"
+   ],
+   "target": "url.full",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:208"
+  },
+  {
+   "source": [
+    "json.campaignId"
+   ],
+   "target": "proofpoint_tap.clicks_blocked.campaign_id",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:219"
+  },
+  {
+   "source": [
+    "json.classification"
+   ],
+   "target": "proofpoint_tap.clicks_blocked.classification",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:224"
+  },
+  {
+   "source": [
+    "json.GUID"
+   ],
+   "target": "proofpoint_tap.guid",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:229"
+  },
+  {
+   "source": [
+    "json.threatID"
+   ],
+   "target": "proofpoint_tap.clicks_blocked.threat.id",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:234"
+  },
+  {
+   "source": [
+    "json.threatStatus"
+   ],
+   "target": "proofpoint_tap.clicks_blocked.threat.status",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:239"
+  },
+  {
+   "source": [
+    "json.threatURL"
+   ],
+   "target": "proofpoint_tap.clicks_blocked.threat.url",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:244"
+  }
+ ],
+ "optional_mappings": [
+  {
+   "source": [
+    "message"
+   ],
+   "target": "event.original",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:20"
+  },
+  {
+   "source": [
+    "event.original"
+   ],
+   "target": "json",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:32"
+  },
+  {
+   "source": [
+    "destination.ip"
+   ],
+   "target": "destination.geo",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:127"
+  },
+  {
+   "source": [
+    "destination.ip"
+   ],
+   "target": "destination.as",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:137"
+  },
+  {
+   "source": [
+    "json.url"
+   ],
+   "target": "url",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:199"
+  },
+  {
+   "source": [
+    "json.userAgent"
+   ],
+   "target": "user_agent",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:213"
+  },
+  {
+   "source": [
+    "source.ip"
+   ],
+   "target": "related.ip",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:249"
+  },
+  {
+   "source": [
+    "destination.ip"
+   ],
+   "target": "related.ip",
+   "at": "data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml:256"
+  }
+ ],
+ "error_handling": {},
+ "permissions": [],
+ "optional_permissions": [],
+ "notes": "Mappings are labelled for the clicks_blocked stream only."
+}

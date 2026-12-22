@@ -1,0 +1,76 @@
+{
+ "source_id": "elastic",
+ "unit_key": "packages/panw_metrics",
+ "status": "draft",
+ "checked_by": null,
+ "version": {
+  "value": "0.2.0",
+  "at": "manifest.yml:4"
+ },
+ "use_cases": [
+  {
+   "raw_name": "interfaces",
+   "aliases": [
+    "Palo Alto Networks Interfaces metrics"
+   ],
+   "type": [
+    "metrics_collection"
+   ],
+   "action": [
+    null
+   ],
+   "at": "data_stream/interfaces/manifest.yml:1"
+  },
+  {
+   "raw_name": "routing",
+   "aliases": [
+    "Palo Alto Networks Routing metrics"
+   ],
+   "type": [
+    "metrics_collection"
+   ],
+   "action": [
+    null
+   ],
+   "at": "data_stream/routing/manifest.yml:1"
+  },
+  {
+   "raw_name": "system",
+   "aliases": [
+    "Palo Alto Networks System metrics"
+   ],
+   "type": [
+    "metrics_collection"
+   ],
+   "action": [
+    null
+   ],
+   "at": "data_stream/system/manifest.yml:1"
+  },
+  {
+   "raw_name": "vpn",
+   "aliases": [
+    "Palo Alto Networks VPN metrics"
+   ],
+   "type": [
+    "metrics_collection"
+   ],
+   "action": [
+    null
+   ],
+   "at": "data_stream/vpn/manifest.yml:1"
+  }
+ ],
+ "optional_use_cases": [],
+ "endpoints": [],
+ "optional_endpoints": [],
+ "mapping_files": [
+  "data_stream/system/elasticsearch/ingest_pipeline/default.yml"
+ ],
+ "mappings": [],
+ "optional_mappings": [],
+ "error_handling": {},
+ "permissions": [],
+ "optional_permissions": [],
+ "notes": "The pipeline only rescales values in place, so there are no mappings."
+}

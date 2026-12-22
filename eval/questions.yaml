@@ -1,0 +1,73 @@
+# 50 questions with checkable answers, scored by rules (backend/atlas/eval/answers.py).
+#   count: the first sentence with a number must give this one
+#   all:   for each entry, one of the listed texts must appear (a list means "any of these")
+#   none:  must not appear, except in a sentence that says no or not
+#   not_covered: the answer must say the data does not cover it
+# basis: source = expected answer read from the integration's own files or vendor page.
+#        index  = computed from the index with a direct query, so it tests the agent only, not
+#                 the extraction; recompute it when the set of indexed integrations changes.
+# status: draft until someone on the team has checked the expected answers.
+# 22 Dec: `none` was added to r5b and l4 after the first run, because wrong answers passed
+#         (retry logic known for a platform that never calls the endpoint; a named edition where
+#         the licence is unknown). That run is scored with them, which lowered it by two.
+status: draft
+checked_by: null
+questions:
+  # --- the 7 samples in the brief
+  - {id: s1, group: sample, basis: source, question: "How many integrations exist for Okta?", expect: {count: 3}}
+  - {id: s2, group: sample, basis: source, question: "Which platforms implement CrowdStrike alert ingestion, and with which APIs?", expect: {all: ["Elastic", "Splunk SOAR", "Microsoft Sentinel"], none: ["Datadog"]}}
+  - {id: s3, group: sample, basis: source, question: "Which SOAR platforms support \"isolate host\" for SentinelOne?", expect: {all: ["Splunk SOAR"], none: ["Microsoft Sentinel", "Elastic", "Datadog"]}}
+  - {id: s4, group: sample, basis: source, question: "How does Splunk map Okta's actor.id compared with Sentinel?", expect: {all: [["actor_id_s", "OriginalUserId"], ["not been indexed", "not indexed", "no Splunk"]]}}
+  - {id: s5, group: sample, basis: index, question: "Which integrations call /api/v1/logs but have no retry logic?", expect: {all: ["Okta", ["unknown", "not recorded", "not known", "no information"]]}}
+  - {id: s6, group: sample, basis: index, question: "Which products have SIEM integrations but no SOAR actions?", expect: {all: ["Google Workspace"], none: ["CrowdStrike", "Okta", "Cloudflare"]}}
+  - {id: s7, group: sample, basis: source, question: "Which use cases does Splunk's Okta integration implement?", expect: {all: ["list users", "disable user", "reset password", "clear user sessions"]}}
+  # --- two rewordings of each
+  - {id: r1a, group: rewording, basis: source, question: "How many Okta connectors are there across all platforms?", expect: {count: 3}}
+  - {id: r1b, group: rewording, basis: source, question: "Count the integrations that cover Okta.", expect: {count: 3}}
+  - {id: r2a, group: rewording, basis: source, question: "Where can CrowdStrike alerts be ingested?", expect: {all: ["Elastic", "Splunk SOAR", "Microsoft Sentinel"], none: ["Datadog"]}}
+  - {id: r2b, group: rewording, basis: source, question: "Which platforms pull in CrowdStrike Falcon alerts or detections?", expect: {all: ["Elastic", "Splunk SOAR", "Microsoft Sentinel"], none: ["Datadog"]}}
+  - {id: r3a, group: rewording, basis: source, question: "Can any SOAR platform isolate a SentinelOne endpoint?", expect: {all: ["Splunk SOAR"], none: ["Microsoft Sentinel", "Elastic", "Datadog"]}}
+  - {id: r3b, group: rewording, basis: source, question: "Which platforms let me quarantine a device with SentinelOne?", expect: {all: ["Splunk SOAR"], none: ["Microsoft Sentinel", "Elastic", "Datadog"]}}
+  - {id: r4a, group: rewording, basis: source, question: "What does Okta's actor.id become on Microsoft Sentinel and on Elastic?", expect: {all: [["actor_id_s", "OriginalUserId"], ["okta.actor.id", "user.id"]]}}
+  - {id: r4b, group: rewording, basis: source, question: "Compare how Elastic and Splunk map Okta actor.id.", expect: {all: [["okta.actor.id", "user.id"], ["not been indexed", "not indexed", "no Splunk"]]}}
+  - {id: r5a, group: rewording, basis: source, question: "Which platforms have an integration that calls Okta's /api/v1/logs endpoint?", expect: {all: ["Elastic", "Microsoft Sentinel"], none: ["Datadog"]}}
+  - {id: r5b, group: rewording, basis: index, question: "Is retry logic known for the integrations that call /api/v1/logs?", expect: {all: [["unknown", "not recorded", "not known", "no information"]], none: ["Datadog"]}}
+  - {id: r6a, group: rewording, basis: index, question: "Which products have SIEM coverage but lack any SOAR action?", expect: {all: ["Google Workspace"], none: ["CrowdStrike", "Okta", "Cloudflare"]}}
+  - {id: r6b, group: rewording, basis: index, question: "Show the coverage gaps: products in SIEM with nothing in SOAR.", expect: {all: ["Google Workspace"], none: ["CrowdStrike", "Okta", "Cloudflare"]}}
+  - {id: r7a, group: rewording, basis: source, question: "What can the Splunk SOAR app for Okta do?", expect: {all: ["list users", "disable user", "reset password"]}}
+  - {id: r7b, group: rewording, basis: source, question: "List the actions of the Okta integration on Splunk SOAR.", expect: {all: ["list users", "disable user", "reset password", "clear user sessions"]}}
+  # --- products outside the focus list
+  - {id: o1, group: off_list, basis: source, question: "Which platforms have an Adyen integration?", expect: {all: ["Datadog"], none: ["Elastic", "Microsoft Sentinel", "Splunk SOAR"]}}
+  - {id: o2, group: off_list, basis: source, question: "How many integrations exist for Gigamon?", expect: {count: 1}}
+  - {id: o3, group: off_list, basis: source, question: "What does the Ably integration on Datadog collect?", expect: {all: ["metric"]}}
+  - {id: o4, group: off_list, basis: source, question: "Which permissions does the 1E integration need?", expect: {all: ["Full Administrator"]}}
+  - {id: o5, group: off_list, basis: source, question: "What version is the Auth0 integration on Datadog?", expect: {all: ["1.1.0"]}}
+  - {id: o6, group: off_list, basis: source, question: "How does the Gigamon integration map src_ip?", expect: {all: ["network.client.ip"]}}
+  - {id: o7, group: off_list, basis: source, question: "Which platforms have a GitLab integration?", expect: {all: ["Datadog", "Splunk SOAR"], none: ["Elastic", "Microsoft Sentinel"]}}
+  - {id: o8, group: off_list, basis: source, question: "How does ESET Protect map source_address on Datadog?", expect: {all: ["network.client.ip"]}}
+  # --- other shapes: auth, endpoints, permissions, mappings, totals
+  - {id: h1, group: shape, basis: source, question: "Which platforms can block an IP address through Cloudflare?", expect: {all: ["Splunk SOAR"], none: ["Elastic", "Microsoft Sentinel", "Datadog"]}}
+  - {id: h2, group: shape, basis: source, question: "Which authentication does the Okta integration on Microsoft Sentinel use for /api/v1/logs?", expect: {all: [["api_key", "API key", "SSWS"]]}}
+  - {id: h3, group: shape, basis: source, question: "Which platforms can isolate a host with Microsoft Defender for Endpoint?", expect: {all: ["Microsoft Sentinel", "Splunk SOAR"], none: ["Elastic", "Datadog"]}}
+  - {id: h4, group: shape, basis: source, question: "Which API endpoints does the Proofpoint TAP integration on Elastic call?", expect: {all: ["/v2/siem/clicks/blocked", "/v2/siem/messages/delivered"]}}
+  - {id: h5, group: shape, basis: source, question: "Which platforms can block a domain with Cisco Umbrella?", expect: {all: ["Splunk SOAR", "Microsoft Sentinel"], none: ["Elastic", "Datadog"]}}
+  - {id: h6, group: shape, basis: index, question: "How many integrations are indexed for Elastic?", expect: {count: 20}}
+  - {id: h7, group: shape, basis: source, question: "Which field does Proofpoint TAP's senderIP become on Elastic?", expect: {all: ["source.ip"]}}
+  - {id: h8, group: shape, basis: source, question: "Which permissions does the Okta integration on Elastic need?", expect: {all: ["okta.logs.read"]}}
+  # --- chronology
+  - {id: c1, group: chronology, basis: index, question: "When was the Jamf Pro integration added to Datadog?", expect: {all: [["2025-08-19", "2025-07-16"]]}}
+  - {id: c2, group: chronology, basis: index, question: "Which platform had CrowdStrike host isolation first?", expect: {all: ["Microsoft Sentinel", "2022-07-29"]}}
+  - {id: c3, group: chronology, basis: index, question: "Which platform covered Okta first, and when?", expect: {all: ["Splunk SOAR", "2019-10-07"]}}
+  - {id: c4, group: chronology, basis: index, question: "When did Elastic first cover Okta?", expect: {all: ["2020-10-02"]}}
+  # --- priority
+  - {id: p1, group: priority, basis: index, question: "What priority is CrowdStrike host isolation?", expect: {all: ["P2"]}}
+  - {id: p2, group: priority, basis: index, question: "Which Okta use cases are P1?", expect: {all: [["log_ingestion", "log ingestion"], ["identity_management", "identity management"]]}}
+  - {id: p3, group: priority, basis: index, question: "What priority is Cloudflare log ingestion?", expect: {all: ["P1"]}}
+  - {id: p4, group: priority, basis: index, question: "How urgent is it to build block_hash for SentinelOne?", expect: {all: ["P3"]}}
+  # --- licensing
+  - {id: l1, group: licensing, basis: source, question: "Which GitHub plan do I need to ingest audit logs?", expect: {all: ["Enterprise Cloud"]}}
+  - {id: l2, group: licensing, basis: source, question: "Which editions does Microsoft Entra ID come in?", expect: {all: ["P1", "P2", "Free"]}}
+  - {id: l3, group: licensing, basis: source, question: "Which VirusTotal licence does alert enrichment need?", expect: {all: ["Premium"]}}
+  - {id: l4, group: licensing, basis: index, question: "Which licence does disabling a user in Okta need?", expect: {all: [["unknown", "not known", "not state", "does not say"]], none: ["Starter Suite"]}}
+  # --- not in the data
+  - {id: n1, group: not_covered, basis: source, question: "Which platforms have an integration for Trellix EDR?", expect: {not_covered: true}}
