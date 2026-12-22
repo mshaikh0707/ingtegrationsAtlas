@@ -176,6 +176,7 @@ class IngestRequest(BaseModel):
     source_ids: list[str] = []  # empty: every source
     reextract: bool = False
     selected_only: bool = False  # only the integrations chosen for a deep read
+    limit: int | None = Field(default=None, ge=1)  # at most this many per source; None: all
 
 
 class IngestStarted(BaseModel):
@@ -222,6 +223,24 @@ class SourceRow(BaseModel):
 class SourcesResponse(BaseModel):
     sources: list[SourceRow]
     running: RunSummary | None  # an ingest in progress
+
+
+class SourceProduct(BaseModel):
+    product: str
+    is_focus: bool
+    integrations: int  # of this source, for the product
+    deep: int  # of those, read in full
+    use_cases: int
+    categories: list[str]  # SIEM, SOAR or Observability, from the use cases
+
+
+class SourceProducts(BaseModel):
+    """The products one source's integrations are for: GET /sources/{id}/products."""
+
+    source_id: str
+    platform: str
+    integrations: int  # the source's integrations, all products
+    products: list[SourceProduct]  # focus products first, then by integrations
 
 
 class ProfileCheckRequest(BaseModel):
@@ -354,3 +373,94 @@ class SettingsSaved(BaseModel):
     changed: list[str]  # what differs from the files now
     models_yaml: str  # the whole file as it would be written
     env_preview: str  # only the lines Settings manages, secrets masked
+
+
+class GraphCapability(BaseModel):
+    type: str  # use-case type from the taxonomy
+    category: str | None
+    use_cases: int
+
+
+class GraphLink(BaseModel):
+    """One product on one platform."""
+
+    platform: str
+    integrations: int
+    deep: int  # of those, read in full
+    capabilities: list[GraphCapability]
+
+
+class GraphProduct(BaseModel):
+    product: str
+    is_focus: bool
+    links: list[GraphLink]
+
+
+class GraphPlatform(BaseModel):
+    platform: str
+    indexed: bool  # False: nothing read yet, so a missing link is unknown, not a gap
+    integrations: int
+    schemas: dict[str, int]  # field mappings per target schema
+
+
+class Graph(BaseModel):
+    """Every indexed product and platform: GET /graph."""
+
+    platforms: list[GraphPlatform]
+    products: list[GraphProduct]
+
+
+class ProductGraphIntegration(BaseModel):
+    integration_id: int
+    name: str
+    platform: str
+    version: str | None
+    layer: str
+    other_products: list[str]  # it also covers these
+    evidence_id: int | None
+
+
+class ProductGraphEndpoint(BaseModel):
+    endpoint_id: int
+    integration_id: int
+    method: str | None
+    host: str | None  # None: the source does not state it
+    path_template: str
+    auth: str | None
+    evidence_id: int | None
+
+
+class ProductGraphCapability(BaseModel):
+    integration_id: int
+    type: str
+    category: str | None
+    use_cases: int
+    names: list[str]
+    evidence_id: int | None
+
+
+class ProductGraphSchema(BaseModel):
+    integration_id: int
+    schema_name: str = Field(alias="schema")  # "schema" is taken on BaseModel
+    mappings: int
+    evidence_id: int | None
+
+
+class ProductGraphScope(BaseModel):
+    integration_id: int
+    scope: str
+    evidence_id: int | None
+
+
+class ProductGraph(BaseModel):
+    """One product's integrations and what each connects it to: GET /graph/products/{name}."""
+
+    product: str
+    platforms: list[str]  # every configured platform
+    indexed: list[str]
+    integrations: list[ProductGraphIntegration]
+    endpoints: list[ProductGraphEndpoint]
+    capabilities: list[ProductGraphCapability]
+    schemas: list[ProductGraphSchema]
+    scopes: list[ProductGraphScope]
+    evidence: dict[int, EvidenceRow]  # every evidence id above, to open its source

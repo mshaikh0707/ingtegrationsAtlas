@@ -3,7 +3,7 @@ import { CircleCheck, Coins, LoaderCircle, MessageSquare, Receipt, Timer, Triang
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getJson } from "@/api/client";
 import type { RunSummary } from "@/api/types";
-import { StatCard } from "@/components/stat-card";
+import { StatCard, StatGrid } from "@/components/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -68,7 +68,7 @@ export function Runs() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5 p-4 md:p-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <StatGrid>
         <StatCard label="Questions asked" value={all.data ? count(asks.length) : "…"} icon={MessageSquare} />
         <StatCard
           label="Tokens"
@@ -77,14 +77,12 @@ export function Runs() {
         />
         <StatCard label="Cost" value={all.data ? dollars(runs.reduce((n, r) => n + r.cost_usd, 0)) : "…"} icon={Receipt} />
         <StatCard label="Median answer time" value={all.data ? seconds(median) : "…"} icon={Timer} />
-      </div>
+      </StatGrid>
 
       <Card>
         <CardHeader>
           <CardTitle>Runs</CardTitle>
-          <CardDescription>
-            The last {count(runs.length)} runs, newest first. Select one to see its trace.
-          </CardDescription>
+          <CardDescription>The last {count(runs.length)} runs, newest first. Select one to see its trace.</CardDescription>
           <CardAction>
             <Tabs value={kind} onValueChange={(v) => setParams(v === "all" ? {} : { kind: v })}>
               <TabsList>
@@ -100,8 +98,11 @@ export function Runs() {
           {all.isError && <p className="text-destructive">{all.error.message}</p>}
           {all.data && shown.length === 0 && (
             <p className="text-muted-foreground">
-              No runs yet. <Link to="/" className="text-primary underline-offset-3 hover:underline">Ask a question</Link> and it
-              appears here.
+              No runs yet.{" "}
+              <Link to="/ask" className="text-primary underline-offset-3 hover:underline">
+                Ask a question
+              </Link>{" "}
+              and it appears here.
             </p>
           )}
           {shown.length > 0 && (

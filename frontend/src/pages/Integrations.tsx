@@ -14,7 +14,7 @@ import {
 } from "@/api/types";
 import { fromEvidence, useOpenSource } from "@/components/evidence";
 import { CategoryBadge, PlatformChip, PlatformDot, shortName } from "@/components/platform";
-import { StatCard } from "@/components/stat-card";
+import { StatCard, StatGrid } from "@/components/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -80,7 +80,9 @@ function Overview({ d }: { d: IntegrationDetail }) {
         <Fact label="Platform">
           <PlatformChip platform={i.platform} />
         </Fact>
-        <Fact label="Products">{i.products.length ? i.products.join(", ") : <span className="text-muted-foreground">None matched</span>}</Fact>
+        <Fact label="Products">
+          {i.products.length ? i.products.join(", ") : <span className="text-muted-foreground">None matched</span>}
+        </Fact>
         {d.aliases.length > 0 && <Fact label="Also called">{d.aliases.join(", ")}</Fact>}
         <Fact label="Version">
           <span className="inline-flex items-center gap-1">
@@ -274,7 +276,7 @@ function DetailSheet({ id, onClose }: { id: number | null; onClose: () => void }
               </Button>
               <Button variant="outline" size="sm" asChild>
                 <Link
-                  to={`/?q=${encodeURIComponent(`What does the ${i.name} integration on ${i.platform} do, and which version is it?`)}`}
+                  to={`/ask?q=${encodeURIComponent(`What does the ${i.name} integration on ${i.platform} do, and which version is it?`)}`}
                 >
                   <MessageSquare />
                   Ask about it
@@ -290,9 +292,7 @@ function DetailSheet({ id, onClose }: { id: number | null; onClose: () => void }
               <TabsList>
                 <TabsTrigger value="overview">Overview</TabsTrigger>
                 <TabsTrigger value="endpoints">Endpoints {d.endpoints.length > 0 && `(${count(d.endpoints.length)})`}</TabsTrigger>
-                <TabsTrigger value="mappings">
-                  Mappings {d.integration.mappings > 0 && `(${count(d.integration.mappings)})`}
-                </TabsTrigger>
+                <TabsTrigger value="mappings">Mappings {d.integration.mappings > 0 && `(${count(d.integration.mappings)})`}</TabsTrigger>
                 <TabsTrigger value="errors">Errors</TabsTrigger>
               </TabsList>
               <TabsContent value="overview" className="pt-3">
@@ -335,14 +335,43 @@ function Row({ r, onOpen }: { r: IntegrationRow; onOpen: () => void }) {
           <span className="text-muted-foreground tabular-nums">{count(r.use_cases)}</span>
         </div>
       </TableCell>
-      <TableCell className="text-right tabular-nums">{r.endpoints ? count(r.endpoints) : <span className="text-muted-foreground">0</span>}</TableCell>
-      <TableCell className="text-right tabular-nums">{r.mappings ? count(r.mappings) : <span className="text-muted-foreground">0</span>}</TableCell>
+      <TableCell className="text-right tabular-nums">
+        {r.endpoints ? count(r.endpoints) : <span className="text-muted-foreground">0</span>}
+      </TableCell>
+      <TableCell className="text-right tabular-nums">
+        {r.mappings ? count(r.mappings) : <span className="text-muted-foreground">0</span>}
+      </TableCell>
       <TableCell>
         <Known value={r.has_retry} />
       </TableCell>
       <TableCell className="font-mono text-xs">{r.version ?? <span className="font-sans text-muted-foreground">Unknown</span>}</TableCell>
       <TableCell className="text-muted-foreground">{r.layer === "deep" ? "Fully" : "Listing"}</TableCell>
     </TableRow>
+  );
+}
+
+/** Integrations as a table; a row opens its details. */
+function IntegrationTable({ rows, onOpen, dim = false }: { rows: IntegrationRow[]; onOpen: (id: number) => void; dim?: boolean }) {
+  return (
+    <Table className={dim ? "opacity-60" : undefined}>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Product</TableHead>
+          <TableHead>Platform</TableHead>
+          <TableHead>Use cases</TableHead>
+          <TableHead className="text-right">Endpoints</TableHead>
+          <TableHead className="text-right">Mappings</TableHead>
+          <TableHead>Retry</TableHead>
+          <TableHead>Version</TableHead>
+          <TableHead title="Whether its code was read, or only its listing">Read</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((r) => (
+          <Row key={r.integration_id} r={r} onOpen={() => onOpen(r.integration_id)} />
+        ))}
+      </TableBody>
+    </Table>
   );
 }
 
@@ -394,12 +423,12 @@ export function Integrations() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5 p-4 md:p-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <StatGrid>
         <StatCard label="Integrations" value={s ? count(s.integrations) : "…"} icon={Boxes} />
         <StatCard label="Products" value={s ? count(s.products) : "…"} icon={Package} />
         <StatCard label="API endpoints" value={s ? count(s.endpoints) : "…"} icon={Network} />
         <StatCard label="Field mappings" value={s ? count(mappings) : "…"} icon={ArrowLeftRight} />
-      </div>
+      </StatGrid>
 
       <Card>
         <CardHeader>
@@ -467,27 +496,7 @@ export function Integrations() {
               .
             </Empty>
           )}
-          {rows.length > 0 && (
-            <Table className={list.isPlaceholderData ? "opacity-60" : undefined}>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Product</TableHead>
-                  <TableHead>Platform</TableHead>
-                  <TableHead>Use cases</TableHead>
-                  <TableHead className="text-right">Endpoints</TableHead>
-                  <TableHead className="text-right">Mappings</TableHead>
-                  <TableHead>Retry</TableHead>
-                  <TableHead>Version</TableHead>
-                  <TableHead title="Whether its code was read, or only its listing">Read</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((r) => (
-                  <Row key={r.integration_id} r={r} onOpen={() => change("open", String(r.integration_id))} />
-                ))}
-              </TableBody>
-            </Table>
-          )}
+          {rows.length > 0 && <IntegrationTable rows={rows} dim={list.isPlaceholderData} onOpen={(id) => change("open", String(id))} />}
           {list.data && rows.length > 0 && (
             <div className="flex items-center justify-between gap-3 text-muted-foreground">
               <span>

@@ -219,6 +219,17 @@ export type SourceRow = {
 
 export type SourcesResponse = { sources: SourceRow[]; running: RunSummary | null };
 
+/** GET /sources/{id}/products: the products one source's integrations are for. */
+export type SourceProduct = {
+  product: string;
+  is_focus: boolean;
+  integrations: number;
+  deep: number; // of those, read in full
+  use_cases: number;
+  categories: Category[];
+};
+export type SourceProducts = { source_id: string; platform: string; integrations: number; products: SourceProduct[] };
+
 export type ProfileCheck = { ok: boolean; id: string | null; exists: boolean; problems: string[] };
 
 export type SelectionStatus = "queued" | "parsed" | "waiting" | "failed";
@@ -422,4 +433,30 @@ export type ProductDetail = {
     components: { C: number; M: number; L: number; D: number; weights: Record<string, number>; licence_basis: string };
   }[];
   evidence: Record<string, Evidence>;
+};
+
+/** GET /graph: every indexed product and platform. */
+export type GraphCapability = { type: string; category: Category | null; use_cases: number };
+export type GraphLink = { platform: string; integrations: number; deep: number; capabilities: GraphCapability[] };
+export type GraphProduct = { product: string; is_focus: boolean; links: GraphLink[] };
+export type GraphPlatform = {
+  platform: string;
+  indexed: boolean; // false: nothing read yet, so a missing link is unknown, not a gap
+  integrations: number;
+  schemas: Record<string, number>; // field mappings per target schema
+};
+export type Graph = { platforms: GraphPlatform[]; products: GraphProduct[] };
+
+/** GET /graph/products/{name}: what one product's integrations connect it to. */
+type Cited = { integration_id: number; evidence_id: number | null };
+export type ProductGraph = {
+  product: string;
+  platforms: string[];
+  indexed: string[];
+  integrations: (Cited & { name: string; platform: string; version: string | null; layer: string; other_products: string[] })[];
+  endpoints: (Cited & { endpoint_id: number; method: string | null; host: string | null; path_template: string; auth: string | null })[];
+  capabilities: (Cited & { type: string; category: Category | null; use_cases: number; names: string[] })[];
+  schemas: (Cited & { schema: string; mappings: number })[];
+  scopes: (Cited & { scope: string })[];
+  evidence: Record<number, Evidence>;
 };

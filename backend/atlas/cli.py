@@ -72,7 +72,9 @@ def llm_smoke(
 def ingest_command(
     source: list[str] = typer.Option(None, help="Source id; repeat for several. Default: all"),
     reextract: bool = typer.Option(False, help="Read unchanged integrations again"),
-    limit: int = typer.Option(None, help="Only the first N integrations of each source"),
+    limit: int = typer.Option(
+        None, help="At most N per source: indexed ones first, then focus products"
+    ),
     selected: bool = typer.Option(False, help="Only the integrations chosen for a deep read"),
     offline: bool = typer.Option(False, help="Read what was fetched before; no network"),
     unit: list[str] = typer.Option(

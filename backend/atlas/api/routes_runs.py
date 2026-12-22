@@ -96,6 +96,8 @@ def start_ingest(body: IngestRequest) -> IngestStarted:
         raise HTTPException(
             422, f"Unknown source: {', '.join(unknown)}. Sources: {', '.join(sorted(known))}."
         )
+    if body.selected_only and body.limit:
+        raise HTTPException(422, "Use a limit or the chosen integrations, not both.")
     if body.selected_only:
         with writer_engine().connect() as c:
             chosen = c.execute(text("SELECT DISTINCT source_id FROM deep_selection")).scalars()
@@ -115,6 +117,7 @@ def start_ingest(body: IngestRequest) -> IngestStarted:
                 body.source_ids or None,
                 reextract=body.reextract,
                 selected_only=body.selected_only,
+                limit=body.limit,
                 on_start=report,
             )
         except IngestBusy as e:

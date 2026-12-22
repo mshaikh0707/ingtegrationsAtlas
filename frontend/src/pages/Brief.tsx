@@ -19,7 +19,7 @@ import type { BriefPlatform, BriefResponse, BriefUseCase, Citation, CoverageResp
 import { AnswerMarkdown, CitationChip } from "@/components/AnswerMarkdown";
 import { fromCitation, lines, useOpenSource } from "@/components/evidence";
 import { CategoryBadge, PlatformChip, shortName } from "@/components/platform";
-import { StatCard } from "@/components/stat-card";
+import { StatCard, StatGrid } from "@/components/stat-card";
 import { productPath } from "@/paths";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -301,12 +301,12 @@ function Result({ b }: { b: BriefResponse }) {
           )}
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatGrid>
             <StatCard label="Other platforms" value={b.stats.other_platforms} icon={Layers} />
             <StatCard label="Use cases that fit" value={b.stats.use_cases} icon={ListChecks} />
             <StatCard label="Still to build" value={b.stats.to_build} icon={Package} />
             <StatCard label="Sources cited" value={b.stats.sources} icon={Waypoints} />
-          </div>
+          </StatGrid>
           {b.summary ? (
             <div className="text-[15px]">
               <AnswerMarkdown text={b.summary} citations={b.citations} />

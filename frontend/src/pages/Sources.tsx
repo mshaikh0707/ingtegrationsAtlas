@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Boxes,
   CircleCheck,
   Copy,
   FileCode,
@@ -16,14 +17,7 @@ import {
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getJson, postJson } from "@/api/client";
-import {
-  CATEGORIES,
-  type Category,
-  type ProfileCheck,
-  type RunSummary,
-  type SourceRow,
-  type SourcesResponse,
-} from "@/api/types";
+import { CATEGORIES, type Category, type ProfileCheck, type RunSummary, type SourceRow, type SourcesResponse } from "@/api/types";
 import { PlatformDot } from "@/components/platform";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -73,7 +67,13 @@ const isWeb = (s: string) => /^https?:\/\//.test(s);
 
 function Location({ value }: { value: string }) {
   return isWeb(value) ? (
-    <a href={value} target="_blank" rel="noreferrer" className="block truncate font-mono text-xs text-muted-foreground hover:underline" title={value}>
+    <a
+      href={value}
+      target="_blank"
+      rel="noreferrer"
+      className="block truncate font-mono text-xs text-muted-foreground hover:underline"
+      title={value}
+    >
       {value.replace(/^https?:\/\//, "")}
     </a>
   ) : (
@@ -127,8 +127,7 @@ function Note({ s }: { s: SourceRow }) {
 function StatusIcon({ s }: { s: SourceRow }) {
   if (!s.last_run) return <Badge variant="outline">Not read yet</Badge>;
   if (s.profile_changed) return <Badge variant="outline">Profile changed</Badge>;
-  if (s.last_run.status === "ok" && s.integrations === 0 && !s.last_run.counts.pages)
-    return <Badge variant="outline">Nothing read</Badge>;
+  if (s.last_run.status === "ok" && s.integrations === 0 && !s.last_run.counts.pages) return <Badge variant="outline">Nothing read</Badge>;
   if (s.last_run.status === "ok")
     return (
       <span className="text-success" title={`Last ingest OK, ${moment(s.last_run.started_at)}`}>
@@ -189,14 +188,22 @@ function SourceCard({ s, onOpen, onIngest, busy }: { s: SourceRow; onOpen: () =>
         </div>
       </div>
       <Note s={s} />
-      <div className="flex gap-2">
-        <Button variant="outline" size="sm" onClick={onOpen}>
+      <div className="mt-auto flex flex-wrap gap-1">
+        {s.integrations > 0 && (
+          <Button variant="outline" size="sm" asChild>
+            <Link to={`/sources/${encodeURIComponent(s.id)}`}>
+              <Boxes />
+              Browse products
+            </Link>
+          </Button>
+        )}
+        <Button variant="ghost" size="sm" onClick={onOpen}>
           <FileCode />
           Profile
         </Button>
         <Button variant="ghost" size="sm" onClick={onIngest} disabled={busy}>
           <Play />
-          Ingest this
+          Ingest
         </Button>
       </div>
     </Card>
@@ -259,12 +266,18 @@ function SourceSheet({ s, onClose }: { s: SourceRow | null; onClose: () => void 
                   {s.ref !== "HEAD" && `, ${s.ref}`}
                 </Fact>
                 <Fact label={s.fetch_mode === "http_docs" ? "Pages" : "Location"}>
-                  {s.locations.length ? s.locations.map((l) => <Location key={l} value={l} />) : <span className="text-muted-foreground">None listed</span>}
+                  {s.locations.length ? (
+                    s.locations.map((l) => <Location key={l} value={l} />)
+                  ) : (
+                    <span className="text-muted-foreground">None listed</span>
+                  )}
                 </Fact>
                 {s.fetch_mode !== "http_docs" && (
                   <Fact label="One integration">
                     <code className="font-mono text-xs">{s.unit_glob}</code>
-                    {s.unit_require.length > 0 && <span className="text-muted-foreground">, with {listed(s.unit_require.map((r) => `${r}`))}</span>}
+                    {s.unit_require.length > 0 && (
+                      <span className="text-muted-foreground">, with {listed(s.unit_require.map((r) => `${r}`))}</span>
+                    )}
                   </Fact>
                 )}
                 <Fact label="File roles">{s.roles.length ? s.roles.join(", ") : <span className="text-muted-foreground">None</span>}</Fact>
@@ -303,8 +316,11 @@ function SourceSheet({ s, onClose }: { s: SourceRow | null; onClose: () => void 
                   <>
                     <p className="text-muted-foreground">
                       {moment(s.last_run.started_at)}
-                      {s.last_run.ended_at && `, ${duration(Date.parse(s.last_run.ended_at) - Date.parse(s.last_run.started_at))} for the whole run`}
-                      {typeof s.last_run.counts.fetch_s === "number" && `; fetching this source took ${duration(s.last_run.counts.fetch_s * 1000)}`}.
+                      {s.last_run.ended_at &&
+                        `, ${duration(Date.parse(s.last_run.ended_at) - Date.parse(s.last_run.started_at))} for the whole run`}
+                      {typeof s.last_run.counts.fetch_s === "number" &&
+                        `; fetching this source took ${duration(s.last_run.counts.fetch_s * 1000)}`}
+                      .
                     </p>
                     <Counts counts={s.last_run.counts} />
                   </>
@@ -331,6 +347,8 @@ function SourceSheet({ s, onClose }: { s: SourceRow | null; onClose: () => void 
   );
 }
 
+const LIMIT = 20; // integrations per source the dialog suggests
+
 function IngestDialog({
   open,
   sources,
@@ -348,14 +366,27 @@ function IngestDialog({
 }) {
   const [picked, setPicked] = useState<string[]>(preset);
   const [again, setAgain] = useState(false);
+  const [limited, setLimited] = useState(true);
+  const [typed, setTyped] = useState(String(LIMIT));
+  const limit = /^\d+$/.test(typed.trim()) ? Number(typed) : 0;
+  const bad = limited && limit < 1;
+  // A limit never removes: say so when more than that is already indexed.
+  const above = limited && !bad ? sources.filter((s) => picked.includes(s.id) && s.integrations > limit) : [];
   useEffect(() => {
     if (open) {
       setPicked(preset);
       setAgain(false);
+      setLimited(true);
+      setTyped(String(LIMIT));
     }
   }, [open, preset]);
   const start = useMutation({
-    mutationFn: () => postJson<{ run_id: string }>("/ingest", { source_ids: picked.length === sources.length ? [] : picked, reextract: again }),
+    mutationFn: () =>
+      postJson<{ run_id: string }>("/ingest", {
+        source_ids: picked.length === sources.length ? [] : picked,
+        reextract: again,
+        limit: limited ? limit : null,
+      }),
     onSuccess: (r) => onStarted(r.run_id),
   });
   const toggle = (id: string, on: boolean) => setPicked((p) => (on ? [...p, id] : p.filter((x) => x !== id)));
@@ -384,16 +415,67 @@ function IngestDialog({
               </div>
             ))}
           </fieldset>
+          <fieldset className="space-y-2">
+            <legend className="mb-2 text-sm font-medium">How many integrations?</legend>
+            <div className="flex items-center gap-2">
+              <input
+                type="radio"
+                id="ing-some"
+                name="ing-limit"
+                className="size-4 accent-primary"
+                checked={limited}
+                onChange={() => setLimited(true)}
+              />
+              <Label htmlFor="ing-some" className="font-normal">
+                Up to
+              </Label>
+              <Input
+                type="number"
+                min={1}
+                inputMode="numeric"
+                value={typed}
+                onChange={(e) => {
+                  setTyped(e.target.value);
+                  setLimited(true);
+                }}
+                aria-label="Integrations per source"
+                aria-invalid={bad}
+                aria-describedby="ing-limit-note"
+                className="h-8 w-20"
+              />
+              <span className="text-sm">per source</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="radio"
+                id="ing-all"
+                name="ing-limit"
+                className="size-4 accent-primary"
+                checked={!limited}
+                onChange={() => setLimited(false)}
+              />
+              <Label htmlFor="ing-all" className="font-normal">
+                Every integration
+              </Label>
+            </div>
+            <p id="ing-limit-note" className={`text-xs ${bad ? "text-destructive" : "text-muted-foreground"}`}>
+              {bad
+                ? "Enter a whole number, 1 or more."
+                : !limited
+                  ? "Reads everything a source has, which can be hundreds of integrations each."
+                  : above.length
+                    ? `More than ${limit} are already indexed for ${listed(above.map((s) => s.platform))}. Only ${limit} of them are read, and none are removed.`
+                    : "Those already indexed count towards it. New ones are added in this order: Deep parse choices, focus products, then by folder name."}
+            </p>
+          </fieldset>
           <div className="flex items-start gap-2">
             <Checkbox id="ing-again" checked={again} onCheckedChange={(v) => setAgain(v === true)} className="mt-0.5" />
             <Label htmlFor="ing-again" className="block font-normal leading-snug">
-              Read every integration again
-              <span className="block text-xs text-muted-foreground">Ignores what is unchanged. Needed after a change in how files are read.</span>
+              Read unchanged integrations again
+              <span className="block text-xs text-muted-foreground">Needed after a change in how files are read.</span>
             </Label>
           </div>
-          {took !== null && (
-            <p className="text-xs text-muted-foreground">The last ingest of every source took {duration(took)}.</p>
-          )}
+          {took !== null && <p className="text-xs text-muted-foreground">The last ingest of every source took {duration(took)}.</p>}
           {start.isError && (
             <Alert variant="destructive">
               <TriangleAlert />
@@ -406,7 +488,7 @@ function IngestDialog({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={() => start.mutate()} disabled={picked.length === 0 || start.isPending}>
+          <Button onClick={() => start.mutate()} disabled={picked.length === 0 || bad || start.isPending}>
             {start.isPending ? <LoaderCircle className="motion-safe:animate-spin" /> : <Play />}
             {picked.length === sources.length ? "Ingest every source" : `Ingest ${plural(picked.length, "source")}`}
           </Button>
@@ -446,7 +528,11 @@ const q = (s: string) => JSON.stringify(s);
 
 /** A starting profile from the form; roles and rules can be added in the text. */
 function draftYaml(d: Draft): string {
-  const lines = [`id: ${d.id || "new_source"}`, `platform: ${q(d.platform || "New platform")}`, `default_categories: [${d.categories.join(", ")}]`];
+  const lines = [
+    `id: ${d.id || "new_source"}`,
+    `platform: ${q(d.platform || "New platform")}`,
+    `default_categories: [${d.categories.join(", ")}]`,
+  ];
   const many = d.location
     .split("\n")
     .map((x) => x.trim())
@@ -508,8 +594,8 @@ function AddSourceDialog({ open, onClose, sources }: { open: boolean; onClose: (
         <DialogHeader>
           <DialogTitle>Add a source</DialogTitle>
           <DialogDescription>
-            A source is one profile file in <code className="font-mono">config/sources/</code>. Fill in the form for a starting profile, check it, then
-            save it in the repository. Nothing is saved from here.
+            A source is one profile file in <code className="font-mono">config/sources/</code>. Fill in the form for a starting profile,
+            check it, then save it in the repository. Nothing is saved from here.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-5 md:grid-cols-2">
@@ -517,11 +603,22 @@ function AddSourceDialog({ open, onClose, sources }: { open: boolean; onClose: (
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="src-id">Source id</Label>
-                <Input id="src-id" value={d.id} onChange={(e) => set({ id: e.target.value })} placeholder="vendor_connectors" className="font-mono" />
+                <Input
+                  id="src-id"
+                  value={d.id}
+                  onChange={(e) => set({ id: e.target.value })}
+                  placeholder="vendor_connectors"
+                  className="font-mono"
+                />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="src-platform">Platform</Label>
-                <Input id="src-platform" value={d.platform} onChange={(e) => set({ platform: e.target.value })} placeholder="Platform name" />
+                <Input
+                  id="src-platform"
+                  value={d.platform}
+                  onChange={(e) => set({ platform: e.target.value })}
+                  placeholder="Platform name"
+                />
               </div>
             </div>
             <fieldset className="space-y-1.5">
@@ -560,16 +657,35 @@ function AddSourceDialog({ open, onClose, sources }: { open: boolean; onClose: (
               {(d.mode === "git" || d.mode === "git_org") && (
                 <div className="space-y-1.5">
                   <Label htmlFor="src-ref">Branch or tag</Label>
-                  <Input id="src-ref" value={d.ref} onChange={(e) => set({ ref: e.target.value })} placeholder="main" className="font-mono" />
+                  <Input
+                    id="src-ref"
+                    value={d.ref}
+                    onChange={(e) => set({ ref: e.target.value })}
+                    placeholder="main"
+                    className="font-mono"
+                  />
                 </div>
               )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="src-location">{label}</Label>
               {d.mode === "git_org" || d.mode === "http_docs" ? (
-                <Textarea id="src-location" rows={3} value={d.location} onChange={(e) => set({ location: e.target.value })} placeholder={placeholder} className="font-mono text-xs" />
+                <Textarea
+                  id="src-location"
+                  rows={3}
+                  value={d.location}
+                  onChange={(e) => set({ location: e.target.value })}
+                  placeholder={placeholder}
+                  className="font-mono text-xs"
+                />
               ) : (
-                <Input id="src-location" value={d.location} onChange={(e) => set({ location: e.target.value })} placeholder={placeholder} className="font-mono" />
+                <Input
+                  id="src-location"
+                  value={d.location}
+                  onChange={(e) => set({ location: e.target.value })}
+                  placeholder={placeholder}
+                  className="font-mono"
+                />
               )}
             </div>
             {d.mode !== "http_docs" && (
@@ -577,21 +693,45 @@ function AddSourceDialog({ open, onClose, sources }: { open: boolean; onClose: (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="src-unit">One integration per folder</Label>
-                    <Input id="src-unit" value={d.unit} onChange={(e) => set({ unit: e.target.value })} placeholder="packages/*" className="font-mono" />
+                    <Input
+                      id="src-unit"
+                      value={d.unit}
+                      onChange={(e) => set({ unit: e.target.value })}
+                      placeholder="packages/*"
+                      className="font-mono"
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="src-manifest">Its manifest file</Label>
-                    <Input id="src-manifest" value={d.manifest} onChange={(e) => set({ manifest: e.target.value })} placeholder="manifest.json" className="font-mono" />
+                    <Input
+                      id="src-manifest"
+                      value={d.manifest}
+                      onChange={(e) => set({ manifest: e.target.value })}
+                      placeholder="manifest.json"
+                      className="font-mono"
+                    />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="src-name">Name key in it</Label>
-                    <Input id="src-name" value={d.name} onChange={(e) => set({ name: e.target.value })} placeholder="title" className="font-mono" />
+                    <Input
+                      id="src-name"
+                      value={d.name}
+                      onChange={(e) => set({ name: e.target.value })}
+                      placeholder="title"
+                      className="font-mono"
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="src-version">Version key in it</Label>
-                    <Input id="src-version" value={d.version} onChange={(e) => set({ version: e.target.value })} placeholder="version" className="font-mono" />
+                    <Input
+                      id="src-version"
+                      value={d.version}
+                      onChange={(e) => set({ version: e.target.value })}
+                      placeholder="version"
+                      className="font-mono"
+                    />
                   </div>
                 </div>
               </>
@@ -626,7 +766,9 @@ function AddSourceDialog({ open, onClose, sources }: { open: boolean; onClose: (
               className="min-h-72 flex-1 font-mono text-xs leading-5"
             />
             <p className="text-xs text-muted-foreground">
-              {edited ? "Edited by hand: changing the form replaces it." : "Add roles and rules for use cases, endpoints and field mappings by hand."}
+              {edited
+                ? "Edited by hand: changing the form replaces it."
+                : "Add roles and rules for use cases, endpoints and field mappings by hand."}
             </p>
             {check.isError && <p className="text-sm text-destructive">{check.error.message}</p>}
             {result && (
@@ -708,6 +850,7 @@ function IngestCard({ running, last }: { running: RunSummary | null; last: RunSu
         <CardDescription>
           {moment(last.started_at)}
           {took !== null && `, ${duration(took)}`}, {Array.isArray(ids) && ids.length ? listed(ids as string[]) : "every source"}
+          {typeof last.input?.limit === "number" ? `, up to ${count(last.input.limit)} per source` : ""}
           {last.input?.reextract ? ", every integration read again" : ""}.{last.error && ` ${last.error}`}
         </CardDescription>
         <CardAction>
@@ -767,9 +910,7 @@ export function Sources() {
     <div className="mx-auto w-full max-w-6xl space-y-5 p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-muted-foreground">
-          {sources.data
-            ? `${plural(list.length, "source")} configured, ${count(total)} integrations indexed. `
-            : ""}
+          {sources.data ? `${plural(list.length, "source")} configured, ${count(total)} integrations indexed. ` : ""}
           Each source is one profile in <code className="font-mono text-xs">config/sources/</code>. An ingest fetches it and reads only the
           integrations whose files changed.
         </p>

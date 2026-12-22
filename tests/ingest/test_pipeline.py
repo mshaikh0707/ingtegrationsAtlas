@@ -189,6 +189,33 @@ def test_a_selected_ingest_without_a_selection_reads_nothing(ready, test_db):
     assert summary.sources == {} and rows(test_db, "SELECT count(*) FROM integration") == [(0,)]
 
 
+def test_a_limit_keeps_what_is_indexed_and_prefers_focus_products(ready, test_db):
+    stored = "SELECT unit_key FROM integration WHERE status = 'ok' ORDER BY 1"
+    pipeline.ingest(units=["elastic:packages/okta"])
+    # The same limit again reads the same integration, not the first folder.
+    assert counts(pipeline.ingest(["elastic"], limit=1)) == {"skipped": 1}
+    assert rows(test_db, stored) == [("packages/okta",)]
+    # A higher one adds to it, and a lower one removes nothing.
+    assert counts(pipeline.ingest(["elastic"], limit=2)) == {"new": 1, "skipped": 1}
+    assert counts(pipeline.ingest(["elastic"], limit=1)) == {"skipped": 1}
+    assert len(rows(test_db, stored)) == 2
+
+    # From nothing: focus products before the rest, and what was chosen for a deep read before both.
+    cfg = pipeline.get_config()
+    units = pipeline.discover(cfg.profiles["datadog"], ready["datadog"])
+
+    def order():
+        with test_db.writer_engine().connect() as c:
+            first = pipeline._first(c, cfg.products, units, 2)
+        return [u.name_guess for u in first]
+
+    assert order() == ["jamf_pro", "tenable"]
+    pipeline.ingest(units=["datadog:none"])  # stores the source, which a choice refers to
+    [other] = [u.unit_key for u in units if u.name_guess == "palo_alto_panorama"]
+    choose(test_db, other, "datadog")
+    assert order() == ["palo_alto_panorama", "jamf_pro"]
+
+
 def test_named_units_are_the_only_ones_read(ready, test_db, monkeypatch):
     read = []
     monkeypatch.setattr(

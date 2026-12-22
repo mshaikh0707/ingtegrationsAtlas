@@ -1,5 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Boxes, Database, CircleAlert, CircleCheck, Compass, FileText, LayoutGrid, LoaderCircle, type LucideIcon, MessageSquare, ScanSearch, Settings as SettingsIcon } from "lucide-react";
+import {
+  Activity,
+  Boxes,
+  Database,
+  CircleAlert,
+  CircleCheck,
+  Compass,
+  FileText,
+  LayoutGrid,
+  LoaderCircle,
+  type LucideIcon,
+  MessageSquare,
+  ScanSearch,
+  Settings as SettingsIcon,
+  Waypoints,
+} from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { getJson } from "@/api/client";
 import type { Stats } from "@/api/types";
@@ -27,7 +42,8 @@ export const GROUPS: { label: string; places: Place[] }[] = [
   {
     label: "Explore",
     places: [
-      { to: "/", label: "Ask", icon: MessageSquare, about: "Cited answers from indexed integration files" },
+      { to: "/", label: "Map", icon: Waypoints, about: "How products, APIs, integrations and platforms connect" },
+      { to: "/ask", label: "Ask", icon: MessageSquare, about: "Cited answers from indexed integration files" },
       { to: "/integrations", label: "Integrations", icon: Boxes, about: "Every indexed integration and what it implements" },
       { to: "/coverage", label: "Coverage", icon: LayoutGrid, about: "What is indexed, by product, platform and category" },
       { to: "/brief", label: "Build brief", icon: FileText, about: "What a new integration should cover, from other platforms" },
@@ -121,7 +137,7 @@ export function AppSidebar() {
                 </span>
                 <span className="grid leading-tight">
                   <span className="font-semibold">IntegrationAtlas</span>
-                  <span className="text-xs text-muted-foreground">Hackathon 2.0</span>
+                  <span className="text-xs text-muted-foreground">Integration ecosystem</span>
                 </span>
               </NavLink>
             </SidebarMenuButton>
@@ -142,7 +158,7 @@ export function AppSidebar() {
                         <span>{p.label}</span>
                       </NavLink>
                     </SidebarMenuButton>
-                    {p.to === "/" && <ChatBadge />}
+                    {p.to === "/ask" && <ChatBadge />}
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>

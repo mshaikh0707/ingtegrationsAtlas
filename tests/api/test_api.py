@@ -216,18 +216,20 @@ def test_only_stored_files_of_a_known_source_are_served(client, stored, path, st
 
 
 def test_ingest_starts_in_the_background(client, monkeypatch):
-    def fake(source_ids, *, reextract, selected_only, on_start):
-        assert (source_ids, reextract, selected_only) == (["elastic"], True, False)
+    def fake(source_ids, *, reextract, selected_only, limit, on_start):
+        assert (source_ids, reextract, selected_only, limit) == (["elastic"], True, False, 20)
         on_start("run_started")
 
     monkeypatch.setattr(routes_runs, "ingest", fake)
-    r = client.post("/ingest", json={"source_ids": ["elastic"], "reextract": True})
+    r = client.post("/ingest", json={"source_ids": ["elastic"], "reextract": True, "limit": 20})
     assert (r.status_code, r.json()) == (202, {"run_id": "run_started"})
 
 
 def test_ingest_requests_are_checked(client, seeded):
     assert client.post("/ingest", json={"source_ids": ["moon"]}).status_code == 422
     assert client.post("/ingest").status_code == 422  # a JSON body is required
+    assert client.post("/ingest", json={"limit": 0}).status_code == 422
+    assert client.post("/ingest", json={"limit": 5, "selected_only": True}).status_code == 422
     lock = seeded.writer_engine().connect().execution_options(isolation_level="AUTOCOMMIT")
     try:
         lock.execute(text("SELECT pg_advisory_lock(:k)"), {"k": pipeline.LOCK_KEY})
@@ -259,6 +261,66 @@ def test_integrations_are_listed_by_product_then_platform(client):
     assert ids(client, product="Okta", platform="Splunk SOAR") == (1, [6])
     assert ids(client, platform="Elastic", category="SIEM") == (3, [3, 2, 1])
     assert ids(client, category="SOAR") == (3, [5, 7, 6])
+
+
+def test_a_source_is_browsed_by_product_then_integration(client):
+    body = client.get("/sources/sentinel/products").json()
+    assert (body["source_id"], body["platform"], body["integrations"]) == (
+        "sentinel",
+        "Microsoft Sentinel",
+        2,
+    )
+    by_name = {p["product"]: p for p in body["products"]}
+    assert set(by_name) == {"Okta", "CrowdStrike Falcon"}
+    assert by_name["CrowdStrike Falcon"] == {
+        "product": "CrowdStrike Falcon",
+        "is_focus": True,
+        "integrations": 1,
+        "deep": 1,
+        "use_cases": 1,
+        "categories": ["SOAR"],
+    }
+    listed = client.get("/integrations", params={"source": "sentinel", "product": "Okta"}).json()
+    assert [r["name"] for r in listed["rows"]] == ["Okta Single Sign-On"]
+    assert client.get("/sources/nosuch/products").status_code == 404
+
+
+def test_graph_links_products_to_the_platforms_they_are_on(client):
+    body = client.get("/graph").json()
+    links = {p["product"]: {x["platform"]: x for x in p["links"]} for p in body["products"]}
+    assert set(links["Okta"]) == {"Elastic", "Microsoft Sentinel", "Splunk SOAR"}
+    assert links["CrowdStrike Falcon"]["Splunk SOAR"] == {
+        "platform": "Splunk SOAR",
+        "integrations": 1,
+        "deep": 1,
+        "capabilities": [{"type": "incident_response", "category": "SOAR", "use_cases": 1}],
+    }
+    platforms = {p["platform"]: p for p in body["platforms"]}
+    assert platforms["Elastic"]["indexed"] and platforms["Elastic"]["schemas"]["ECS"] > 1
+    # Configured but never read: unknown, not empty.
+    assert platforms["Datadog"] == {
+        "platform": "Datadog",
+        "indexed": False,
+        "integrations": 0,
+        "schemas": {},
+    }
+
+
+def test_product_graph_connects_each_integration_with_evidence(client):
+    body = client.get("/graph/products/falcon").json()
+    assert body["product"] == "CrowdStrike Falcon"
+    assert [i["integration_id"] for i in body["integrations"]] == [2, 5, 7]
+    [endpoint] = body["endpoints"]
+    assert (endpoint["integration_id"], endpoint["host"]) == (7, None)
+    assert {(x["integration_id"], x["type"]) for x in body["capabilities"]} == {
+        (2, "alert_ingestion"),
+        (5, "incident_response"),
+        (7, "incident_response"),
+    }
+    assert {(x["integration_id"], x["schema"]) for x in body["schemas"]} >= {(2, "ECS")}
+    facts = [x for k in ("integrations", "endpoints", "capabilities", "schemas") for x in body[k]]
+    assert all(str(x["evidence_id"]) in body["evidence"] for x in facts)
+    assert client.get("/graph/products/nosuch").status_code == 404
 
 
 def test_integrations_are_found_by_name_alias_or_api_path(client):
@@ -430,7 +492,7 @@ def test_integrations_are_chosen_for_a_deep_read_and_shown_with_their_state(
 
 
 def test_a_selected_ingest_needs_a_selection(client, monkeypatch):
-    def fake(source_ids, *, reextract, selected_only, on_start):
+    def fake(source_ids, *, reextract, selected_only, limit, on_start):
         assert selected_only
         on_start("run_selected")
 

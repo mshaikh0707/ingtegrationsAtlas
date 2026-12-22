@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getJson, sourceHref } from "@/api/client";
 import { CATEGORIES, type Category, type CoverageCell, type CoverageResponse, type IntegrationList, type Stats } from "@/api/types";
-import { CategoryBadge, categoryColour, PlatformChip, PlatformDot, platformColour, shortName } from "@/components/platform";
-import { StatCard } from "@/components/stat-card";
+import { CATEGORY_ICON, CategoryBadge, PlatformChip, PlatformDot, platformColour, shortName } from "@/components/platform";
+import { StatCard, StatGrid } from "@/components/stat-card";
 import { productPath } from "@/paths";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -95,7 +95,7 @@ function IntegrationsSheet({ picked, onClose }: { picked: Picked | null; onClose
               ))}
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button asChild variant={rows.data?.total ? "default" : "outline"}>
-                  <Link to={`/?q=${encodeURIComponent(`What does ${picked.product} do on ${picked.platform}, and which version?`)}`}>
+                  <Link to={`/ask?q=${encodeURIComponent(`What does ${picked.product} do on ${picked.platform}, and which version?`)}`}>
                     <MessageSquare />
                     Ask about {picked.product} on {shortName(picked.platform)}
                   </Link>
@@ -180,7 +180,7 @@ export function Coverage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5 p-4 md:p-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <StatGrid>
         <StatCard label="Integrations indexed" value={s ? count(s.integrations) : "…"} icon={Boxes}>
           {s && (
             <div className="flex flex-wrap gap-1">
@@ -218,7 +218,7 @@ export function Coverage() {
             </div>
           )}
         </StatCard>
-      </div>
+      </StatGrid>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
@@ -410,9 +410,14 @@ export function Coverage() {
                           })}
                           <td className="px-3 py-2.5">
                             <div className="flex items-center gap-1">
-                              {cats.map((c) => (
-                                <span key={c} title={c} className="size-2 rounded-full" style={{ background: categoryColour(c) }} />
-                              ))}
+                              {cats.map((c) => {
+                                const Icon = CATEGORY_ICON[c];
+                                return (
+                                  <span key={c} title={c} role="img" aria-label={c} className="text-muted-foreground">
+                                    <Icon className="size-4" />
+                                  </span>
+                                );
+                              })}
                               {!cats.includes("SOAR") && (
                                 <Badge variant="outline" className="ml-1 text-muted-foreground">
                                   no SOAR

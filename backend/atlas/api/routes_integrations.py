@@ -81,6 +81,7 @@ def integrations(
     q: str | None = Query(None, max_length=200, description="Name, product, alias or API path"),
     product: str | None = Query(None, description="Canonical product, as /coverage names it"),
     platform: str | None = None,
+    source: str | None = Query(None, description="Source id, as GET /sources names it"),
     category: Category | None = None,
     limit: int = Query(100, ge=1, le=MAX_ROWS),
     offset: int = Query(0, ge=0),
@@ -96,6 +97,9 @@ def integrations(
     if platform:
         where.append("i.platform = :platform")
         values["platform"] = platform
+    if source:
+        where.append("i.source_id = :source")
+        values["source"] = source
     if category:
         where.append(
             "EXISTS (SELECT 1 FROM v_use_case u WHERE u.integration_id = i.integration_id "

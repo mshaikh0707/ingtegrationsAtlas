@@ -1,13 +1,13 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/archivo/wdth.css";
 @import "@fontsource-variable/geist-mono";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, monospace;
   --font-heading: var(--font-sans);
   --color-background: var(--background);
@@ -52,85 +52,96 @@
   --radius-4xl: calc(var(--radius) + 16px);
 }
 
-/* Palette of the IntegrationAtlas UI mockup (purple primary, teal success). */
+/* Ink on cool paper. Purple marks what can be acted on or is selected; other colours mean a platform. */
 :root {
-  --background: hsl(0 0% 100%);
-  --foreground: hsl(262 28% 13%);
+  --background: hsl(255 24% 97.5%);
+  --foreground: hsl(258 30% 12%);
   --card: hsl(0 0% 100%);
-  --card-foreground: hsl(262 28% 13%);
+  --card-foreground: hsl(258 30% 12%);
   --popover: hsl(0 0% 100%);
-  --popover-foreground: hsl(262 28% 13%);
+  --popover-foreground: hsl(258 30% 12%);
   --primary: hsl(266 84% 57%);
   --primary-foreground: hsl(0 0% 100%);
-  --secondary: hsl(259 76% 96%);
+  --secondary: hsl(257 40% 94%);
   --secondary-foreground: hsl(253 90% 15%);
-  --muted: hsl(252 33% 97%);
-  --muted-foreground: hsl(250 9% 36%);
-  --accent: hsl(259 76% 96%);
+  --muted: hsl(255 22% 95.5%);
+  --muted-foreground: hsl(252 10% 38%);
+  --accent: hsl(257 40% 94%);
   --accent-foreground: hsl(253 90% 15%);
   --destructive: hsl(0 72% 46%);
   --success: hsl(170 100% 26%);
   --warning: hsl(32 95% 38%);
-  --border: hsl(253 20% 90%);
-  --input: hsl(253 18% 85%);
+  --border: hsl(253 16% 88%);
+  --input: hsl(253 15% 80%);
   --ring: hsl(266 84% 57%);
   --chart-1: hsl(266 84% 57%);
   --chart-2: hsl(170 100% 37%);
   --chart-3: hsl(253 90% 15%);
   --chart-4: hsl(40 92% 50%);
   --chart-5: hsl(280 90% 74%);
-  --brand-gradient: linear-gradient(135deg, #8738ed, #00bb9c);
   --radius: 0.5rem;
-  --sidebar: hsl(252 33% 98.5%);
+  --sidebar: hsl(255 24% 97.5%);
   --sidebar-foreground: hsl(262 28% 13%);
   --sidebar-primary: hsl(266 84% 57%);
   --sidebar-primary-foreground: hsl(0 0% 100%);
-  --sidebar-accent: hsl(259 76% 96%);
+  --sidebar-accent: hsl(256 30% 92.5%);
   --sidebar-accent-foreground: hsl(253 90% 15%);
-  --sidebar-border: hsl(253 20% 90%);
+  --sidebar-border: hsl(253 16% 88%);
   --sidebar-ring: hsl(266 84% 57%);
+  /* Platforms: told apart in every pair, also with colour blindness (dataviz validator). */
+  --platform-sentinel: #326fd8;
+  --platform-elastic: #24baaa;
+  --platform-splunk: #6fc834;
+  --platform-splunk-soar: #833164;
+  --platform-datadog: #8b6300;
 }
 
 .dark {
-  --background: hsl(253 70% 6%);
+  --background: hsl(255 34% 7%);
   --foreground: hsl(252 33% 97%);
-  --card: hsl(253 58% 9%);
+  --card: hsl(255 26% 10.5%);
   --card-foreground: hsl(252 33% 97%);
-  --popover: hsl(253 58% 9%);
+  --popover: hsl(255 26% 12%);
   --popover-foreground: hsl(252 33% 97%);
   --primary: hsl(268 90% 70%);
   --primary-foreground: hsl(253 90% 10%);
-  --secondary: hsl(255 42% 17%);
+  --secondary: hsl(256 24% 17%);
   --secondary-foreground: hsl(252 33% 97%);
-  --muted: hsl(255 42% 14%);
-  --muted-foreground: hsl(255 15% 72%);
-  --accent: hsl(255 42% 18%);
+  --muted: hsl(255 22% 14%);
+  --muted-foreground: hsl(253 13% 70%);
+  --accent: hsl(256 26% 18%);
   --accent-foreground: hsl(252 33% 97%);
   --destructive: hsl(0 70% 58%);
   --success: hsl(170 100% 42%);
   --warning: hsl(38 92% 58%);
-  --border: hsl(255 35% 20%);
-  --input: hsl(255 32% 26%);
+  --border: hsl(255 18% 20%);
+  --input: hsl(255 17% 28%);
   --ring: hsl(268 90% 70%);
   --chart-1: hsl(268 90% 70%);
   --chart-2: hsl(170 100% 42%);
   --chart-3: hsl(252 60% 80%);
   --chart-4: hsl(43 90% 58%);
   --chart-5: hsl(280 90% 80%);
-  --sidebar: hsl(253 64% 7.5%);
+  --sidebar: hsl(255 34% 7%);
   --sidebar-foreground: hsl(252 33% 97%);
   --sidebar-primary: hsl(268 90% 70%);
   --sidebar-primary-foreground: hsl(253 90% 10%);
-  --sidebar-accent: hsl(255 42% 18%);
+  --sidebar-accent: hsl(256 26% 17%);
   --sidebar-accent-foreground: hsl(252 33% 97%);
-  --sidebar-border: hsl(255 35% 20%);
+  --sidebar-border: hsl(255 18% 20%);
   --sidebar-ring: hsl(268 90% 70%);
+  /* Platforms: told apart in every pair, also with colour blindness (dataviz validator). */
+  --platform-sentinel: #118ee0;
+  --platform-elastic: #1eb698;
+  --platform-splunk: #297c13;
+  --platform-splunk-soar: #c13a85;
+  --platform-datadog: #c19331;
 }
 
-/* The mockup's brand mark: purple to teal. */
+/* The brand mark: solid, like every other mark here. */
 .brand {
-  background: var(--brand-gradient);
-  color: #fff;
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 
 @layer base {
@@ -139,6 +150,15 @@
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
+  }
+  /* One family, Archivo: headings run a little wide, labels on the map condensed. */
+  h1,
+  h2,
+  h3,
+  [data-slot="card-title"] {
+    font-stretch: 108%;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
   }
 }
 
@@ -219,4 +239,53 @@
 }
 .answer tr:last-child td {
   border-bottom: 0;
+}
+
+/* --- The map ---------------------------------------------------------------------------- */
+
+.map-label {
+  font-stretch: 86%;
+}
+.map-paper {
+  background-color: var(--background);
+  background-image: radial-gradient(color-mix(in srgb, var(--foreground) 11%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke-width: 1.5;
+}
+.react-flow__node {
+  transition: opacity 160ms;
+}
+.react-flow__node:focus-visible {
+  outline: none;
+}
+.react-flow__node:focus-visible > div {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+}
+.react-flow__attribution {
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.react-flow__attribution a {
+  color: inherit;
+}
+.flow-in {
+  stroke-dasharray: 5 5;
+  animation: map-flow 700ms linear infinite;
+}
+.flow-out {
+  stroke-dasharray: 5 5;
+  animation: map-flow 700ms linear infinite reverse;
+}
+@keyframes map-flow {
+  to {
+    stroke-dashoffset: -10;
+  }
 }

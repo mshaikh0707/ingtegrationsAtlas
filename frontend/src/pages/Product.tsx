@@ -18,13 +18,15 @@ import {
   Timer,
   Trophy,
   TriangleAlert,
+  Waypoints,
 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { getJson } from "@/api/client";
 import type { Category, Evidence, ProductDetail } from "@/api/types";
 import { fromEvidence, useOpenSource } from "@/components/evidence";
-import { CategoryBadge, categoryColour, PlatformChip, PlatformDot, shortName } from "@/components/platform";
+import { CATEGORY_ICON, CategoryBadge, PlatformChip, PlatformDot, platformColour, shortName } from "@/components/platform";
+import { StatCard, StatGrid } from "@/components/stat-card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,6 +35,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { plural } from "@/format";
+import { type ProductFrom, productMapPath } from "@/paths";
 
 type UseCase = ProductDetail["use_cases"][number];
 type Row = { key: string; label: string; type: string; category: Category | null; on: Map<string, UseCase[]> };
@@ -58,14 +61,10 @@ function rowsOf(d: ProductDetail): Row[] {
   return [...rows.values()].sort((a, b) => b.on.size - a.on.size || a.label.localeCompare(b.label));
 }
 
-function Stat({ label, value, note }: { label: string; value: string | number; note?: string }) {
-  return (
-    <Card className="gap-1 px-4 sm:px-5">
-      <div className="text-sm text-muted-foreground">{label}</div>
-      <div className="text-xl font-semibold tabular-nums sm:text-2xl">{value}</div>
-      {note && <div className="text-xs text-muted-foreground">{note}</div>}
-    </Card>
-  );
+/** A use case's category as a small icon: the ring around it has the platform's colour. */
+function CategoryMark({ category }: { category: Category | null }) {
+  const Icon = category ? CATEGORY_ICON[category] : CircleHelp;
+  return <Icon className="size-2.5" aria-hidden="true" />;
 }
 
 function Empty({ icon: Icon, title, children }: { icon: typeof History; title: string; children: React.ReactNode }) {
@@ -737,7 +736,7 @@ function Timeline({ d }: { d: ProductDetail }) {
           <CardTitle>When {d.product} use cases arrived on each platform</CardTitle>
           <CardDescription>
             {plural(all.length, "dated use case")} across {plural(platforms.length, "platform")}
-            {undated ? `, ${undated} without a date` : ""}. Select a dot to see where its date comes from.
+            {undated ? `, ${undated} without a date` : ""}. Select a mark to see where its date comes from.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -759,12 +758,14 @@ function Timeline({ d }: { d: ProductDetail }) {
                         onClick={() => ev && open(fromEvidence(ev))}
                         title={`${u.name}, ${u.version_added ? `v${u.version_added}, ` : ""}${u.date_added}`}
                         aria-label={`${u.name}, added ${u.date_added}. Open the source`}
-                        className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card transition-transform hover:scale-150 focus-visible:scale-150 focus-visible:outline-none"
+                        className="absolute top-1/2 flex size-5 items-center justify-center rounded-full border-2 bg-card -translate-x-1/2 -translate-y-1/2 transition-transform hover:z-10 hover:scale-125 focus-visible:z-10 focus-visible:scale-125 focus-visible:outline-none"
                         style={{
                           left: `${at(u.date_added!)}%`,
-                          background: u.category ? categoryColour(u.category) : "var(--muted-foreground)",
+                          borderColor: platformColour(p),
                         }}
-                      />
+                      >
+                        <CategoryMark category={u.category} />
+                      </button>
                     );
                   })}
               </div>
@@ -801,9 +802,11 @@ function Timeline({ d }: { d: ProductDetail }) {
             {dated.map((u) => (
               <li key={u.use_case_id} className="relative pb-5 last:pb-0">
                 <span
-                  className="absolute top-1.5 -left-[31px] size-2.5 rounded-full ring-4 ring-card"
-                  style={{ background: u.category ? categoryColour(u.category) : "var(--muted-foreground)" }}
-                />
+                  className="absolute top-0.5 -left-[35px] flex size-5 items-center justify-center rounded-full border-2 bg-card ring-4 ring-card"
+                  style={{ borderColor: platformColour(u.platform) }}
+                >
+                  <CategoryMark category={u.category} />
+                </span>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{u.name}</span>
                   <PlatformChip platform={u.platform} short />
@@ -1026,11 +1029,14 @@ export function Product() {
   const d = q.data;
   const rows = useMemo(() => (d ? rowsOf(d) : []), [d]);
 
+  // Opened from a source's product list, it goes back there.
+  const { state } = useLocation() as { state: { from?: ProductFrom } | null };
+  const from = state?.from ?? { to: "/coverage", label: "Coverage" };
   const back = (
     <Button variant="outline" size="sm" asChild>
-      <Link to="/coverage">
+      <Link to={from.to}>
         <ArrowLeft />
-        Coverage
+        {from.label}
       </Link>
     </Button>
   );
@@ -1077,8 +1083,16 @@ export function Product() {
           {d.aliases.length > 0 && <p className="mt-1 text-sm text-muted-foreground">Also indexed as {d.aliases.join(", ")}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
+          {d.integrations.length > 0 && (
+            <Button size="sm" asChild>
+              <Link to={productMapPath(d.product)}>
+                <Waypoints />
+                Open architecture
+              </Link>
+            </Button>
+          )}
           <Button variant="outline" size="sm" asChild>
-            <Link to={`/?q=${encodeURIComponent(`Which use cases does ${d.product} have on each platform?`)}`}>
+            <Link to={`/ask?q=${encodeURIComponent(`Which use cases does ${d.product} have on each platform?`)}`}>
               <MessageSquare />
               Ask about it
             </Link>
@@ -1092,11 +1106,15 @@ export function Product() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4">
-        <Stat label="Integrations" value={d.integrations.length} note={`On ${plural(on.length, "platform")} of ${d.platforms.length}`} />
-        <Stat label="Use cases" value={d.use_cases.length} note={plural(types, "use-case type")} />
-        <Stat label="P1 use cases" value={d.priorities.length ? p1 : "Not scored"} />
-        <Stat
+      <StatGrid className="lg:grid-cols-5 max-lg:[&>:last-child]:col-span-2">
+        <StatCard
+          label="Integrations"
+          value={d.integrations.length}
+          note={`On ${plural(on.length, "platform")} of ${d.platforms.length}`}
+        />
+        <StatCard label="Use cases" value={d.use_cases.length} note={plural(types, "use-case type")} />
+        <StatCard label="P1 use cases" value={d.priorities.length ? p1 : "Not scored"} />
+        <StatCard
           label="Not built on"
           value={missing.length}
           note={[
@@ -1106,14 +1124,14 @@ export function Product() {
             .filter(Boolean)
             .join(". ")}
         />
-        <Stat
+        <StatCard
           label="On free trial"
           value={needs.length ? `${trial} of ${needs.length}` : "Not known"}
           note={needs.length ? "Use cases a free or trial edition runs" : "No licence pages read yet"}
         />
-      </div>
+      </StatGrid>
 
-      <Tabs value={tab} onValueChange={(v) => setParams(v === "overview" ? {} : { tab: v }, { replace: true })}>
+      <Tabs value={tab} onValueChange={(v) => setParams(v === "overview" ? {} : { tab: v }, { replace: true, state })}>
         <TabsList>
           {TABS.map((t) => (
             <TabsTrigger key={t.value} value={t.value}>

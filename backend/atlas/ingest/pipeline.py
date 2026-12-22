@@ -14,14 +14,14 @@ from sqlalchemy import Connection, text
 
 from atlas import trace
 from atlas.config.loader import Config, get_config, profile_hash
-from atlas.config.models import SourceProfile
+from atlas.config.models import ProductsConfig, SourceProfile
 from atlas.derive import priority
 from atlas.ingest import chronology, heuristics, licence_rules, licensing, rules, writer
 from atlas.ingest.discover import Unit, discover
 from atlas.ingest.extract import deep_extract
 from atlas.ingest.fetch import FetchedSource, fetch
 from atlas.ingest.fingerprint import fingerprint
-from atlas.ingest.normalise.products import relink
+from atlas.ingest.normalise.products import joined, norm_name, relink
 from atlas.ingest.prompts import PROMPT_VERSION
 from atlas.ingest.readers import read
 from atlas.ingest.records import IntegrationRecord, Scalar
@@ -173,6 +173,29 @@ def _unfetched_units(source_id: str, fetched: FetchedSource) -> set[str]:
     return out
 
 
+def _first(c: Connection, products: ProductsConfig, units: list[Unit], limit: int) -> list[Unit]:
+    """The units a limited ingest reads: those indexed already, so a run with the same limit adds
+    nothing, then those chosen for a deep read, the focus products, and the rest by folder."""
+
+    def key(raw: str) -> str:
+        return joined(norm_name(raw, products.strip_words))
+
+    source = {"s": units[0].source_id if units else ""}
+    stored = text("SELECT unit_key FROM integration WHERE source_id = :s AND status <> 'removed'")
+    indexed = set(c.execute(stored, source).scalars())
+    chosen = set(
+        c.execute(
+            text("SELECT unit_key FROM deep_selection WHERE source_id = :s"), source
+        ).scalars()
+    )
+    focus = {key(n) for p in products.focus for n in (p.name, *p.aliases)}
+
+    def rank(u: Unit) -> tuple[bool, bool, bool]:
+        return u.unit_key not in indexed, u.unit_key not in chosen, key(u.name_guess) not in focus
+
+    return sorted(units, key=rank)[:limit]
+
+
 def _ingest_source(
     run: trace.Run,
     cfg: Config,
@@ -184,11 +207,14 @@ def _ingest_source(
 ) -> Counter[str]:
     counts: Counter[str] = Counter()
     units = discover(profile, fetched)
-    todo = units[:limit] if limit else units
+    todo = units
     if only is not None:
         todo = [u for u in units if u.unit_key in only]
         if missing := len(only - {u.unit_key for u in todo}):
             counts["not_found"] = missing
+    elif limit:
+        with writer_engine().connect() as c:
+            todo = _first(c, cfg.products, units, limit)
     phash = profile_hash(profile)
     known: dict[str, str] = {}
     with writer_engine().begin() as c:
@@ -305,6 +331,8 @@ def ingest(
     `selected_only` reads just the integrations in deep_selection, nothing else.
     `units` reads just these `SOURCE:KEY` integrations, nothing else; with `deep` they are
     first added to deep_selection, so they are also read in depth.
+    `limit` reads at most that many integrations of each source (see `_first`); the others are
+    left as they are.
     `offline` reads the clones and files fetched before, with no network; documentation
     pages are then left as they are.
     `on_start` gets the run id as soon as the run exists.

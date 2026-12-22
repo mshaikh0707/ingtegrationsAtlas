@@ -6,6 +6,9 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
 ROOT = Path(__file__).parents[1]
+# Sessions running at the same time each need a database of their own.
+TEST_DB = os.environ.get("ATLAS_TEST_DB", "atlas_test")
+assert TEST_DB.isidentifier() and TEST_DB.startswith("atlas_test")
 os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")  # no network at import
 
 from atlas.settings import get_settings  # noqa: E402
@@ -15,8 +18,8 @@ from atlas.store import db  # noqa: E402
 @pytest.fixture(scope="session")
 def test_urls() -> tuple[str, str]:
     s = get_settings()
-    writer = make_url(s.database_url).set(database="atlas_test")
-    agent = make_url(s.agent_database_url).set(database="atlas_test")
+    writer = make_url(s.database_url).set(database=TEST_DB)
+    agent = make_url(s.agent_database_url).set(database=TEST_DB)
     return writer.render_as_string(False), agent.render_as_string(False)
 
 
@@ -26,8 +29,8 @@ def alembic_config(test_urls):
 
     admin = create_engine(get_settings().database_url, isolation_level="AUTOCOMMIT")
     with admin.connect() as c:
-        c.execute(text("DROP DATABASE IF EXISTS atlas_test WITH (FORCE)"))
-        c.execute(text("CREATE DATABASE atlas_test"))
+        c.execute(text(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)"))
+        c.execute(text(f"CREATE DATABASE {TEST_DB}"))
     admin.dispose()
     cfg = Config(str(ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(ROOT / "migrations"))

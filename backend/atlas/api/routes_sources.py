@@ -1,11 +1,12 @@
-"""Configured sources: GET /sources, and POST /sources/check, which validates a new profile."""
+"""Configured sources: GET /sources, GET /sources/{id}/products, and POST /sources/check,
+which validates a new profile."""
 
 import re
 from pathlib import Path
 from typing import Any
 
 import yaml
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from sqlalchemy import text
 
 from atlas.api.routes_runs import SUMMARY
@@ -13,6 +14,8 @@ from atlas.api.schemas import (
     ProfileCheck,
     ProfileCheckRequest,
     RunSummary,
+    SourceProduct,
+    SourceProducts,
     SourceRow,
     SourceRun,
     SourcesResponse,
@@ -21,7 +24,7 @@ from atlas.config.loader import ConfigError, _validate, check_profile, get_confi
 from atlas.config.models import SourceProfile
 from atlas.ingest.fetch.archive import SUFFIXES
 from atlas.settings import get_settings
-from atlas.store.db import writer_engine
+from atlas.store.db import agent_engine, writer_engine
 
 router = APIRouter()
 
@@ -139,6 +142,44 @@ def sources() -> SourcesResponse:
         )
     return SourcesResponse(
         sources=rows, running=RunSummary(**running._mapping) if running else None
+    )
+
+
+SOURCE_PRODUCTS = """
+WITH i AS (
+  SELECT integration_id, layer, unnest(products) AS product
+  FROM v_integration WHERE source_id = :source
+)
+SELECT i.product,
+       coalesce((SELECT bool_or(a.is_focus) FROM v_alias a WHERE a.product = i.product), false)
+         AS is_focus,
+       count(DISTINCT i.integration_id) AS integrations,
+       count(DISTINCT i.integration_id) FILTER (WHERE i.layer = 'deep') AS deep,
+       count(DISTINCT u.use_case_id) AS use_cases,
+       coalesce(array_agg(DISTINCT u.category) FILTER (WHERE u.category IS NOT NULL), '{}')
+         AS categories
+FROM i
+LEFT JOIN v_use_case u ON u.integration_id = i.integration_id AND u.product = i.product
+GROUP BY i.product
+"""
+
+
+@router.get("/sources/{source_id}/products")
+def source_products(source_id: str) -> SourceProducts:
+    """The products a source's integrations are for, with counts, to browse it by product."""
+    profile = get_config().profiles.get(source_id)
+    if profile is None:
+        raise HTTPException(404, f"No source named {source_id}. See GET /sources for the ids.")
+    with agent_engine().connect() as c:
+        total = c.execute(
+            text("SELECT count(*) FROM v_integration WHERE source_id = :source"),
+            {"source": source_id},
+        ).scalar_one()
+        rows = c.execute(text(SOURCE_PRODUCTS), {"source": source_id}).all()
+    products = [SourceProduct(**r._mapping) for r in rows]
+    products.sort(key=lambda p: (not p.is_focus, -p.integrations, p.product.lower()))
+    return SourceProducts(
+        source_id=source_id, platform=profile.platform, integrations=total, products=products
     )
 
 

@@ -102,7 +102,7 @@ Later runs only read new or changed integrations again.
 Useful options:
 
 ```bash
-uv run atlas ingest --source elastic --limit 20   # one source, first 20 integrations: a quick test
+uv run atlas ingest --source elastic --limit 20   # one source, up to 20 integrations: a quick test
 uv run atlas ingest --selected                    # only the integrations chosen on the Deep parse page
 uv run atlas ingest --unit elastic:packages/okta  # only this integration (see below)
 uv run atlas ingest --offline                     # read what was fetched before, no network
@@ -114,7 +114,7 @@ uv run atlas derive                               # recompute licences and prior
 
 A full ingest downloads several GB. On a fresh setup you can start small in three ways.
 
-**A few per source.** `--limit N` reads the first N integrations of each source, in folder order. Single-repository sources still download the repository's index and the files the profile needs; only N are read and stored.
+**A few per source.** `--limit N` reads at most N integrations of each source: those already indexed, then your Deep parse choices, then focus products, then the rest in folder order. Nothing is removed. The "Run ingest" dialog on the Sources page asks for the same number (20 to start with). Single-repository sources still download the repository's index and the files the profile needs; only N are read and stored.
 
 ```bash
 uv run atlas ingest --source elastic --limit 10
@@ -170,7 +170,7 @@ make serve     # API on http://localhost:8010   (= uv run atlas serve)
 make web       # web app on http://localhost:5173 (= npm run dev --prefix frontend)
 ```
 
-Open http://localhost:5173. The web app calls the API at `http://localhost:8010`; set `VITE_API_URL` to change that.
+Open http://localhost:5173: it starts on the map of products and platforms, and the chat is under Ask. The web app calls the API at `http://localhost:8010`; set `VITE_API_URL` to change that.
 
 From the command line:
 
@@ -197,7 +197,7 @@ make test-all       # also the tests marked network and llm (they need access an
 cd frontend && npx tsc -b   # type-check the web app
 ```
 
-The tests use their own database, `atlas_test`, on the same server. Run one test session at a time.
+The tests use their own database, `atlas_test`, on the same server. Run one test session at a time, or give each its own database: `ATLAS_TEST_DB=atlas_test_b uv run pytest tests/api`. Start them about 25 seconds apart, because both create the shared read-only role.
 
 ## Start fresh
 

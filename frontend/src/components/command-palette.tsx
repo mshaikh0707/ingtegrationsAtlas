@@ -1,14 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { Boxes, CornerDownLeft, MessageSquare, Search, Sparkles, type LucideIcon } from "lucide-react";
+import { Boxes, CornerDownLeft, MessageSquare, Waypoints, Search, Sparkles, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getJson } from "@/api/client";
-import type { IntegrationList } from "@/api/types";
+import type { Graph, IntegrationList } from "@/api/types";
 import { GROUPS } from "@/components/app-sidebar";
 import { shortName } from "@/components/platform";
 import { Button } from "@/components/ui/button";
+import { listed } from "@/format";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { EXAMPLES } from "@/pages/Chat";
+import { productMapPath } from "@/paths";
 
 type Item = { group: string; label: string; detail?: string; icon: LucideIcon; to: string };
 
@@ -48,28 +50,55 @@ export function CommandPalette() {
     enabled: open && term.length >= 2,
   });
 
+  const graph = useQuery({ queryKey: ["graph"], queryFn: () => getJson<Graph>("/graph"), enabled: open });
+
   const items = useMemo<Item[]>(() => {
     const t = q.trim().toLowerCase();
     const match = (s: string) => !t || s.toLowerCase().includes(t);
     const pages = GROUPS.flatMap((g) => g.places)
       .filter((p) => match(`${p.label} ${p.about}`))
       .map((p) => ({ group: "Pages", label: p.label, detail: p.about, icon: p.icon, to: p.to }));
+    const starts = (name: string) => Number(name.toLowerCase().startsWith(t));
+    const products =
+      t.length >= 2
+        ? (graph.data?.products ?? [])
+            .filter((p) => match(p.product))
+            .sort((a, b) => starts(b.product) - starts(a.product) || b.links.length - a.links.length)
+            .slice(0, 5)
+            .map((p) => ({
+              group: "Products on the map",
+              label: p.product,
+              detail: `On ${listed(p.links.map((l) => shortName(l.platform)))}`,
+              icon: Waypoints,
+              to: productMapPath(p.product),
+            }))
+        : [];
     const ints =
       t.length >= 2
         ? (found.data?.rows ?? []).map((r) => ({
             group: "Integrations",
             label: r.name,
-            detail: `${shortName(r.platform)}${r.products.length ? ` · ${r.products.join(", ")}` : ""}`,
+            detail: `${shortName(r.platform)}${r.products.length ? ` for ${r.products.join(", ")}` : ""}`,
             icon: Boxes,
             to: `/integrations?open=${r.integration_id}`,
           }))
         : [];
     const questions = EXAMPLES.filter(match)
       .slice(0, t ? 4 : 3)
-      .map((x) => ({ group: "Questions", label: x, icon: MessageSquare, to: `/?q=${encodeURIComponent(x)}` }));
-    const ask = t ? [{ group: "Ask", label: `Ask “${q.trim()}”`, detail: "Get a cited answer", icon: Sparkles, to: `/?q=${encodeURIComponent(q.trim())}` }] : [];
-    return [...pages, ...ints, ...questions, ...ask];
-  }, [q, found.data]);
+      .map((x) => ({ group: "Questions", label: x, icon: MessageSquare, to: `/ask?q=${encodeURIComponent(x)}` }));
+    const ask = t
+      ? [
+          {
+            group: "Ask",
+            label: `Ask “${q.trim()}”`,
+            detail: "Get a cited answer",
+            icon: Sparkles,
+            to: `/ask?q=${encodeURIComponent(q.trim())}`,
+          },
+        ]
+      : [];
+    return [...pages, ...products, ...ints, ...questions, ...ask];
+  }, [q, found.data, graph.data]);
 
   useEffect(() => setAt(0), [q]);
   useEffect(() => {
@@ -86,7 +115,12 @@ export function CommandPalette() {
   let lastGroup = "";
   return (
     <>
-      <Button variant="outline" className="hidden h-9 w-64 justify-start gap-2 bg-muted/50 text-muted-foreground md:inline-flex" onClick={() => setOpen(true)} aria-label="Search (Ctrl+K)">
+      <Button
+        variant="outline"
+        className="hidden h-9 w-64 justify-start gap-2 bg-muted/50 text-muted-foreground md:inline-flex"
+        onClick={() => setOpen(true)}
+        aria-label="Search (Ctrl+K)"
+      >
         <Search />
         <span className="flex-1 text-left font-normal">Search or jump to…</span>
         <kbd className="rounded border bg-background px-1.5 font-mono text-[11px]">Ctrl K</kbd>
@@ -95,7 +129,10 @@ export function CommandPalette() {
         <Search />
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent showCloseButton={false} className="top-[8vh] flex max-h-[80vh] translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+        <DialogContent
+          showCloseButton={false}
+          className="top-[8vh] flex max-h-[80vh] translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-xl"
+        >
           <DialogTitle className="sr-only">Search</DialogTitle>
           <DialogDescription className="sr-only">Pages, integrations and questions</DialogDescription>
           <div className="flex items-center gap-2 border-b px-3">
@@ -119,14 +156,17 @@ export function CommandPalette() {
               aria-controls="palette-list"
               aria-activedescendant={items[at] ? `palette-${at}` : undefined}
               className="h-12 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
-              placeholder="Search pages and integrations, or ask a question"
+              placeholder="Search pages, products and integrations, or ask a question"
             />
             <kbd className="hidden rounded border px-1.5 font-mono text-[11px] text-muted-foreground sm:inline">Esc</kbd>
           </div>
           <div id="palette-list" ref={list} role="listbox" className="overflow-y-auto p-2">
             {items.length === 0 && <div className="px-3 py-8 text-center text-sm text-muted-foreground">No matches</div>}
             {items.map((item, i) => {
-              const head = item.group !== lastGroup ? <div className="px-3 pt-3 pb-1 text-xs font-medium text-muted-foreground">{item.group}</div> : null;
+              const head =
+                item.group !== lastGroup ? (
+                  <div className="px-3 pt-3 pb-1 text-xs font-medium text-muted-foreground">{item.group}</div>
+                ) : null;
               lastGroup = item.group;
               const Icon = item.icon;
               return (
