@@ -3,7 +3,7 @@
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Category = Literal["SIEM", "SOAR", "Observability"]
 
@@ -92,3 +92,46 @@ class LicensingArgs(Args):
     product: str = Field(description="Product, any spelling")
     use_case_type: str | None = Field(None, description="Only this use-case type")
     action: str | None = Field(None, description="Only this response action")
+
+
+class ChronologyArgs(Args):
+    """When use cases were added: per platform with date, version and how the date is known,
+    oldest first. The note has the earliest known date on each platform."""
+
+    product: str | None = Field(None, description="Product, any spelling")
+    platform: str | None = Field(None, description="Only this platform; leave out to compare")
+    use_case_type: str | None = Field(None, description="A use-case type from the list")
+    action: str | None = Field(None, description="A response action from the list")
+    newest_first: bool = Field(False, description="true for the latest additions")
+
+
+class SqlArgs(Args):
+    """Run one read-only SELECT over the views, for a question no other tool answers. Select
+    evidence_id, or min(evidence_id) AS evidence_id when grouping, so rows can be cited."""
+
+    query: str = Field(description="One PostgreSQL SELECT using only the listed views")
+
+
+class ReadSourceArgs(Args):
+    """Read the source lines behind a fact, with the lines around them. Give evidence_id, or
+    source_id and path for other lines of a file that evidence comes from."""
+
+    evidence_id: int | None = Field(None, description="From any row, such as 123 for E123")
+    source_id: str | None = Field(None, description="From an earlier read_source row")
+    path: str | None = Field(None, description="From an earlier read_source row")
+    line_start: int | None = Field(None, ge=1, description="First line, from 1")
+    line_end: int | None = Field(None, ge=1, description="Last line")
+
+    @field_validator("evidence_id", mode="before")
+    @classmethod
+    def _as_id(cls, value: Any) -> Any:
+        """The model sees ids as "E123"."""
+        return re.sub(r"^\[?E(\d+)\]?$", r"\1", value.strip()) if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def _one_way(self) -> "ReadSourceArgs":
+        if self.evidence_id is None and not (self.source_id and self.path):
+            raise ValueError("give evidence_id, or both source_id and path")
+        if self.line_start and self.line_end and self.line_end < self.line_start:
+            raise ValueError("line_end is before line_start")
+        return self

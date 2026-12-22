@@ -152,3 +152,11 @@ def test_cut_lists_and_unindexed_data_are_stated(backing):
         "Nothing indexed yet. [Q4]",
     ]
     assert caveats("a [E10]", backing) == []
+
+
+def test_dates_come_with_their_limit():
+    dates = ToolResult(tool="chronology", rows=[row("A", "Elastic", 7)], total=1, query_id="Q1")
+    backing = Backing(question="q", results=[dates])
+    [caveat] = caveats("by 2021-05-01 [E7]", backing)
+    assert caveat.startswith("Dates are the latest") and caveat.endswith("[Q1]")
+    assert caveats("unrelated [E8]", backing) == []

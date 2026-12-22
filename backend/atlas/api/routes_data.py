@@ -1,6 +1,5 @@
 """What is indexed: GET /coverage, /stats and /files/... (the stored source files)."""
 
-import re
 from typing import get_args
 
 from fastapi import APIRouter, HTTPException, Query
@@ -12,14 +11,11 @@ from atlas.agent.tools import index_size
 from atlas.api.routes_runs import last_run
 from atlas.api.schemas import CoverageCell, CoverageResponse, StatsResponse
 from atlas.config.loader import get_config
-from atlas.ingest.fetch.base import files_dir
+from atlas.ingest.fetch.base import stored_file as find_stored_file
 from atlas.settings import get_settings
 from atlas.store.db import agent_engine
 
 router = APIRouter()
-
-# Parent folders, Windows separators and drive letters, absolute paths, NUL.
-UNSAFE_PATH = re.compile(r"(^|/)\.\.(/|$)|\\|:|^/|\x00")
 
 
 def platforms() -> list[str]:
@@ -115,11 +111,11 @@ def stored_file(
     """A stored source file, or some of its lines, as plain text."""
     if source_id not in get_config().profiles:
         raise HTTPException(404, f"No source is named '{source_id}'.")
-    if not path or UNSAFE_PATH.search(path):
-        raise HTTPException(400, "That path is not allowed.")
-    base = files_dir(source_id, get_settings().data_dir).resolve()
-    target = (base / path).resolve()
-    if not target.is_relative_to(base) or not target.is_file():
+    try:
+        target = find_stored_file(source_id, path, get_settings().data_dir)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    if target is None:
         raise HTTPException(404, "No such file.")
     content = target.read_bytes().decode("utf-8-sig", "replace")
     if start or end:

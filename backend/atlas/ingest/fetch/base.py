@@ -1,6 +1,7 @@
 """Common types for fetchers."""
 
 import os
+import re
 import shutil
 import stat
 from pathlib import Path
@@ -50,6 +51,20 @@ def long_path(path: Path) -> Path:
 
 def files_dir(profile_id: str, data_dir: Path) -> Path:
     return long_path(data_dir) / "files" / profile_id
+
+
+# Parent folders, Windows separators and drive letters, absolute paths, NUL.
+UNSAFE_PATH = re.compile(r"(^|/)\.\.(/|$)|\\|:|^/|\x00")
+
+
+def stored_file(source_id: str, path: str, data_dir: Path) -> Path | None:
+    """A file kept from the last fetch, or None. Raises ValueError for a path that could leave the
+    source's folder. `source_id` must be a configured source."""
+    if not path or UNSAFE_PATH.search(path):
+        raise ValueError("That path is not allowed.")
+    base = files_dir(source_id, data_dir).resolve()
+    target = (base / path).resolve()
+    return target if target.is_relative_to(base) and target.is_file() else None
 
 
 def wanted(profile: SourceProfile, path: str) -> bool:

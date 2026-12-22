@@ -51,7 +51,9 @@ class Backing(BaseModel):
     texts: list[str] = []  # the results exactly as the model saw them
 
     def markers(self) -> set[str]:
-        seen = {m for t in self.texts for m in re.findall(r'"(E\d+)"', t)}
+        # Only from the lists of ids: a value in a row could look like one.
+        lists = [x for t in self.texts for x in re.findall(r'"evidence_ids":\[([^\]]*)\]', t)]
+        seen = {m for x in lists for m in re.findall(r'"(E\d+)"', x)}
         return seen | {r.query_id for r in self.results if r.query_id and not r.error}
 
     def fields(self) -> set[str]:
@@ -130,6 +132,11 @@ def caveats(answer: str, backing: Backing) -> list[str]:
             missing = [s for s in re.split(r"(?<=\.)\s+", r.note) if s not in answer]
             if missing:
                 out.append(f"{' '.join(missing)} [{r.query_id}]")
+        elif r.tool == "chronology" and used and r.rows:
+            out.append(
+                "Dates are the latest a use case can have been added, so the real order may "
+                f"differ. [{r.query_id}]"
+            )
         if r.tool != "get_integration":
             continue
         for kind, n in r.counts.items():

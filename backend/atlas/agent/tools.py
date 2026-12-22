@@ -5,30 +5,40 @@ import logging
 import re
 import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from datetime import date
+from decimal import Decimal
 from itertools import zip_longest
 from typing import Any, get_args
 
+import psycopg
 from pydantic import BaseModel, ValidationError
 from rapidfuzz import fuzz, process
 from sqlalchemy import Connection, text
+from sqlalchemy.exc import DBAPIError
 
 from atlas import trace
 from atlas.agent.args import (
     Args,
     Category,
+    ChronologyArgs,
     CompareMappingsArgs,
     CoverageArgs,
     FindIntegrationsArgs,
     GetIntegrationArgs,
     LicensingArgs,
     PrioritiesArgs,
+    ReadSourceArgs,
     ResolveArgs,
+    SqlArgs,
 )
+from atlas.agent.sql import QueryRefused, is_evidence
+from atlas.agent.sql import check as check_query
 from atlas.config.loader import Config, get_config
+from atlas.ingest.fetch.base import stored_file
 from atlas.ingest.normalise.products import joined, norm_name, squeeze
 from atlas.ingest.normalise.taxonomy import find_action, words
+from atlas.settings import get_settings
 from atlas.store.db import agent_engine
 
 log = logging.getLogger(__name__)
@@ -38,6 +48,13 @@ PER_KIND = 10  # rows of each kind in get_integration
 EXAMPLES = 3
 FIELDS = 12  # compared side by side when no field is named
 PER_FIELD = 3  # targets listed for one field on one platform when no field is named
+SQL_ROWS = 200
+SQL_LIST = 30  # items of an array shown in one cell
+CELL = 500  # characters of one cell
+PER_ROW = 8  # evidence ids of one sql row
+AROUND = 5  # lines shown before and after the evidence
+SOURCE_LINES = 60  # of a file at a time
+LINE = 300  # characters of one line
 MAX_HOPS = 4  # mappings followed from a raw field to its last name
 # actor.id, src_ip; not "e.g."
 FIELD_NAME = re.compile(r"(?<![\w./@])[A-Za-z]\w+(?:[._][A-Za-z]\w*)+(?![\w/])")
@@ -193,10 +210,45 @@ class Names:
         note = f"Separate products, not included: {', '.join(similar)}." if similar else None
         return name, note
 
+    def fits(self, raw: str) -> dict[str, str]:
+        """The arguments a value is a valid name for, with that name."""
+        kinds = {
+            "platform": self.platform(raw),
+            "use_case_type": self.use_case_type(raw),
+            "action": self.action(raw),
+            "product": self.product(raw)[0],
+        }
+        return {kind: name for kind, name in kinds.items() if name}
+
+    def placed(self, given: dict, allowed: Collection[str]) -> tuple[dict, str | None]:
+        """The arguments with misplaced names moved, and a note saying which.
+
+        Small models give a product as `platform`, or an action as `use_case_type`. A value moves
+        only if it is wrong where it is, fits one other argument, and that one is free or wrong.
+        """
+        slots = ("platform", "use_case_type", "action")
+        fits = {k: self.fits(given[k]) for k in slots if isinstance(given.get(k), str)}
+        out, notes = dict(given), []
+        for slot, found in fits.items():
+            others = [k for k in found if k in allowed]
+            if slot in found or len(others) != 1:
+                continue
+            new = others[0]
+            if new in out and (new not in fits or new in fits[new]):
+                continue
+            if new in out:
+                notes.append(f"Ignored {new} '{out[new]}', which is not one.")
+            if out.get(slot) == given[slot]:
+                del out[slot]
+            out[new] = found[new]
+            notes.append(f"Read {slot} '{given[slot]}' as {new} '{found[new]}'.")
+        return out, " ".join(notes) or None
+
     def need_platform(self, raw: str) -> str:
         if name := self.platform(raw):
             return name
-        raise ToolError(f"'{raw}' is not a platform. Platforms: {', '.join(self.platforms)}.")
+        known = ", ".join(self.platforms)
+        raise ToolError(f"'{raw}' is not a platform. Platforms: {known}.")
 
     def need_type(self, raw: str) -> str:
         if name := self.use_case_type(raw):
@@ -855,6 +907,226 @@ def licensing(c: Connection, names: Names, args: LicensingArgs, limit: int) -> T
     return _result(rows, limit, counts=counts, note=" ".join(n for n in notes if n))
 
 
+DATE_SOURCES = {
+    "changelog": "the oldest changelog entry that names it",
+    "git": "when its file first appeared in the repository",
+    "package": "the date of the package",
+    "inferred": "not known itself, the integration's oldest release is used",
+}
+
+
+def chronology(c: Connection, names: Names, args: ChronologyArgs, limit: int) -> ToolResult:
+    where, values, notes = ["true"], {}, []
+    if args.product:
+        values["product"], note = names.need_product(args.product)
+        where.append("product = :product")
+        notes.append(note)
+    if args.platform:
+        values["platform"] = names.need_platform(args.platform)
+        where.append("platform = :platform")
+    if args.use_case_type:
+        values["type"] = names.need_type(args.use_case_type)
+        where.append("type = :type")
+    if args.action:
+        values["action"] = names.need_action(args.action)
+        where.append("action = :action")
+    # The view has a row per linked product; an integration for two products is one row here.
+    found = c.execute(
+        text(
+            "SELECT array_agg(DISTINCT product) FILTER (WHERE product IS NOT NULL) AS products, "
+            "platform, integration, name, type, action, version_added, date_added, date_source, "
+            "date_evidence_id, evidence_id FROM v_chronology "
+            f"WHERE {' AND '.join(where)} "
+            "GROUP BY platform, integration, raw_name, name, type, action, version_added, "
+            "date_added, date_source, date_evidence_id, evidence_id "
+            f"ORDER BY date_added {'DESC' if args.newest_first else 'ASC'} NULLS LAST, "
+            "platform, integration, name"
+        ),
+        values,
+    ).all()
+    rows = []
+    for r in found:
+        products = r.products or []
+        row = {
+            "product": products[0] if len(products) == 1 else None,
+            "products": products if len(products) > 1 else None,
+            "platform": r.platform,
+            "integration": r.integration,
+            "name": r.name,
+            "type": r.type,
+            "action": r.action,
+            "date_added": r.date_added.isoformat() if r.date_added else "unknown",
+            "version_added": r.version_added,
+            "date_source": r.date_source if r.date_added else None,
+        }
+        # The line that gives the date first, then the use case itself.
+        ids = dict.fromkeys(e for e in (r.date_evidence_id, r.evidence_id) if e is not None)
+        rows.append({**{k: v for k, v in row.items() if v is not None}, "evidence_ids": list(ids)})
+    if not rows:
+        notes.insert(0, f"No use cases match. {_searched(c, values)}")
+        return _result(rows, limit, note=" ".join(n for n in notes if n))
+    dated = [r for r in found if r.date_added]
+    first: dict[str, list] = {}
+    for r in sorted(dated, key=lambda r: r.date_added):
+        same = first.setdefault(r.platform, [])
+        if not same or same[0].date_added == r.date_added:
+            same.append(r)
+    if first:
+        listed = "; ".join(
+            f"{p} {rs[0].date_added} ({rs[0].name}{f' and {len(rs) - 1} more' if rs[1:] else ''})"
+            for p, rs in first.items()
+        )
+        used = "; ".join(
+            f"{k} = {what}"
+            for k, what in DATE_SOURCES.items()
+            if any(r.date_source == k for r in dated)
+        )
+        # A changelog may first name something that was there before, and files get moved.
+        notes.append(
+            f"Earliest known date on each platform: {listed}. A date is the latest a use case can "
+            f"have been added, not proof that it was new then: say 'by' that date ({used})."
+        )
+    if undated := len(found) - len(dated):
+        notes.append(f"{undated} without a known date.")
+    counts = dict(sorted(Counter(r.platform for r in found).items()))
+    return _result(rows, limit, counts=counts, note=" ".join(n for n in notes if n))
+
+
+def _plain_value(value: Any) -> Any:
+    if isinstance(value, Decimal):
+        return int(value) if value == value.to_integral_value() else round(float(value), 4)
+    if isinstance(value, str) and len(value) > CELL:
+        return value[:CELL] + "…"
+    if isinstance(value, list | tuple):
+        return [_plain_value(v) for v in value[:SQL_LIST]]
+    return value
+
+
+def _database_error(e: DBAPIError, query: str, cfg: Config) -> str:
+    """Postgres's own message, with the columns to choose from when one does not exist."""
+    message = str(e.orig).splitlines()[0]
+    if isinstance(e.orig, psycopg.errors.QueryCanceled):
+        return "The query took too long. Filter it more, or join fewer views."
+    if isinstance(e.orig, psycopg.errors.UndefinedColumn):
+        used = [v for v in cfg.views if re.search(rf"\b{v}\b", query)]
+        message += " Columns: " + "; ".join(f"{v}({', '.join(cfg.views[v].columns)})" for v in used)
+    return message
+
+
+def sql(c: Connection, names: Names, args: SqlArgs, limit: int) -> ToolResult:
+    try:
+        query, citable = check_query(args.query, set(names.cfg.views))
+    except QueryRefused as e:
+        raise ToolError(str(e)) from e
+    try:
+        c.execute(text("SET LOCAL transaction_read_only = on"))
+        # No parameters: a "%" or ":x" in the query is part of it.
+        run = c.execution_options(no_parameters=True).exec_driver_sql
+        found = run(f"SELECT * FROM ({query}) AS q LIMIT {SQL_ROWS + 1}")
+        columns, data = list(found.keys()), found.all()
+        total = len(data)
+        if total > SQL_ROWS:
+            total = run(f"SELECT count(*) FROM ({query}) AS q").scalar_one()
+    except DBAPIError as e:
+        raise ToolError(_database_error(e, query, names.cfg)) from e
+    rows = []
+    for values in data[:SQL_ROWS]:
+        row: dict[str, Any] = {}
+        ids: list[int] = []
+        for name, value in zip(columns, values, strict=True):
+            if is_evidence(name):
+                ids += [v for v in (value if isinstance(value, list) else [value]) if v is not None]
+                continue
+            key, n = name, 2
+            while key in row:
+                key, n = f"{name}_{n}", n + 1
+            row[key] = _plain_value(value)
+        rows.append({**row, "evidence_ids": list(dict.fromkeys(ids))[:PER_ROW] if citable else []})
+    result = _result(rows, limit)
+    result.total, result.truncated = total, total > len(result.rows)
+    if not rows:
+        result.note = f"The query returned no rows. {_searched(c, {})}"
+    elif result.truncated:
+        result.note = f"The first {len(result.rows)} of {total} rows. Use count(*) to count."
+    elif not any(r["evidence_ids"] for r in rows):
+        result.note = "No evidence ids were selected, so cite this result's query_id."
+    return result
+
+
+def _numbered(lines: list[str], start: int) -> str:
+    return "\n".join(f"{n}: {line[:LINE]}" for n, line in enumerate(lines, start))
+
+
+def read_source(c: Connection, names: Names, args: ReadSourceArgs, limit: int) -> ToolResult:
+    fact = None
+    if args.evidence_id is not None:
+        fact = c.execute(
+            text("SELECT * FROM evidence WHERE id = :id"), {"id": args.evidence_id}
+        ).one_or_none()
+        if fact is None:
+            raise NothingFound(f"There is no evidence E{args.evidence_id} in the index.")
+        source_id, path = fact.source_id, fact.path
+        first, last = max(1, fact.line_start - AROUND), fact.line_end + AROUND
+    else:
+        source_id, path = args.source_id, args.path
+        first = args.line_start or 1
+        last = args.line_end or first + SOURCE_LINES - 1
+        # Files stay on disk after their integration leaves the index; only indexed ones are read.
+        known = (
+            source_id in names.cfg.profiles
+            and c.execute(
+                text("SELECT EXISTS (SELECT 1 FROM evidence WHERE source_id = :s AND path = :p)"),
+                {"s": source_id, "p": path},
+            ).scalar_one()
+        )
+        if not known:
+            raise NothingFound(
+                f"No indexed fact comes from '{path}' in source '{source_id}'. Use the source_id "
+                "and path of a read_source row."
+            )
+    notes = []
+    if last - first >= SOURCE_LINES:
+        last = first + SOURCE_LINES - 1
+        notes.append(f"Only {SOURCE_LINES} lines are shown at a time.")
+    try:
+        stored = stored_file(source_id, path, get_settings().data_dir)
+    except ValueError as e:
+        raise ToolError(str(e)) from e
+    lines: list[str] = []
+    if stored:
+        lines = stored.read_bytes().decode("utf-8-sig", "replace").splitlines()
+        if first > len(lines):
+            raise ToolError(f"'{path}' has {len(lines)} lines.")
+        last = min(last, len(lines))
+    row: dict[str, Any] = {"source_id": source_id, "path": path}
+    platform = names.cfg.profiles[source_id].platform if source_id in names.cfg.profiles else None
+    row["platform"] = platform
+    if fact:
+        row |= {"line_start": fact.line_start, "line_end": fact.line_end, "quote": fact.quote}
+        row |= {"url": fact.url, "commit_or_version": fact.commit_or_version}
+        ids = [fact.id]
+    else:
+        overlapping = text(
+            "SELECT id FROM evidence WHERE source_id = :s AND path = :p "
+            "AND line_start <= :b AND line_end >= :a ORDER BY line_end - line_start, id LIMIT :n"
+        )
+        p = {"s": source_id, "p": path, "a": first, "b": last, "n": EXAMPLES}
+        ids = list(c.execute(overlapping, p).scalars())
+        if not ids:
+            notes.append("No indexed fact comes from these lines: cite this result's query_id.")
+    if stored:
+        row["lines"] = _numbered(lines[first - 1 : last], first)
+        row["file_lines"] = len(lines)
+        if fact and squeeze(fact.quote.splitlines()[0]) not in squeeze(
+            "\n".join(lines[first - 1 : last])
+        ):
+            notes.append("The stored file has changed since this was indexed; trust the quote.")
+    else:
+        notes.append("The file is not stored on this server, so only the quote is known.")
+    row = {k: v for k, v in row.items() if v is not None}
+    return _result([{**row, "evidence_ids": ids}], limit, note=" ".join(notes))
+
+
 def index_size(c: Connection) -> dict[str, int]:
     """Integrations per platform."""
     rows = c.execute(text("SELECT platform, count(*) FROM v_integration GROUP BY 1 ORDER BY 1"))
@@ -883,6 +1155,9 @@ TOOLS: dict[str, tuple[type[Args], Callable[..., ToolResult]]] = {
     "coverage": (CoverageArgs, coverage),
     "priorities": (PrioritiesArgs, priorities),
     "licensing": (LicensingArgs, licensing),
+    "chronology": (ChronologyArgs, chronology),
+    "read_source": (ReadSourceArgs, read_source),
+    "sql": (SqlArgs, sql),
 }
 
 
@@ -928,9 +1203,12 @@ def run_tool(name: str, raw_args: dict) -> ToolResult:
         if name not in TOOLS:
             raise ToolError(f"There is no tool named '{name}'.")
         model, function = TOOLS[name]
-        args = model.model_validate(given)
         with agent_engine().connect() as c:
-            result = function(c, Names(c, cfg), args, cfg.models.limits.tool_max_rows)
+            names = Names(c, cfg)
+            given, moved = names.placed(given, model.model_fields)
+            args = model.model_validate(given)
+            result = function(c, names, args, cfg.models.limits.tool_max_rows)
+            result.note = " ".join(filter(None, [result.note, moved])) or None
     except ValidationError as e:
         result = ToolResult(error=f"Wrong arguments: {_message(e)}")
     except NothingFound as e:

@@ -142,7 +142,7 @@ def ask(question: str, session_id: str | None = None) -> AskResult:
         names = "; ".join(f"{kind}: {', '.join(v)}" for kind, v in mentioned.items())
         asks_fields = MAPPING.search(question) or "source_field" in mentioned
         mapping = bool(asks_fields and mentioned.get("product"))
-        system = prompts.system_prompt(sizes, known.platforms, cfg.taxonomy)
+        system = prompts.system_prompt(sizes, known.platforms, cfg.taxonomy, cfg.views)
         messages = [{"role": "system", "content": system}]
         for t in turns:
             messages += [

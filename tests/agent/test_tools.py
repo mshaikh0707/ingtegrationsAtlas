@@ -34,6 +34,9 @@ def test_every_row_has_evidence_ids(prioritised, licensed):
         ("coverage", {}),
         ("priorities", {"product": "okta"}),
         ("licensing", {"product": "okta"}),
+        ("chronology", {"product": "okta"}),
+        ("read_source", {"evidence_id": 14}),
+        ("sql", {"query": "SELECT name, evidence_id FROM v_integration"}),
     ]
     assert {name for name, _ in calls} == set(TOOLS)
     for name, args in calls:
@@ -110,6 +113,24 @@ def test_wrong_requests_are_explained():
         ("get_integration", {"integration_id": 99}, "No integration has id 99"),
     ]:
         assert message in run_tool(name, args).error
+
+
+def test_names_given_as_the_wrong_argument_are_moved():
+    right = find(product="Okta")
+    moved = find(platform="Okta")
+    assert right.total and [r["evidence_ids"] for r in moved.rows] == [
+        r["evidence_ids"] for r in right.rows
+    ]
+    assert "Read platform 'Okta' as product 'Okta'." in moved.note
+    # "add" is no action, so the action given as a type takes its place.
+    both = find(use_case_type="isolate_host", action="add")
+    assert both.error is None and both.total == find(action="isolate_host").total
+    assert "Ignored action 'add'" in both.note
+    # Another product is already asked for, so nothing is moved and the mistake is explained.
+    assert (
+        "is not a platform"
+        in run_tool("find_integrations", {"platform": "Okta", "product": "Cloudflare"}).error
+    )
 
 
 def test_get_integration_lists_parts_and_limits_them():
@@ -347,3 +368,137 @@ def test_licensing_filters_by_use_case_and_keeps_product_wide_facts(licensed):
 def test_licensing_says_when_nothing_is_known(seeded):
     result = run_tool("licensing", {"product": "Cloudflare"})
     assert result.total == 0 and "No licence facts for Cloudflare" in result.note
+
+
+# --- chronology, read_source and sql --------------------------------------------------------
+
+
+@pytest.fixture
+def dated(seeded):
+    write(
+        seeded,
+        """
+        UPDATE use_case SET date_added = '2021-05-01', date_source = 'git' WHERE integration_id = 1;
+        UPDATE use_case SET date_added = '2020-02-03', date_source = 'changelog',
+               version_added = '1.2.0', date_evidence_id = 40 WHERE integration_id = 6;
+        """,
+    )
+
+
+def test_chronology_is_in_order_with_the_line_that_gives_the_date(dated):
+    result = run_tool("chronology", {"product": "okta"})
+    assert [r["date_added"] for r in result.rows] == ["2020-02-03", "2021-05-01", "unknown"]
+    assert result.rows[0]["evidence_ids"] == [40, 32] and result.rows[1]["evidence_ids"] == [14]
+    assert "date_source" not in result.rows[2]
+    assert result.counts == {"Elastic": 1, "Microsoft Sentinel": 1, "Splunk SOAR": 1}
+    assert "Splunk SOAR 2020-02-03" in result.note and "Elastic 2021-05-01" in result.note
+    # A date is an upper bound, and the note has to say so.
+    assert "the latest a use case can have been added" in result.note
+    assert "1 without a known date" in result.note
+    newest = run_tool("chronology", {"product": "okta", "newest_first": True})
+    assert [r["date_added"] for r in newest.rows] == ["2021-05-01", "2020-02-03", "unknown"]
+
+
+def test_chronology_filters_and_lists_an_integration_for_two_products_once(dated, seeded):
+    found = run_tool("chronology", {"action": "contain host"})
+    assert {r["action"] for r in found.rows} == {"isolate_host"}
+    assert run_tool("chronology", {"platform": "elastic"}).total == 3
+    write(seeded, "INSERT INTO integration_product (integration_id, product_id) VALUES (1, 4)")
+    [both] = run_tool("chronology", {"platform": "elastic", "use_case_type": "log ingestion"}).rows[
+        :1
+    ]
+    assert both["products"] == ["Okta", "Okta Verify"]
+    none = run_tool("chronology", {"product": "cloudflare", "platform": "splunk soar"})
+    assert none.total == 0 and "Searched 2 Splunk SOAR integrations" in none.note
+
+
+@pytest.fixture
+def on_disk(seeded, tmp_path, monkeypatch):
+    from atlas.settings import get_settings
+
+    monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
+    file = tmp_path / "files" / "elastic" / "unit" / "file14.yml"
+    file.parent.mkdir(parents=True)
+    file.write_text("\n".join(["quote 14" if n == 14 else f"line {n}" for n in range(1, 101)]))
+    (tmp_path / "files" / "elastic" / "unit" / "other.yml").write_text("not indexed")
+    return file
+
+
+def test_read_source_shows_the_lines_around_the_evidence(on_disk):
+    for given in (14, "E14", "[E14]"):
+        [row] = run_tool("read_source", {"evidence_id": given}).rows
+        assert row["evidence_ids"] == [14] and row["quote"] == "quote 14"
+    lines = row["lines"].splitlines()
+    assert (lines[0], lines[5], lines[-1]) == ("9: line 9", "14: quote 14", "19: line 19")
+    on_disk.write_text("all new")
+    assert "14" in run_tool("read_source", {"evidence_id": 14}).error  # the file is shorter now
+
+
+def test_read_source_says_when_the_file_changed_or_is_gone(on_disk):
+    on_disk.write_text("\n".join("different" for _ in range(100)))
+    assert "has changed" in run_tool("read_source", {"evidence_id": 14}).note
+    gone = run_tool("read_source", {"evidence_id": 15})
+    assert gone.rows[0]["quote"] == "quote 15" and "not stored" in gone.note
+    assert "no evidence E999" in run_tool("read_source", {"evidence_id": 999}).note
+
+
+def test_read_source_by_path_reads_only_files_of_the_index(on_disk):
+    def read(path, **more):
+        return run_tool("read_source", {"source_id": "elastic", "path": path, **more})
+
+    cited = read("unit/file14.yml", line_start=10, line_end=20)
+    assert cited.rows[0]["evidence_ids"] == [14]
+    uncited = read("unit/file14.yml", line_start=50)
+    assert uncited.rows[0]["evidence_ids"] == [] and "query_id" in uncited.note
+    assert len(read("unit/file14.yml", line_end=100).rows[0]["lines"].splitlines()) == 60
+    for path in ("unit/other.yml", "../../secret.txt", "C:/secret.txt"):
+        refused = read(path)
+        assert refused.total == 0 and "No indexed fact" in refused.note
+    assert "give evidence_id" in run_tool("read_source", {"path": "unit/file14.yml"}).error
+
+
+def query(sql):
+    return run_tool("sql", {"query": sql})
+
+
+def test_sql_rows_carry_the_evidence_they_select():
+    result = query(
+        "SELECT platform, count(*) AS n, "
+        "array_agg(evidence_id ORDER BY evidence_id) AS evidence_ids "
+        "FROM v_integration GROUP BY platform ORDER BY platform"
+    )
+    assert result.rows[0] == {"platform": "Elastic", "n": 3, "evidence_ids": [10, 12, 13]}
+    plain = query("SELECT name FROM v_integration WHERE name LIKE '%Okta%' AND name <> ':x'")
+    assert plain.total == 3 and "query_id" in plain.note
+    products = query("SELECT p, count(*) FROM v_integration, unnest(products) AS p GROUP BY p")
+    assert products.total == 3
+    assert "Searched all 7 indexed" in query("SELECT 1 FROM v_integration WHERE false").note
+    twice = query(
+        "SELECT a.name, b.name FROM v_integration a JOIN v_integration b USING (platform)"
+    )
+    assert {"name", "name_2"} <= twice.rows[0].keys()
+
+
+def test_sql_says_how_many_rows_there_are():
+    result = query("SELECT a.name FROM v_integration a, v_integration b, v_integration c")
+    assert (result.total, len(result.rows), result.truncated) == (343, 50, True)
+    assert "of 343 rows" in result.note
+
+
+def test_sql_mistakes_come_back_as_errors():
+    refused = query("SELECT * FROM evidence")
+    assert "'evidence' is not a view" in refused.error and not refused.rows
+    assert "Columns: v_integration(integration_id" in query("SELECT x FROM v_integration").error
+
+
+def test_sql_cites_no_row_of_a_union():
+    result = query("SELECT evidence_id FROM v_integration UNION SELECT count(*) FROM v_integration")
+    assert result.rows and all(r["evidence_ids"] == [] for r in result.rows)
+
+
+def test_a_value_that_looks_like_an_id_is_not_a_source():
+    from atlas.agent.citations import Backing
+
+    result = query("SELECT 'E10' AS name, evidence_id FROM v_integration WHERE name = 'Cloudflare'")
+    backing = Backing(question="?", results=[result], texts=[result.for_model(10_000)])
+    assert backing.markers() == {"E13", result.query_id}
