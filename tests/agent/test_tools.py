@@ -187,6 +187,20 @@ def test_get_integration_lists_parts_and_limits_them():
     assert "permission" in result.note
 
 
+def test_get_integration_lists_every_use_case_of_a_large_integration(test_db):
+    with test_db.writer_engine().begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO use_case (integration_id, raw_name, type, category, via, evidence_id) "
+                "SELECT 6, 'action ' || n, 'other', 'SOAR', 'rule', 32 "
+                "FROM generate_series(1, 55) n"
+            )
+        )
+    result = run_tool("get_integration", {"integration_id": 6})
+    assert sum(r["kind"] == "use_case" for r in result.rows) == result.counts["use_case"] == 56
+    assert not result.truncated
+
+
 def compare(**args):
     result = run_tool("compare_mappings", args)
     assert result.error is None

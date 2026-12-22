@@ -28,12 +28,19 @@ rules:
     # Only connector definitions have these; tables, rules and templates do not.
     - {role: connector, type: log_ingestion, jmespath: "properties.connectorUiConfig.{raw_name: title, description: descriptionMarkdown}"}
     - {role: connector, type: log_ingestion, jmespath: "connectivityCriterias && {raw_name: title, description: descriptionMarkdown}"}
+    # A poller of an alerts API: one per table it fills.
+    - {role: connector, type: alert_ingestion, many: true,
+       jmespath: "[?properties.request.apiEndpoint && contains(properties.request.apiEndpoint, '/alerts')]",
+       fields: {raw_name: properties.dataType}}
     - {role: playbook, category: SOAR, jmespath: "parameters.PlaybookName && {raw_name: parameters.PlaybookName.defaultValue, name: metadata.title, description: metadata.description}"}
   endpoints:     # codeless connectors state their API calls
     - {role: connector, many: true, jmespath: "[?properties.request.apiEndpoint]",
        fields: {url_or_path: properties.request.apiEndpoint, method: properties.request.httpMethod, auth: properties.auth.type}}
     - {role: connector, jmespath: "properties.request.apiEndpoint && @",
        fields: {url_or_path: properties.request.apiEndpoint, method: properties.request.httpMethod, auth: properties.auth.type}}
+    # Calls made for each item of the first one, such as the details of every id it returned.
+    - {role: connector, many: true, jmespath: "[].properties.stepCollectorConfigs.*.request[]",
+       fields: {url_or_path: apiEndpoint, method: httpMethod}}
   field_mappings:   # KQL: the connectors' ingestion transformations, then the parsers
     - role: connector
       kql: true

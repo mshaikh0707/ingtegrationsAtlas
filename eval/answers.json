@@ -1,20 +1,20 @@
 {
  "model": "ollama_chat/qwen2.5:3b",
- "started_at": "2026-12-22T10:04:54.697174Z",
+ "started_at": "2026-12-22T10:37:50.478305Z",
  "answers": [
   {
    "id": "s1",
    "question": "How many integrations exist for Okta?",
-   "answer": "There are 3 integrations for Okta: 1 on platform Elastic ([1][2]), 1 on platform Microsoft Sentinel ([3][4]), and 1 on platform Splunk SOAR ([5][6]).\n\n- Elastic: Okta, version 3.20.1 [1][2]\n- Microsoft Sentinel: Okta Single Sign-On, version 3.2.3 [3][4]\n- Splunk SOAR: Okta, version 3.0.0 [5][6]",
+   "answer": "There are 3 integrations for Okta: 1 on platform Elastic, version 3.20.1 [1][2]; 1 on platform Microsoft Sentinel, version 3.2.3 [3][4]; and 1 on platform Splunk SOAR, version 3.0.0 [5][6].",
    "citations": [
     {
      "kind": "source",
      "id": 1,
-     "evidence_id": 791079,
+     "evidence_id": 803188,
      "title": "Okta: okta/manifest.yml",
      "platform": "Elastic",
      "path": "packages/okta/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/okta/manifest.yml#L2-L2",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/manifest.yml#L2-L2",
      "line_start": 2,
      "line_end": 2,
      "quote": "title: Okta"
@@ -22,11 +22,11 @@
     {
      "kind": "source",
      "id": 2,
-     "evidence_id": 791080,
+     "evidence_id": 803189,
      "title": "Okta: okta/manifest.yml",
      "platform": "Elastic",
      "path": "packages/okta/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/okta/manifest.yml#L3-L3",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/manifest.yml#L3-L3",
      "line_start": 3,
      "line_end": 3,
      "quote": "version: \"3.20.1\""
@@ -34,7 +34,7 @@
     {
      "kind": "source",
      "id": 3,
-     "evidence_id": 796978,
+     "evidence_id": 809094,
      "title": "Okta Single Sign-On: data/Solution_Okta.json",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/Okta Single Sign-On/data/Solution_Okta.json",
@@ -46,7 +46,7 @@
     {
      "kind": "source",
      "id": 4,
-     "evidence_id": 796979,
+     "evidence_id": 809095,
      "title": "Okta Single Sign-On: Okta Single Sign-On/SolutionMetadata.json",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/Okta Single Sign-On/SolutionMetadata.json",
@@ -80,17 +80,17 @@
      "quote": "\"app_version\": \"3.0.0\","
     }
    ],
-   "run_id": "run_01MAEKC319DWRCNC0T9VVJ3EW3",
+   "run_id": "run_01MAEN8CGE8M66YYJ30BQ8PTRK",
    "input_tokens": 6829,
-   "output_tokens": 336,
+   "output_tokens": 262,
    "cost_usd": 0.0,
-   "latency_ms": 20094,
+   "latency_ms": 38204,
    "error": null
   },
   {
    "id": "s2",
    "question": "Which platforms implement CrowdStrike alert ingestion, and with which APIs?",
-   "answer": "There are 2 integrations for CrowdStrike alert ingestion: 1 on platform Elastic and 1 on platform Splunk SOAR [1].\n\n- Elastic version 5.1.1, with products CrowdStrike Falcon, uses the following use cases: [2] [3] [4]\n  - alert_ingestion (from use_case with raw_name \"alert\") [3]\n  - log_ingestion (from use_case with raw_name \"falcon\") [5]\n  - log_ingestion (from use_case with raw_name \"fdr\") [6]\n  - asset_inventory (from use_case with raw_name \"host\") [7]\n  - log_ingestion (from use_case with raw_name \"identity_protection_assessment\") [8]\n  - log_ingestion (from use_case with raw_name \"identity_protection_timeline\") [9]\n  - vulnerability_ingestion (from use_case with raw_name \"vulnerability\") [10]",
+   "answer": "There are 1 integrations for CrowdStrike Falcon Endpoint Protection on Microsoft Sentinel: [1].\n\n- The CrowdStrike Falcon Endpoint Protection integration on Microsoft Sentinel implements the following APIs:\n  - POST /alerts/entities/alerts/v2 [2]\n  - GET /alerts/queries/alerts/v2 [3]\n  - POST /cases/entities/cases/v2 [4]\n  - GET /cases/queries/cases/v1 [5]\n  - GET /devices/combined/devices/v1 [6]\n  - GET /spotlight/combined/vulnerabilities/v1 [7]\n\nMicrosoft Sentinel uses the CrowdStrike Falcon Endpoint Protection integration for alert ingestion, as indicated by the use case `CrowdStrikeAlertsV2` [8].\n\nThe CrowdStrike Falcon Endpoint Protection integration on Microsoft Sentinel leverages the CrowdStrike Falcon API Data Connector (via Codeless Connector Framework) for log ingestion, as shown by the use case `CrowdStrike API Data Connector (via Codeless Connector Framework)` [9].\n\nMicrosoft Sentinel uses the CrowdStrike Falcon Endpoint Protection integration for incident response actions like isolating hosts, as shown by the use case `Crowdstrike-ContainHost` [10].\n\nThe CrowdStrike Falcon Endpoint Protection integration on Microsoft Sentinel is a comprehensive solution for integrating CrowdStrike Falcon with Microsoft Sentinel for various security use cases. [1]",
    "citations": [
     {
      "kind": "query",
@@ -99,197 +99,161 @@
      "title": "Index query Q2",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKCPP1GA75ZDQS6KTWGWZH",
+     "url": "/runs/run_01MAEN9HTW9AVWK2QHJY18AGHN",
      "line_start": null,
      "line_end": null,
-     "quote": "763 found. use_case: 7, api_call: 0, field_mapping: 755, permission: 0. Not read yet, so unknown rather than absent: api_call, permission."
+     "quote": "1131 found. use_case: 12, api_call: 6, permission: 0, field_mapping: 1112. Not read yet, so unknown rather than absent: permission."
     },
     {
      "kind": "source",
      "id": 2,
-     "evidence_id": 787857,
-     "title": "CrowdStrike: crowdstrike/manifest.yml",
-     "platform": "Elastic",
-     "path": "packages/crowdstrike/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/crowdstrike/manifest.yml#L2-L2",
-     "line_start": 2,
-     "line_end": 2,
-     "quote": "title: CrowdStrike"
+     "evidence_id": 807094,
+     "title": "CrowdStrike Falcon Endpoint Protection: CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/CrowdStrike Falcon Endpoint Protection/Data Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/CrowdStrike%20Falcon%20Endpoint%20Protection/Data%20Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json#L88-L89",
+     "line_start": 88,
+     "line_end": 89,
+     "quote": "\"apiEndpoint\": \"[[concat(parameters('apiUrl'),'/alerts/entities/alerts/v2')]\",\n            \"httpMethod\": \"POST\","
     },
     {
      "kind": "source",
      "id": 3,
-     "evidence_id": 787862,
-     "title": "CrowdStrike: alert/manifest.yml",
-     "platform": "Elastic",
-     "path": "packages/crowdstrike/data_stream/alert/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/crowdstrike/data_stream/alert/manifest.yml#L1-L1",
-     "line_start": 1,
-     "line_end": 1,
-     "quote": "title: Collect alerts from CrowdStrike."
+     "evidence_id": 807090,
+     "title": "CrowdStrike Falcon Endpoint Protection: CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/CrowdStrike Falcon Endpoint Protection/Data Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/CrowdStrike%20Falcon%20Endpoint%20Protection/Data%20Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json#L10-L22",
+     "line_start": 10,
+     "line_end": 22,
+     "quote": "\"type\": \"OAuth2\",\n        \"ClientId\": \"[[parameters('clientId')]\",\n        \"ClientSecret\": \"[[parameters('clientSecret')]\",\n        \"GrantType\": \"client_credentials\",\n        \"TokenEndpoint\": \"[[concat(parameters('apiUrl'),'/oauth2/token')]\",\n        \"TokenEndpointHeaders\": {\n          \"Accept\": \"application/json\",\n          \"Content-Type\": \"application/x-www-form-urlencoded\"\n        }\n      },\n      \"request\": {\n        \"apiEndpoint\": \"[[concat(parameters('apiUrl'),'/alerts/queries/alerts/v2')]"
     },
     {
      "kind": "source",
      "id": 4,
-     "evidence_id": 787858,
-     "title": "CrowdStrike: crowdstrike/manifest.yml",
-     "platform": "Elastic",
-     "path": "packages/crowdstrike/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/crowdstrike/manifest.yml#L3-L3",
-     "line_start": 3,
-     "line_end": 3,
-     "quote": "version: \"5.1.1\""
+     "evidence_id": 807095,
+     "title": "CrowdStrike Falcon Endpoint Protection: CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/CrowdStrike Falcon Endpoint Protection/Data Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/CrowdStrike%20Falcon%20Endpoint%20Protection/Data%20Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json#L237-L238",
+     "line_start": 237,
+     "line_end": 238,
+     "quote": "\"apiEndpoint\": \"[[concat(parameters('apiUrl'),'/cases/entities/cases/v2')]\",\n            \"httpMethod\": \"POST\","
     },
     {
      "kind": "source",
      "id": 5,
-     "evidence_id": 787863,
-     "title": "CrowdStrike: falcon/manifest.yml",
-     "platform": "Elastic",
-     "path": "packages/crowdstrike/data_stream/falcon/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/crowdstrike/data_stream/falcon/manifest.yml#L44-L44",
-     "line_start": 44,
-     "line_end": 44,
-     "quote": "description: Collect CrowdStrike Falcon events through Falcon SIEM Connector."
+     "evidence_id": 807091,
+     "title": "CrowdStrike Falcon Endpoint Protection: CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/CrowdStrike Falcon Endpoint Protection/Data Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/CrowdStrike%20Falcon%20Endpoint%20Protection/Data%20Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json#L159-L171",
+     "line_start": 159,
+     "line_end": 171,
+     "quote": "\"type\": \"OAuth2\",\n        \"ClientId\": \"[[parameters('clientId')]\",\n        \"ClientSecret\": \"[[parameters('clientSecret')]\",\n        \"GrantType\": \"client_credentials\",\n        \"TokenEndpoint\": \"[[concat(parameters('apiUrl'),'/oauth2/token')]\",\n        \"TokenEndpointHeaders\": {\n          \"Accept\": \"application/json\",\n          \"Content-Type\": \"application/x-www-form-urlencoded\"\n        }\n      },\n      \"request\": {\n        \"apiEndpoint\": \"[[concat(parameters('apiUrl'),'/cases/queries/cases/v1')]\","
     },
     {
      "kind": "source",
      "id": 6,
-     "evidence_id": 787864,
-     "title": "CrowdStrike: fdr/manifest.yml",
-     "platform": "Elastic",
-     "path": "packages/crowdstrike/data_stream/fdr/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/crowdstrike/data_stream/fdr/manifest.yml#L14-L14",
-     "line_start": 14,
-     "line_end": 14,
-     "quote": "description: Collect Falcon Data Replicator logs using AWS S3 and AWS SQS."
+     "evidence_id": 807092,
+     "title": "CrowdStrike Falcon Endpoint Protection: CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/CrowdStrike Falcon Endpoint Protection/Data Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/CrowdStrike%20Falcon%20Endpoint%20Protection/Data%20Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json#L457-L469",
+     "line_start": 457,
+     "line_end": 469,
+     "quote": "\"type\": \"OAuth2\",\n        \"ClientId\": \"[[parameters('clientId')]\",\n        \"ClientSecret\": \"[[parameters('clientSecret')]\",\n        \"GrantType\": \"client_credentials\",\n        \"TokenEndpoint\": \"[[concat(parameters('apiUrl'),'/oauth2/token')]\",\n        \"TokenEndpointHeaders\": {\n          \"Accept\": \"application/json\",\n          \"Content-Type\": \"application/x-www-form-urlencoded\"\n        }\n      },\n      \"request\": {\n        \"apiEndpoint\": \"[[concat(parameters('apiUrl'),'/devices/combined/devices/v1"
     },
     {
      "kind": "source",
      "id": 7,
-     "evidence_id": 787865,
-     "title": "CrowdStrike: host/manifest.yml",
-     "platform": "Elastic",
-     "path": "packages/crowdstrike/data_stream/host/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/crowdstrike/data_stream/host/manifest.yml#L1-L1",
-     "line_start": 1,
-     "line_end": 1,
-     "quote": "title: Collect host inventory from CrowdStrike."
+     "evidence_id": 807093,
+     "title": "CrowdStrike Falcon Endpoint Protection: CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/CrowdStrike Falcon Endpoint Protection/Data Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/CrowdStrike%20Falcon%20Endpoint%20Protection/Data%20Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json#L547-L559",
+     "line_start": 547,
+     "line_end": 559,
+     "quote": "\"type\": \"OAuth2\",\n        \"ClientId\": \"[[parameters('clientId')]\",\n        \"ClientSecret\": \"[[parameters('clientSecret')]\",\n        \"GrantType\": \"client_credentials\",\n        \"TokenEndpoint\": \"[[concat(parameters('apiUrl'),'/oauth2/token')]\",\n        \"TokenEndpointHeaders\": {\n          \"Accept\": \"application/json\",\n          \"Content-Type\": \"application/x-www-form-urlencoded\"\n        }\n      },\n      \"request\": {\n        \"apiEndpoint\": \"[[concat(parameters('apiUrl'),'/spotlight/combined/vulnerab"
     },
     {
      "kind": "source",
      "id": 8,
-     "evidence_id": 787866,
-     "title": "CrowdStrike: identity_protection_assessment/manifest.yml",
-     "platform": "Elastic",
-     "path": "packages/crowdstrike/data_stream/identity_protection_assessment/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/crowdstrike/data_stream/identity_protection_assessment/manifest.yml#L1-L1",
-     "line_start": 1,
-     "line_end": 1,
-     "quote": "title: Collect identity protection assessments from CrowdStrike."
+     "evidence_id": 806076,
+     "title": "CrowdStrike Falcon Endpoint Protection: CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/CrowdStrike Falcon Endpoint Protection/Data Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/CrowdStrike%20Falcon%20Endpoint%20Protection/Data%20Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json#L136-L136",
+     "line_start": 136,
+     "line_end": 136,
+     "quote": "\"dataType\": \"CrowdStrikeAlertsV2\","
     },
     {
      "kind": "source",
      "id": 9,
-     "evidence_id": 787867,
-     "title": "CrowdStrike: identity_protection_timeline/manifest.yml",
-     "platform": "Elastic",
-     "path": "packages/crowdstrike/data_stream/identity_protection_timeline/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/crowdstrike/data_stream/identity_protection_timeline/manifest.yml#L1-L1",
-     "line_start": 1,
-     "line_end": 1,
-     "quote": "title: Collect identity protection timeline events from CrowdStrike."
+     "evidence_id": 806069,
+     "title": "CrowdStrike Falcon Endpoint Protection: CrowdStrikeAPI_ccp/CrowdStrikeAPI_Definition.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/CrowdStrike Falcon Endpoint Protection/Data Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_Definition.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/CrowdStrike%20Falcon%20Endpoint%20Protection/Data%20Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_Definition.json#L10-L10",
+     "line_start": 10,
+     "line_end": 10,
+     "quote": "\"title\": \"CrowdStrike API Data Connector (via Codeless Connector Framework)\","
     },
     {
      "kind": "source",
      "id": 10,
-     "evidence_id": 787868,
-     "title": "CrowdStrike: vulnerability/manifest.yml",
-     "platform": "Elastic",
-     "path": "packages/crowdstrike/data_stream/vulnerability/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/crowdstrike/data_stream/vulnerability/manifest.yml#L1-L1",
-     "line_start": 1,
-     "line_end": 1,
-     "quote": "title: Collect vulnerability data from CrowdStrike."
+     "evidence_id": 806079,
+     "title": "CrowdStrike Falcon Endpoint Protection: CrowdStrike_ContainHost/azuredeploy.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/CrowdStrike Falcon Endpoint Protection/Playbooks/CrowdStrike_ContainHost/azuredeploy.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/CrowdStrike%20Falcon%20Endpoint%20Protection/Playbooks/CrowdStrike_ContainHost/azuredeploy.json#L53-L53",
+     "line_start": 53,
+     "line_end": 53,
+     "quote": "\"defaultValue\": \"Crowdstrike-ContainHost\","
     }
    ],
-   "run_id": "run_01MAEKCPP1GA75ZDQS6KTWGWZH",
-   "input_tokens": 14946,
-   "output_tokens": 2066,
+   "run_id": "run_01MAEN9HTW9AVWK2QHJY18AGHN",
+   "input_tokens": 15687,
+   "output_tokens": 961,
    "cost_usd": 0.0,
-   "latency_ms": 62747,
+   "latency_ms": 38597,
    "error": null
   },
   {
    "id": "s3",
    "question": "Which SOAR platforms support \"isolate host\" for SentinelOne?",
-   "answer": "This integration is named \"MicrosoftDefenderForEndpoint\" and is version 3.2.1 [1] [2] [3] [4].",
+   "answer": "There are 2 integrations for Microsoft Sentinel that support the \"isolate host\" action: [1].",
    "citations": [
     {
-     "kind": "source",
+     "kind": "query",
      "id": 1,
-     "evidence_id": 795442,
-     "title": "MicrosoftDefenderForEndpoint: Data/Solution_MicrosoftDefenderEndpoint.json",
-     "platform": "Microsoft Sentinel",
-     "path": "Solutions/MicrosoftDefenderForEndpoint/Data/Solution_MicrosoftDefenderEndpoint.json",
-     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/MicrosoftDefenderForEndpoint/Data/Solution_MicrosoftDefenderEndpoint.json#L2-L2",
-     "line_start": 2,
-     "line_end": 2,
-     "quote": "\"Name\": \"MicrosoftDefenderForEndpoint\","
-    },
-    {
-     "kind": "source",
-     "id": 2,
-     "evidence_id": 795448,
-     "title": "MicrosoftDefenderForEndpoint: Isolate-MDEMachine-alert-trigger/azuredeploy.json",
-     "platform": "Microsoft Sentinel",
-     "path": "Solutions/MicrosoftDefenderForEndpoint/Playbooks/Isolate-MDEMachine/Isolate-MDEMachine-alert-trigger/azuredeploy.json",
-     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/MicrosoftDefenderForEndpoint/Playbooks/Isolate-MDEMachine/Isolate-MDEMachine-alert-trigger/azuredeploy.json#L37-L37",
-     "line_start": 37,
-     "line_end": 37,
-     "quote": "\"defaultValue\": \"Isolate-MDEMachine-alertTrigger\","
-    },
-    {
-     "kind": "source",
-     "id": 3,
-     "evidence_id": 795447,
-     "title": "MicrosoftDefenderForEndpoint: Isolate-MDE-Machine-entity-trigger/azuredeploy.json",
-     "platform": "Microsoft Sentinel",
-     "path": "Solutions/MicrosoftDefenderForEndpoint/Playbooks/Isolate-MDEMachine/Isolate-MDE-Machine-entity-trigger/azuredeploy.json",
-     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/MicrosoftDefenderForEndpoint/Playbooks/Isolate-MDEMachine/Isolate-MDE-Machine-entity-trigger/azuredeploy.json#L41-L41",
-     "line_start": 41,
-     "line_end": 41,
-     "quote": "\"defaultValue\": \"Isolate-MDEMachine-entityTrigger\","
-    },
-    {
-     "kind": "source",
-     "id": 4,
-     "evidence_id": 795449,
-     "title": "MicrosoftDefenderForEndpoint: Isolate-MDEMachine-incident-trigger/azuredeploy.json",
-     "platform": "Microsoft Sentinel",
-     "path": "Solutions/MicrosoftDefenderForEndpoint/Playbooks/Isolate-MDEMachine/Isolate-MDEMachine-incident-trigger/azuredeploy.json",
-     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/MicrosoftDefenderForEndpoint/Playbooks/Isolate-MDEMachine/Isolate-MDEMachine-incident-trigger/azuredeploy.json#L37-L37",
-     "line_start": 37,
-     "line_end": 37,
-     "quote": "\"defaultValue\": \"Isolate-MDEMachine-incidentTrigger\","
+     "evidence_id": null,
+     "title": "Index query Q1",
+     "platform": null,
+     "path": "",
+     "url": "/runs/run_01MAENAQJSCNX4N3MVB9WSAWAW",
+     "line_start": null,
+     "line_end": null,
+     "quote": "2 found. Microsoft Sentinel: 2. get_integration lists the use cases, API calls and mappings of one row."
     }
    ],
-   "run_id": "run_01MAEKEM06S48ZBQ0XDN4HXTTH",
-   "input_tokens": 8709,
-   "output_tokens": 2038,
+   "run_id": "run_01MAENAQJSCNX4N3MVB9WSAWAW",
+   "input_tokens": 6867,
+   "output_tokens": 317,
    "cost_usd": 0.0,
-   "latency_ms": 59071,
+   "latency_ms": 10602,
    "error": null
   },
   {
    "id": "s4",
    "question": "How does Splunk map Okta's actor.id compared with Sentinel?",
-   "answer": "- On Microsoft Sentinel, Okta's `actor.id` is mapped to `actor_id_s` in the `custom` schema. [1] [2]\n- The mapping uses `OriginalUserId` as the target field.\n\nNo Splunk integrations have been indexed yet. [3]",
+   "answer": "On Microsoft Sentinel, Okta's `actor.id` is mapped to `actor_id_s` in the `custom` schema, using the `OriginalUserId` as the target field. [1] [2]\n\nNo Splunk integrations have been indexed yet. [3]",
    "citations": [
     {
      "kind": "source",
      "id": 1,
-     "evidence_id": 796993,
+     "evidence_id": 809109,
      "title": "Okta Single Sign-On: OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/Okta Single Sign-On/Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
@@ -301,7 +265,7 @@
     {
      "kind": "source",
      "id": 2,
-     "evidence_id": 797046,
+     "evidence_id": 809162,
      "title": "Okta Single Sign-On: Parsers/OktaSSO.yaml",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/Okta Single Sign-On/Parsers/OktaSSO.yaml",
@@ -317,17 +281,17 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKGDPPEYDBF5SGR72V7R8H",
+     "url": "/runs/run_01MAENB1YEN6MXTNCA2SFVDVGG",
      "line_start": null,
      "line_end": null,
      "quote": "1 found. Microsoft Sentinel: 47. No Splunk integrations have been indexed yet."
     }
    ],
-   "run_id": "run_01MAEKGDPPEYDBF5SGR72V7R8H",
-   "input_tokens": 6859,
-   "output_tokens": 294,
+   "run_id": "run_01MAENB1YEN6MXTNCA2SFVDVGG",
+   "input_tokens": 6843,
+   "output_tokens": 273,
    "cost_usd": 0.0,
-   "latency_ms": 11612,
+   "latency_ms": 10164,
    "error": null
   },
   {
@@ -342,17 +306,17 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKGS3M41TY3NSEKVBGFRNJ",
+     "url": "/runs/run_01MAENBBWCNDD14A2RJ6JYJTTP",
      "line_start": null,
      "line_end": null,
      "quote": "0 found. None found. Searched 20 Datadog integrations."
     }
    ],
-   "run_id": "run_01MAEKGS3M41TY3NSEKVBGFRNJ",
+   "run_id": "run_01MAENBBWCNDD14A2RJ6JYJTTP",
    "input_tokens": 6353,
    "output_tokens": 152,
    "cost_usd": 0.0,
-   "latency_ms": 6064,
+   "latency_ms": 5463,
    "error": null
   },
   {
@@ -367,7 +331,7 @@
      "title": "Index query Q2",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKGZ1G6C7FZ0PEWMPJ5ZWM",
+     "url": "/runs/run_01MAENBH847A1NGFK4D0490WSX",
      "line_start": null,
      "line_end": null,
      "quote": "1 found. SIEM: 1"
@@ -375,11 +339,11 @@
     {
      "kind": "source",
      "id": 2,
-     "evidence_id": 789025,
+     "evidence_id": 801133,
      "title": "Google Workspace: access_transparency/manifest.yml",
      "platform": "Elastic",
      "path": "packages/google_workspace/data_stream/access_transparency/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/google_workspace/data_stream/access_transparency/manifest.yml#L7-L7",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/google_workspace/data_stream/access_transparency/manifest.yml#L7-L7",
      "line_start": 7,
      "line_end": 7,
      "quote": "description: Collect Access Transparency logs using httpjson input."
@@ -387,7 +351,7 @@
     {
      "kind": "source",
      "id": 3,
-     "evidence_id": 795315,
+     "evidence_id": 807430,
      "title": "Google Workspace: GoogleWorkspaceTemplate_ccp/GoogleWorkspaceReports_DataConnectorDefinition.json",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/GoogleWorkspaceReports/Data Connectors/GoogleWorkspaceTemplate_ccp/GoogleWorkspaceReports_DataConnectorDefinition.json",
@@ -397,11 +361,11 @@
      "quote": "\"title\": \"Google Workspace Activities (via Codeless Connector Framework)\","
     }
    ],
-   "run_id": "run_01MAEKGZ1G6C7FZ0PEWMPJ5ZWM",
+   "run_id": "run_01MAENBH847A1NGFK4D0490WSX",
    "input_tokens": 10257,
    "output_tokens": 143,
    "cost_usd": 0.0,
-   "latency_ms": 4642,
+   "latency_ms": 4625,
    "error": null
   },
   {
@@ -416,17 +380,17 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKH3JWEKH4CX2TR0MCJZVE",
+     "url": "/runs/run_01MAENBNRYME88X59XN4K6BBCQ",
      "line_start": null,
      "line_end": null,
      "quote": "0 found. No Splunk integrations have been indexed yet, so this is unknown."
     }
    ],
-   "run_id": "run_01MAEKH3JWEKH4CX2TR0MCJZVE",
+   "run_id": "run_01MAENBNRYME88X59XN4K6BBCQ",
    "input_tokens": 6324,
    "output_tokens": 79,
    "cost_usd": 0.0,
-   "latency_ms": 3731,
+   "latency_ms": 3685,
    "error": null
   },
   {
@@ -437,11 +401,11 @@
     {
      "kind": "source",
      "id": 1,
-     "evidence_id": 791079,
+     "evidence_id": 803188,
      "title": "Okta: okta/manifest.yml",
      "platform": "Elastic",
      "path": "packages/okta/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/okta/manifest.yml#L2-L2",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/manifest.yml#L2-L2",
      "line_start": 2,
      "line_end": 2,
      "quote": "title: Okta"
@@ -449,11 +413,11 @@
     {
      "kind": "source",
      "id": 2,
-     "evidence_id": 791080,
+     "evidence_id": 803189,
      "title": "Okta: okta/manifest.yml",
      "platform": "Elastic",
      "path": "packages/okta/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/okta/manifest.yml#L3-L3",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/manifest.yml#L3-L3",
      "line_start": 3,
      "line_end": 3,
      "quote": "version: \"3.20.1\""
@@ -461,7 +425,7 @@
     {
      "kind": "source",
      "id": 3,
-     "evidence_id": 796978,
+     "evidence_id": 809094,
      "title": "Okta Single Sign-On: data/Solution_Okta.json",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/Okta Single Sign-On/data/Solution_Okta.json",
@@ -473,7 +437,7 @@
     {
      "kind": "source",
      "id": 4,
-     "evidence_id": 796979,
+     "evidence_id": 809095,
      "title": "Okta Single Sign-On: Okta Single Sign-On/SolutionMetadata.json",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/Okta Single Sign-On/SolutionMetadata.json",
@@ -507,272 +471,17 @@
      "quote": "\"app_version\": \"3.0.0\","
     }
    ],
-   "run_id": "run_01MAEKH78980G2PBPXWBB99CT9",
+   "run_id": "run_01MAENBSCCZ5JNWR8C4YJ4CQB4",
    "input_tokens": 9356,
    "output_tokens": 347,
    "cost_usd": 0.0,
-   "latency_ms": 12566,
+   "latency_ms": 12318,
    "error": null
   },
   {
    "id": "r1b",
    "question": "Count the integrations that cover Okta.",
-   "answer": "There are 3 integrations that cover Okta: 1 on platform Elastic, version 3.20.1 [1][2], 1 on platform Microsoft Sentinel, version 3.2.3 [3][4], and 1 on platform Splunk SOAR, version 3.0.0 [5][6].",
-   "citations": [
-    {
-     "kind": "source",
-     "id": 1,
-     "evidence_id": 791079,
-     "title": "Okta: okta/manifest.yml",
-     "platform": "Elastic",
-     "path": "packages/okta/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/okta/manifest.yml#L2-L2",
-     "line_start": 2,
-     "line_end": 2,
-     "quote": "title: Okta"
-    },
-    {
-     "kind": "source",
-     "id": 2,
-     "evidence_id": 791080,
-     "title": "Okta: okta/manifest.yml",
-     "platform": "Elastic",
-     "path": "packages/okta/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/okta/manifest.yml#L3-L3",
-     "line_start": 3,
-     "line_end": 3,
-     "quote": "version: \"3.20.1\""
-    },
-    {
-     "kind": "source",
-     "id": 3,
-     "evidence_id": 796978,
-     "title": "Okta Single Sign-On: data/Solution_Okta.json",
-     "platform": "Microsoft Sentinel",
-     "path": "Solutions/Okta Single Sign-On/data/Solution_Okta.json",
-     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/data/Solution_Okta.json#L2-L2",
-     "line_start": 2,
-     "line_end": 2,
-     "quote": "\"Name\": \"Okta Single Sign-On\","
-    },
-    {
-     "kind": "source",
-     "id": 4,
-     "evidence_id": 796979,
-     "title": "Okta Single Sign-On: Okta Single Sign-On/SolutionMetadata.json",
-     "platform": "Microsoft Sentinel",
-     "path": "Solutions/Okta Single Sign-On/SolutionMetadata.json",
-     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/SolutionMetadata.json#L21-L21",
-     "line_start": 21,
-     "line_end": 21,
-     "quote": "\"version\": \"3.2.3\""
-    },
-    {
-     "kind": "source",
-     "id": 5,
-     "evidence_id": 798396,
-     "title": "Okta: okta/okta.json",
-     "platform": "Splunk SOAR",
-     "path": "okta/okta.json",
-     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L11-L11",
-     "line_start": 11,
-     "line_end": 11,
-     "quote": "\"name\": \"Okta\","
-    },
-    {
-     "kind": "source",
-     "id": 6,
-     "evidence_id": 798397,
-     "title": "Okta: okta/okta.json",
-     "platform": "Splunk SOAR",
-     "path": "okta/okta.json",
-     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L16-L16",
-     "line_start": 16,
-     "line_end": 16,
-     "quote": "\"app_version\": \"3.0.0\","
-    }
-   ],
-   "run_id": "run_01MAEKHKH9T3HJ1RBT16QQQS4Q",
-   "input_tokens": 6831,
-   "output_tokens": 264,
-   "cost_usd": 0.0,
-   "latency_ms": 10451,
-   "error": null
-  },
-  {
-   "id": "r2a",
-   "question": "Where can CrowdStrike alerts be ingested?",
-   "answer": "CrowdStrike alerts can be ingested into Elastic with version 5.1.1 [1][2]. Additionally, Splunk SOAR supports the ingestion of CrowdStrike alerts with version 7.0.5 [3][4][5][6].",
-   "citations": [
-    {
-     "kind": "source",
-     "id": 1,
-     "evidence_id": 787857,
-     "title": "CrowdStrike: crowdstrike/manifest.yml",
-     "platform": "Elastic",
-     "path": "packages/crowdstrike/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/crowdstrike/manifest.yml#L2-L2",
-     "line_start": 2,
-     "line_end": 2,
-     "quote": "title: CrowdStrike"
-    },
-    {
-     "kind": "source",
-     "id": 2,
-     "evidence_id": 787862,
-     "title": "CrowdStrike: alert/manifest.yml",
-     "platform": "Elastic",
-     "path": "packages/crowdstrike/data_stream/alert/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/crowdstrike/data_stream/alert/manifest.yml#L1-L1",
-     "line_start": 1,
-     "line_end": 1,
-     "quote": "title: Collect alerts from CrowdStrike."
-    },
-    {
-     "kind": "source",
-     "id": 3,
-     "evidence_id": 798141,
-     "title": "CrowdStrike OAuth API: src/app.py",
-     "platform": "Splunk SOAR",
-     "path": "crowdstrikeoauth/src/app.py",
-     "url": "https://github.com/splunk-soar-connectors/crowdstrikeoauth/blob/59ba617c98f27e6a1ee98d4bf878953f0aff6ba7/src/app.py#L106-L107",
-     "line_start": 106,
-     "line_end": 107,
-     "quote": "app = App(\n    name=\"CrowdStrike OAuth API\","
-    },
-    {
-     "kind": "source",
-     "id": 4,
-     "evidence_id": 798202,
-     "title": "CrowdStrike OAuth API: src/app.py",
-     "platform": "Splunk SOAR",
-     "path": "crowdstrikeoauth/src/app.py",
-     "url": "https://github.com/splunk-soar-connectors/crowdstrikeoauth/blob/59ba617c98f27e6a1ee98d4bf878953f0aff6ba7/src/app.py#L130-L130",
-     "line_start": 130,
-     "line_end": 130,
-     "quote": "@app.on_poll()"
-    },
-    {
-     "kind": "source",
-     "id": 5,
-     "evidence_id": 798190,
-     "title": "CrowdStrike OAuth API: actions/resolve_epp_alerts.py",
-     "platform": "Splunk SOAR",
-     "path": "crowdstrikeoauth/src/actions/resolve_epp_alerts.py",
-     "url": "https://github.com/splunk-soar-connectors/crowdstrikeoauth/blob/59ba617c98f27e6a1ee98d4bf878953f0aff6ba7/src/actions/resolve_epp_alerts.py#L57-L64",
-     "line_start": 57,
-     "line_end": 64,
-     "quote": "@app.action(\n    description=\"Update the status of the given EPP alerts\",\n    action_type=\"generic\",\n    read_only=False,\n    render_as=\"table\",\n    summary_type=ResolveEppAlertsSummary,\n)\ndef resolve_epp_alerts("
-    },
-    {
-     "kind": "source",
-     "id": 6,
-     "evidence_id": 798195,
-     "title": "CrowdStrike OAuth API: actions/update_epp_alerts.py",
-     "platform": "Splunk SOAR",
-     "path": "crowdstrikeoauth/src/actions/update_epp_alerts.py",
-     "url": "https://github.com/splunk-soar-connectors/crowdstrikeoauth/blob/59ba617c98f27e6a1ee98d4bf878953f0aff6ba7/src/actions/update_epp_alerts.py#L86-L93",
-     "line_start": 86,
-     "line_end": 93,
-     "quote": "@app.action(\n    description=\"Update the given EPP alerts\",\n    action_type=\"generic\",\n    read_only=False,\n    render_as=\"table\",\n    summary_type=UpdateEppAlertsSummary,\n)\ndef update_epp_alerts("
-    }
-   ],
-   "run_id": "run_01MAEKHXR5Q247RXZ09V77Y5PE",
-   "input_tokens": 5181,
-   "output_tokens": 119,
-   "cost_usd": 0.0,
-   "latency_ms": 4447,
-   "error": null
-  },
-  {
-   "id": "r2b",
-   "question": "Which platforms pull in CrowdStrike Falcon alerts or detections?",
-   "answer": "There are 2 integrations for CrowdStrike Falcon alerts: 1 on platform Elastic version 5.1.1 [1][2] and 1 on platform Splunk SOAR version 7.0.5 [3][4][5][6].\n\nThese integrations are listed in the tool results as follows:\n- **Elastic**: Version 5.1.1 [1][2]\n- **Splunk SOAR**: Version 7.0.5 [3][4][5][6]",
-   "citations": [
-    {
-     "kind": "source",
-     "id": 1,
-     "evidence_id": 787857,
-     "title": "CrowdStrike: crowdstrike/manifest.yml",
-     "platform": "Elastic",
-     "path": "packages/crowdstrike/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/crowdstrike/manifest.yml#L2-L2",
-     "line_start": 2,
-     "line_end": 2,
-     "quote": "title: CrowdStrike"
-    },
-    {
-     "kind": "source",
-     "id": 2,
-     "evidence_id": 787862,
-     "title": "CrowdStrike: alert/manifest.yml",
-     "platform": "Elastic",
-     "path": "packages/crowdstrike/data_stream/alert/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/crowdstrike/data_stream/alert/manifest.yml#L1-L1",
-     "line_start": 1,
-     "line_end": 1,
-     "quote": "title: Collect alerts from CrowdStrike."
-    },
-    {
-     "kind": "source",
-     "id": 3,
-     "evidence_id": 798141,
-     "title": "CrowdStrike OAuth API: src/app.py",
-     "platform": "Splunk SOAR",
-     "path": "crowdstrikeoauth/src/app.py",
-     "url": "https://github.com/splunk-soar-connectors/crowdstrikeoauth/blob/59ba617c98f27e6a1ee98d4bf878953f0aff6ba7/src/app.py#L106-L107",
-     "line_start": 106,
-     "line_end": 107,
-     "quote": "app = App(\n    name=\"CrowdStrike OAuth API\","
-    },
-    {
-     "kind": "source",
-     "id": 4,
-     "evidence_id": 798202,
-     "title": "CrowdStrike OAuth API: src/app.py",
-     "platform": "Splunk SOAR",
-     "path": "crowdstrikeoauth/src/app.py",
-     "url": "https://github.com/splunk-soar-connectors/crowdstrikeoauth/blob/59ba617c98f27e6a1ee98d4bf878953f0aff6ba7/src/app.py#L130-L130",
-     "line_start": 130,
-     "line_end": 130,
-     "quote": "@app.on_poll()"
-    },
-    {
-     "kind": "source",
-     "id": 5,
-     "evidence_id": 798190,
-     "title": "CrowdStrike OAuth API: actions/resolve_epp_alerts.py",
-     "platform": "Splunk SOAR",
-     "path": "crowdstrikeoauth/src/actions/resolve_epp_alerts.py",
-     "url": "https://github.com/splunk-soar-connectors/crowdstrikeoauth/blob/59ba617c98f27e6a1ee98d4bf878953f0aff6ba7/src/actions/resolve_epp_alerts.py#L57-L64",
-     "line_start": 57,
-     "line_end": 64,
-     "quote": "@app.action(\n    description=\"Update the status of the given EPP alerts\",\n    action_type=\"generic\",\n    read_only=False,\n    render_as=\"table\",\n    summary_type=ResolveEppAlertsSummary,\n)\ndef resolve_epp_alerts("
-    },
-    {
-     "kind": "source",
-     "id": 6,
-     "evidence_id": 798195,
-     "title": "CrowdStrike OAuth API: actions/update_epp_alerts.py",
-     "platform": "Splunk SOAR",
-     "path": "crowdstrikeoauth/src/actions/update_epp_alerts.py",
-     "url": "https://github.com/splunk-soar-connectors/crowdstrikeoauth/blob/59ba617c98f27e6a1ee98d4bf878953f0aff6ba7/src/actions/update_epp_alerts.py#L86-L93",
-     "line_start": 86,
-     "line_end": 93,
-     "quote": "@app.action(\n    description=\"Update the given EPP alerts\",\n    action_type=\"generic\",\n    read_only=False,\n    render_as=\"table\",\n    summary_type=UpdateEppAlertsSummary,\n)\ndef update_epp_alerts("
-    }
-   ],
-   "run_id": "run_01MAEKJ23CY18K6W7JD7YVTMQ0",
-   "input_tokens": 6804,
-   "output_tokens": 316,
-   "cost_usd": 0.0,
-   "latency_ms": 11129,
-   "error": null
-  },
-  {
-   "id": "r3a",
-   "question": "Can any SOAR platform isolate a SentinelOne endpoint?",
-   "answer": "There are 1 integrations for Microsoft Sentinel: 1 on platform Microsoft Sentinel [1].\n\nMicrosoft Sentinel Falcon Endpoint Protection on Microsoft Sentinel can isolate a SentinelOne endpoint through the use case \"Crowdstrike-ContainHost\" [2].\n\nMicrosoft Sentinel Falcon Endpoint Protection on Microsoft Sentinel supports the action \"isolate_host\" for the category \"SOAR\" [2].\n\nMicrosoft Sentinel Falcon Endpoint Protection on Microsoft Sentinel has the capability to isolate a SentinelOne endpoint, but more details about the permissions required for this action are not available from the current data [2].",
+   "answer": "There are 3 integrations that cover Okta: 1 on platform Elastic, 1 on platform Microsoft Sentinel, and 1 on platform Splunk SOAR. [1]",
    "citations": [
     {
      "kind": "query",
@@ -781,29 +490,308 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKJCZGV56648R3PY7CWFKK",
+     "url": "/runs/run_01MAENC5DP0NVFPCWKSAGRMHJF",
      "line_start": null,
      "line_end": null,
-     "quote": "2 found. Microsoft Sentinel: 2. get_integration lists the use cases, API calls and mappings of one row."
+     "quote": "3 found. Elastic: 1, Microsoft Sentinel: 1, Splunk SOAR: 1. get_integration lists the use cases, API calls and mappings of one row."
+    }
+   ],
+   "run_id": "run_01MAENC5DP0NVFPCWKSAGRMHJF",
+   "input_tokens": 5173,
+   "output_tokens": 62,
+   "cost_usd": 0.0,
+   "latency_ms": 3268,
+   "error": null
+  },
+  {
+   "id": "r2a",
+   "question": "Where can CrowdStrike alerts be ingested?",
+   "answer": "- Elastic version 5.1.1 [1][2]\n- Microsoft Sentinel version 3.5.0 [3][4][5]\n\nThese integrations allow for the ingestion of CrowdStrike alerts, with the use cases including `alert_ingestion` for Elastic and Microsoft Sentinel. [1][2][3][4][5]",
+   "citations": [
+    {
+     "kind": "source",
+     "id": 1,
+     "evidence_id": 799963,
+     "title": "CrowdStrike: crowdstrike/manifest.yml",
+     "platform": "Elastic",
+     "path": "packages/crowdstrike/manifest.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/crowdstrike/manifest.yml#L2-L2",
+     "line_start": 2,
+     "line_end": 2,
+     "quote": "title: CrowdStrike"
+    },
+    {
+     "kind": "source",
+     "id": 2,
+     "evidence_id": 799968,
+     "title": "CrowdStrike: alert/manifest.yml",
+     "platform": "Elastic",
+     "path": "packages/crowdstrike/data_stream/alert/manifest.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/crowdstrike/data_stream/alert/manifest.yml#L1-L1",
+     "line_start": 1,
+     "line_end": 1,
+     "quote": "title: Collect alerts from CrowdStrike."
+    },
+    {
+     "kind": "source",
+     "id": 3,
+     "evidence_id": 806064,
+     "title": "CrowdStrike Falcon Endpoint Protection: Data/Solution_CrowdStrike.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/CrowdStrike Falcon Endpoint Protection/Data/Solution_CrowdStrike.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/CrowdStrike%20Falcon%20Endpoint%20Protection/Data/Solution_CrowdStrike.json#L2-L2",
+     "line_start": 2,
+     "line_end": 2,
+     "quote": "\"Name\": \"CrowdStrike Falcon Endpoint Protection\","
+    },
+    {
+     "kind": "source",
+     "id": 4,
+     "evidence_id": 806076,
+     "title": "CrowdStrike Falcon Endpoint Protection: CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/CrowdStrike Falcon Endpoint Protection/Data Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/CrowdStrike%20Falcon%20Endpoint%20Protection/Data%20Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json#L136-L136",
+     "line_start": 136,
+     "line_end": 136,
+     "quote": "\"dataType\": \"CrowdStrikeAlertsV2\","
+    },
+    {
+     "kind": "source",
+     "id": 5,
+     "evidence_id": 806077,
+     "title": "CrowdStrike Falcon Endpoint Protection: CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/CrowdStrike Falcon Endpoint Protection/Data Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/CrowdStrike%20Falcon%20Endpoint%20Protection/Data%20Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json#L434-L434",
+     "line_start": 434,
+     "line_end": 434,
+     "quote": "\"dataType\": \"CrowdStrikeDetectionsV2\","
+    }
+   ],
+   "run_id": "run_01MAENC8MCB9MY0NPKQZNBYMRW",
+   "input_tokens": 7076,
+   "output_tokens": 359,
+   "cost_usd": 0.0,
+   "latency_ms": 14048,
+   "error": null
+  },
+  {
+   "id": "r2b",
+   "question": "Which platforms pull in CrowdStrike Falcon alerts or detections?",
+   "answer": "The platforms that pull in CrowdStrike Falcon alerts or detections are:\n\n- **Elastic** with version 5.1.1 [1][2]\n- **Microsoft Sentinel** with version 3.5.0 [3][4][5]\n- **Splunk SOAR** with version 7.0.5 [6][7][8][9]",
+   "citations": [
+    {
+     "kind": "source",
+     "id": 1,
+     "evidence_id": 799963,
+     "title": "CrowdStrike: crowdstrike/manifest.yml",
+     "platform": "Elastic",
+     "path": "packages/crowdstrike/manifest.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/crowdstrike/manifest.yml#L2-L2",
+     "line_start": 2,
+     "line_end": 2,
+     "quote": "title: CrowdStrike"
+    },
+    {
+     "kind": "source",
+     "id": 2,
+     "evidence_id": 799968,
+     "title": "CrowdStrike: alert/manifest.yml",
+     "platform": "Elastic",
+     "path": "packages/crowdstrike/data_stream/alert/manifest.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/crowdstrike/data_stream/alert/manifest.yml#L1-L1",
+     "line_start": 1,
+     "line_end": 1,
+     "quote": "title: Collect alerts from CrowdStrike."
+    },
+    {
+     "kind": "source",
+     "id": 3,
+     "evidence_id": 806064,
+     "title": "CrowdStrike Falcon Endpoint Protection: Data/Solution_CrowdStrike.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/CrowdStrike Falcon Endpoint Protection/Data/Solution_CrowdStrike.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/CrowdStrike%20Falcon%20Endpoint%20Protection/Data/Solution_CrowdStrike.json#L2-L2",
+     "line_start": 2,
+     "line_end": 2,
+     "quote": "\"Name\": \"CrowdStrike Falcon Endpoint Protection\","
+    },
+    {
+     "kind": "source",
+     "id": 4,
+     "evidence_id": 806076,
+     "title": "CrowdStrike Falcon Endpoint Protection: CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/CrowdStrike Falcon Endpoint Protection/Data Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/CrowdStrike%20Falcon%20Endpoint%20Protection/Data%20Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json#L136-L136",
+     "line_start": 136,
+     "line_end": 136,
+     "quote": "\"dataType\": \"CrowdStrikeAlertsV2\","
+    },
+    {
+     "kind": "source",
+     "id": 5,
+     "evidence_id": 806077,
+     "title": "CrowdStrike Falcon Endpoint Protection: CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/CrowdStrike Falcon Endpoint Protection/Data Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/CrowdStrike%20Falcon%20Endpoint%20Protection/Data%20Connectors/CrowdStrikeAPI_ccp/CrowdStrikeAPI_PollingConfig.json#L434-L434",
+     "line_start": 434,
+     "line_end": 434,
+     "quote": "\"dataType\": \"CrowdStrikeDetectionsV2\","
+    },
+    {
+     "kind": "source",
+     "id": 6,
+     "evidence_id": 798141,
+     "title": "CrowdStrike OAuth API: src/app.py",
+     "platform": "Splunk SOAR",
+     "path": "crowdstrikeoauth/src/app.py",
+     "url": "https://github.com/splunk-soar-connectors/crowdstrikeoauth/blob/59ba617c98f27e6a1ee98d4bf878953f0aff6ba7/src/app.py#L106-L107",
+     "line_start": 106,
+     "line_end": 107,
+     "quote": "app = App(\n    name=\"CrowdStrike OAuth API\","
+    },
+    {
+     "kind": "source",
+     "id": 7,
+     "evidence_id": 798202,
+     "title": "CrowdStrike OAuth API: src/app.py",
+     "platform": "Splunk SOAR",
+     "path": "crowdstrikeoauth/src/app.py",
+     "url": "https://github.com/splunk-soar-connectors/crowdstrikeoauth/blob/59ba617c98f27e6a1ee98d4bf878953f0aff6ba7/src/app.py#L130-L130",
+     "line_start": 130,
+     "line_end": 130,
+     "quote": "@app.on_poll()"
+    },
+    {
+     "kind": "source",
+     "id": 8,
+     "evidence_id": 798190,
+     "title": "CrowdStrike OAuth API: actions/resolve_epp_alerts.py",
+     "platform": "Splunk SOAR",
+     "path": "crowdstrikeoauth/src/actions/resolve_epp_alerts.py",
+     "url": "https://github.com/splunk-soar-connectors/crowdstrikeoauth/blob/59ba617c98f27e6a1ee98d4bf878953f0aff6ba7/src/actions/resolve_epp_alerts.py#L57-L64",
+     "line_start": 57,
+     "line_end": 64,
+     "quote": "@app.action(\n    description=\"Update the status of the given EPP alerts\",\n    action_type=\"generic\",\n    read_only=False,\n    render_as=\"table\",\n    summary_type=ResolveEppAlertsSummary,\n)\ndef resolve_epp_alerts("
+    },
+    {
+     "kind": "source",
+     "id": 9,
+     "evidence_id": 798195,
+     "title": "CrowdStrike OAuth API: actions/update_epp_alerts.py",
+     "platform": "Splunk SOAR",
+     "path": "crowdstrikeoauth/src/actions/update_epp_alerts.py",
+     "url": "https://github.com/splunk-soar-connectors/crowdstrikeoauth/blob/59ba617c98f27e6a1ee98d4bf878953f0aff6ba7/src/actions/update_epp_alerts.py#L86-L93",
+     "line_start": 86,
+     "line_end": 93,
+     "quote": "@app.action(\n    description=\"Update the given EPP alerts\",\n    action_type=\"generic\",\n    read_only=False,\n    render_as=\"table\",\n    summary_type=UpdateEppAlertsSummary,\n)\ndef update_epp_alerts("
+    }
+   ],
+   "run_id": "run_01MAENCPBMBSEJK0NAMBR8TVYW",
+   "input_tokens": 7188,
+   "output_tokens": 471,
+   "cost_usd": 0.0,
+   "latency_ms": 16975,
+   "error": null
+  },
+  {
+   "id": "r3a",
+   "question": "Can any SOAR platform isolate a SentinelOne endpoint?",
+   "answer": "- Microsoft Defender for Endpoint on Microsoft Sentinel, version 3.2.1 [1][2][3][4][5][6] supports isolating a SentinelOne endpoint [7].\n\nThe available integration, Microsoft Defender for Endpoint, supports isolating a different endpoint [7].",
+   "citations": [
+    {
+     "kind": "source",
+     "id": 1,
+     "evidence_id": 807557,
+     "title": "MicrosoftDefenderForEndpoint: Data/Solution_MicrosoftDefenderEndpoint.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/MicrosoftDefenderForEndpoint/Data/Solution_MicrosoftDefenderEndpoint.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/MicrosoftDefenderForEndpoint/Data/Solution_MicrosoftDefenderEndpoint.json#L2-L2",
+     "line_start": 2,
+     "line_end": 2,
+     "quote": "\"Name\": \"MicrosoftDefenderForEndpoint\","
+    },
+    {
+     "kind": "source",
+     "id": 2,
+     "evidence_id": 807563,
+     "title": "MicrosoftDefenderForEndpoint: Isolate-MDEMachine-alert-trigger/azuredeploy.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/MicrosoftDefenderForEndpoint/Playbooks/Isolate-MDEMachine/Isolate-MDEMachine-alert-trigger/azuredeploy.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/MicrosoftDefenderForEndpoint/Playbooks/Isolate-MDEMachine/Isolate-MDEMachine-alert-trigger/azuredeploy.json#L37-L37",
+     "line_start": 37,
+     "line_end": 37,
+     "quote": "\"defaultValue\": \"Isolate-MDEMachine-alertTrigger\","
+    },
+    {
+     "kind": "source",
+     "id": 3,
+     "evidence_id": 807562,
+     "title": "MicrosoftDefenderForEndpoint: Isolate-MDE-Machine-entity-trigger/azuredeploy.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/MicrosoftDefenderForEndpoint/Playbooks/Isolate-MDEMachine/Isolate-MDE-Machine-entity-trigger/azuredeploy.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/MicrosoftDefenderForEndpoint/Playbooks/Isolate-MDEMachine/Isolate-MDE-Machine-entity-trigger/azuredeploy.json#L41-L41",
+     "line_start": 41,
+     "line_end": 41,
+     "quote": "\"defaultValue\": \"Isolate-MDEMachine-entityTrigger\","
+    },
+    {
+     "kind": "source",
+     "id": 4,
+     "evidence_id": 807564,
+     "title": "MicrosoftDefenderForEndpoint: Isolate-MDEMachine-incident-trigger/azuredeploy.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/MicrosoftDefenderForEndpoint/Playbooks/Isolate-MDEMachine/Isolate-MDEMachine-incident-trigger/azuredeploy.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/MicrosoftDefenderForEndpoint/Playbooks/Isolate-MDEMachine/Isolate-MDEMachine-incident-trigger/azuredeploy.json#L37-L37",
+     "line_start": 37,
+     "line_end": 37,
+     "quote": "\"defaultValue\": \"Isolate-MDEMachine-incidentTrigger\","
+    },
+    {
+     "kind": "source",
+     "id": 5,
+     "evidence_id": 807558,
+     "title": "MicrosoftDefenderForEndpoint: MicrosoftDefenderForEndpoint/SolutionMetadata.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/MicrosoftDefenderForEndpoint/SolutionMetadata.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/MicrosoftDefenderForEndpoint/SolutionMetadata.json#L21-L21",
+     "line_start": 21,
+     "line_end": 21,
+     "quote": "\"version\": \"3.2.1\""
+    },
+    {
+     "kind": "source",
+     "id": 6,
+     "evidence_id": 807560,
+     "title": "MicrosoftDefenderForEndpoint: MicrosoftDefenderForEndpoint/SolutionMetadata.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/MicrosoftDefenderForEndpoint/SolutionMetadata.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/MicrosoftDefenderForEndpoint/SolutionMetadata.json#L16-L16",
+     "line_start": 16,
+     "line_end": 16,
+     "quote": "\"name\": \"Microsoft Corporation\","
     },
     {
      "kind": "query",
-     "id": 2,
+     "id": 7,
      "evidence_id": null,
      "title": "Index query Q2",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKJCZGV56648R3PY7CWFKK",
+     "url": "/runs/run_01MAEND6YCY0WEQVNQ36B12V8D",
      "line_start": null,
      "line_end": null,
-     "quote": "1127 found. use_case: 10, api_call: 4, field_mapping: 1112, permission: 0. Not read yet, so unknown rather than absent: permission."
+     "quote": "23 found. use_case: 18, api_call: 0, permission: 0, field_mapping: 4. Not read yet, so unknown rather than absent: api_call, permission."
     }
    ],
-   "run_id": "run_01MAEKJCZGV56648R3PY7CWFKK",
-   "input_tokens": 14817,
-   "output_tokens": 508,
+   "run_id": "run_01MAEND6YCY0WEQVNQ36B12V8D",
+   "input_tokens": 14838,
+   "output_tokens": 668,
    "cost_usd": 0.0,
-   "latency_ms": 32383,
+   "latency_ms": 35398,
    "error": null
   },
   {
@@ -811,11 +799,11 @@
    "question": "Which platforms let me quarantine a device with SentinelOne?",
    "answer": "The indexed data does not answer this question: “Which platforms let me quarantine a device with SentinelOne?”\n\nIndexed: 80 integrations (Datadog 20, Elastic 20, Microsoft Sentinel 20, Splunk SOAR 20).",
    "citations": [],
-   "run_id": "run_01MAEKKCKTMVVGSH4392A7MPSF",
-   "input_tokens": 6789,
-   "output_tokens": 218,
+   "run_id": "run_01MAENE9GYK7QVK7Q2Z6YV74Y1",
+   "input_tokens": 6734,
+   "output_tokens": 229,
    "cost_usd": 0.0,
-   "latency_ms": 9381,
+   "latency_ms": 9309,
    "error": null
   },
   {
@@ -826,7 +814,7 @@
     {
      "kind": "source",
      "id": 1,
-     "evidence_id": 796988,
+     "evidence_id": 809104,
      "title": "Okta Single Sign-On: OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/Okta Single Sign-On/Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
@@ -838,7 +826,7 @@
     {
      "kind": "source",
      "id": 2,
-     "evidence_id": 796995,
+     "evidence_id": 809111,
      "title": "Okta Single Sign-On: OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/Okta Single Sign-On/Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
@@ -848,26 +836,26 @@
      "quote": "ActorUserId = userId,ActorUserIdType = iff(isempty(userId),\\\"\\\", \\\"OktaId\\\"),ActorUsername = username,ActorUsernameType = iff(isempty(username), \\\"\\\", \\\"UPN\\\"),ActorUserType = tostring(OktaActorUserType[tostring(actor.type)]),OriginalUserType = tostring(actor.type),AuthenticationContextAuthenticationProvider = tostring(authenticationContext.authenticationProvider),AuthenticationContextAuthenticationStep = toint(authenticationContext.authenticationStep),AuthenticationContextCredentialProvider = t"
     }
    ],
-   "run_id": "run_01MAEKKNSAEQJTSNFWNFATZRA5",
+   "run_id": "run_01MAENEJM6YQS5GC9N2AGNN2RG",
    "input_tokens": 5356,
    "output_tokens": 180,
    "cost_usd": 0.0,
-   "latency_ms": 7015,
+   "latency_ms": 6998,
    "error": null
   },
   {
    "id": "r4b",
    "question": "Compare how Elastic and Splunk map Okta actor.id.",
-   "answer": "- Elastic to Splunk: `user.id` (mapped via `okta.actor.id`) [1][2]\n- Elastic to Elastic: `client.user.id` (mapped via `okta.actor.id`) [1][3]\n- Elastic to Elastic: `source.user.id` (mapped via `okta.actor.id`) [1][4]\n\nNo mappings found for Splunk. [5]\n\nNo Splunk integrations have been indexed yet. [5]",
+   "answer": "- **Elastic**:\n  - **user.id** (mapped from **json.actor.id** to **ECS** schema) [1][2]\n  - **client.user.id** (mapped from **json.actor.id** to **ECS** schema) [1][3]\n  - **source.user.id** (mapped from **json.actor.id** to **ECS** schema) [1][4]\n\nNo mappings for Okta actor.id have been indexed on Splunk yet. [5]\n\nNo Splunk integrations have been indexed yet. [5]",
    "citations": [
     {
      "kind": "source",
      "id": 1,
-     "evidence_id": 791091,
+     "evidence_id": 803200,
      "title": "Okta: ingest_pipeline/default.yml",
      "platform": "Elastic",
      "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L260-L261",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L260-L261",
      "line_start": 260,
      "line_end": 261,
      "quote": "field: json.actor.id\n      target_field: okta.actor.id"
@@ -875,11 +863,11 @@
     {
      "kind": "source",
      "id": 2,
-     "evidence_id": 791183,
+     "evidence_id": 803292,
      "title": "Okta: ingest_pipeline/default.yml",
      "platform": "Elastic",
      "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L713-L714",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L713-L714",
      "line_start": 713,
      "line_end": 714,
      "quote": "field: user.id\n      copy_from: okta.actor.id"
@@ -887,11 +875,11 @@
     {
      "kind": "source",
      "id": 3,
-     "evidence_id": 791187,
+     "evidence_id": 803296,
      "title": "Okta: ingest_pipeline/default.yml",
      "platform": "Elastic",
      "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L701-L702",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L701-L702",
      "line_start": 701,
      "line_end": 702,
      "quote": "field: client.user.id\n      value: \"{{{okta.actor.id}}}\""
@@ -899,11 +887,11 @@
     {
      "kind": "source",
      "id": 4,
-     "evidence_id": 791188,
+     "evidence_id": 803297,
      "title": "Okta: ingest_pipeline/default.yml",
      "platform": "Elastic",
      "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L707-L708",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L707-L708",
      "line_start": 707,
      "line_end": 708,
      "quote": "field: source.user.id\n      value: \"{{{okta.actor.id}}}\""
@@ -915,23 +903,23 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKKWMTVDXSPMWEQZN9A6HF",
+     "url": "/runs/run_01MAENESF51B1RHANBBDS524CX",
      "line_start": null,
      "line_end": null,
      "quote": "1 found. Elastic: 75. No Splunk integrations have been indexed yet."
     }
    ],
-   "run_id": "run_01MAEKKWMTVDXSPMWEQZN9A6HF",
-   "input_tokens": 6880,
-   "output_tokens": 260,
+   "run_id": "run_01MAENESF51B1RHANBBDS524CX",
+   "input_tokens": 6845,
+   "output_tokens": 299,
    "cost_usd": 0.0,
-   "latency_ms": 10667,
+   "latency_ms": 11191,
    "error": null
   },
   {
    "id": "r5a",
    "question": "Which platforms have an integration that calls Okta's /api/v1/logs endpoint?",
-   "answer": "There is 1 integration on Microsoft Sentinel that calls Okta's /api/v1/logs endpoint [1].\n\n- The integration name is Okta Single Sign-On [2].\n- The platform is Microsoft Sentinel [2].\n- The version is 3.2.3 [2].\n- The products it covers are Okta [2].\n- The use cases are [DEPRECATED] Okta Single Sign-On (using Azure Function) and Okta Single Sign-On (via Codeless Connector Framework) [3][4].\n- The API call is GET /api/v1/logs [5].\n- The field mappings include `actor.alternateId` -> `OriginalUserId` and `userId`, `actor.displayName` -> `actor_displayName_s`, `actor.id` -> `OriginalUserId` and `userId`, `ActorDetailEntry` -> `actor_detailEntry_s`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, `actor.detailEntry` -> `ActorDetailEntry`, [6] [7] [8] [9]\n\nOnly the first 10 of 100 field mappings were read. [1]",
+   "answer": "There is 1 integration for Okta that calls its /api/v1/logs endpoint: Elastic [1].\n\nThis integration, named Okta, is version 3.20.1 and published by elastic/security-service-integrations. [2] [3] [4]\n\nThe use case it supports is:\n- system: logs ingestion\n\nThe API calls it makes are:\n- /api/v1/logs: logs ingestion [3]\n- /oauth2/v1/token: authentication, with OAuth2 client credentials authentication and no pagination [5]\n\nPermissions required for this integration are:\n\nField mappings are:\n- _behaviors_object -> okta.debug_context.debug_data.behaviors, target schema: custom [6]\n- client.user.name -> client.user.email, target schema: ECS [7]\n- destination.as.asn -> destination.as.number, target schema: ECS [8]\n- destination.as.organization_name -> destination.as.organization.name, target schema: ECS [9]\n- json.actor.alternateId -> okta.actor.alternate_id, target schema: custom [10]\n- json.actor.displayName -> okta.actor.display_name, target schema: custom [11]\n- json.actor.id -> okta.actor.id, target schema: custom [12]\n- json.actor.type -> okta.actor.type, target schema: custom [13]\n- json.authenticationContext.authenticationProvider -> okta.authentication_context.authentication_provider, target schema: custom [14]\n\nOnly the first 10 of 112 field mappings were read. [1]",
    "citations": [
     {
      "kind": "query",
@@ -940,113 +928,173 @@
      "title": "Index query Q2",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKM72E63MQKQVWGGDZWT6J",
+     "url": "/runs/run_01MAENF4D454YHC0252RTZ29Y5",
      "line_start": null,
      "line_end": null,
-     "quote": "107 found. use_case: 5, api_call: 1, field_mapping: 100, permission: 0. Not read yet, so unknown rather than absent: permission."
+     "quote": "117 found. use_case: 1, api_call: 2, permission: 1, field_mapping: 112"
     },
     {
      "kind": "source",
      "id": 2,
-     "evidence_id": 796978,
-     "title": "Okta Single Sign-On: data/Solution_Okta.json",
-     "platform": "Microsoft Sentinel",
-     "path": "Solutions/Okta Single Sign-On/data/Solution_Okta.json",
-     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/data/Solution_Okta.json#L2-L2",
+     "evidence_id": 803188,
+     "title": "Okta: okta/manifest.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/manifest.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/manifest.yml#L2-L2",
      "line_start": 2,
      "line_end": 2,
-     "quote": "\"Name\": \"Okta Single Sign-On\","
+     "quote": "title: Okta"
     },
     {
      "kind": "source",
      "id": 3,
-     "evidence_id": 796984,
-     "title": "Okta Single Sign-On: OktaSingleSign-On/Connector_REST_API_FunctionApp_Okta.json",
-     "platform": "Microsoft Sentinel",
-     "path": "Solutions/Okta Single Sign-On/Data Connectors/OktaSingleSign-On/Connector_REST_API_FunctionApp_Okta.json",
-     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/Data%20Connectors/OktaSingleSign-On/Connector_REST_API_FunctionApp_Okta.json#L3-L3",
-     "line_start": 3,
-     "line_end": 3,
-     "quote": "\"title\": \"[DEPRECATED] Okta Single Sign-On (using Azure Function)\","
+     "evidence_id": 803307,
+     "title": "Okta: okta/manifest.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/manifest.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/manifest.yml#L46-L53",
+     "line_start": 46,
+     "line_end": 53,
+     "quote": "- name: url\n            type: text\n            title: Okta System Log API URL\n            multi: false\n            required: true\n            show_user: true\n            section: connection_settings\n            description: This is the URL of your Okta System Log API. For example, https://dev-123456.okta.com/api/v1/logs."
     },
     {
      "kind": "source",
      "id": 4,
-     "evidence_id": 796983,
-     "title": "Okta Single Sign-On: OktaNativePollerConnectorV2/OktaSSOv2_DataConnectorDefinition.json",
-     "platform": "Microsoft Sentinel",
-     "path": "Solutions/Okta Single Sign-On/Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DataConnectorDefinition.json",
-     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/Data%20Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DataConnectorDefinition.json#L10-L10",
-     "line_start": 10,
-     "line_end": 10,
-     "quote": "\"title\": \"Okta Single Sign-On (via Codeless Connector Framework)\","
+     "evidence_id": 803189,
+     "title": "Okta: okta/manifest.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/manifest.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/manifest.yml#L3-L3",
+     "line_start": 3,
+     "line_end": 3,
+     "quote": "version: \"3.20.1\""
     },
     {
      "kind": "source",
      "id": 5,
-     "evidence_id": 797088,
-     "title": "Okta Single Sign-On: OktaNativePollerConnectorV2/OktaSSOv2_PollingConfig.json",
-     "platform": "Microsoft Sentinel",
-     "path": "Solutions/Okta Single Sign-On/Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_PollingConfig.json",
-     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/Data%20Connectors/OktaNativePollerConnectorV2/OktaSSOv2_PollingConfig.json#L32-L39",
-     "line_start": 32,
-     "line_end": 39,
-     "quote": "\"type\": \"APIKey\"\n            },\n            \"request\": {\n                \"apiEndpoint\": \"https://{{domainname}}/api/v1/logs\",\n                \"rateLimitQPS\": 1,\n                \"paginatedCallsPerSecond\": 1.0,\n                \"queryWindowInMin\": 5,\n                \"httpMethod\": \"GET\","
+     "evidence_id": 803308,
+     "title": "Okta: stream/httpjson.yml.hbs",
+     "platform": "Elastic",
+     "path": "packages/okta/data_stream/system/agent/stream/httpjson.yml.hbs",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/agent/stream/httpjson.yml.hbs#L36-L38",
+     "line_start": 36,
+     "line_end": 38,
+     "quote": "auth.oauth2.token_url: {{okta_domain_url}}/oauth2/v1/token\nauth.oauth2.client.id: {{client_id}}\nauth.oauth2.client.secret: {{api_key}}"
     },
     {
      "kind": "source",
      "id": 6,
-     "evidence_id": 796991,
-     "title": "Okta Single Sign-On: OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
-     "platform": "Microsoft Sentinel",
-     "path": "Solutions/Okta Single Sign-On/Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
-     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/Data%20Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DCR.json#L100-L100",
-     "line_start": 100,
-     "line_end": 100,
-     "quote": "ActorDetailEntry = actor.detailEntry,ActorDisplayName = tostring(actor.displayName),OriginalUserId = tostring(actor.id),OriginalActorAlternateId = tostring(actor.alternateId),ActorUserId = userId,ActorUserIdType = iff(isempty(userId),\\\"\\\", \\\"OktaId\\\"),ActorUsername = username,ActorUsernameType = iff(isempty(username), \\\"\\\", \\\"UPN\\\"),ActorUserType = tostring(OktaActorUserType[tostring(actor.type)]),OriginalUserType = tostring(actor.type),AuthenticationContextAuthenticationProvider = tostring(auth"
+     "evidence_id": 803243,
+     "title": "Okta: ingest_pipeline/no_use_flattened_debug.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/no_use_flattened_debug.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/no_use_flattened_debug.yml#L32-L33",
+     "line_start": 32,
+     "line_end": 33,
+     "quote": "field: _behaviors_object\n      target_field: okta.debug_context.debug_data.behaviors"
     },
     {
      "kind": "source",
      "id": 7,
-     "evidence_id": 797043,
-     "title": "Okta Single Sign-On: Parsers/OktaSSO.yaml",
-     "platform": "Microsoft Sentinel",
-     "path": "Solutions/Okta Single Sign-On/Parsers/OktaSSO.yaml",
-     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/Parsers/OktaSSO.yaml#L110-L110",
-     "line_start": 110,
-     "line_end": 110,
-     "quote": "actor_detailEntry_s=tostring(ActorDetailEntry),"
+     "evidence_id": 803284,
+     "title": "Okta: ingest_pipeline/default.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L249-L250",
+     "line_start": 249,
+     "line_end": 250,
+     "quote": "field: client.user.email\n      copy_from: client.user.name"
     },
     {
      "kind": "source",
      "id": 8,
-     "evidence_id": 796993,
-     "title": "Okta Single Sign-On: OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
-     "platform": "Microsoft Sentinel",
-     "path": "Solutions/Okta Single Sign-On/Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
-     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/Data%20Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DCR.json#L100-L100",
-     "line_start": 100,
-     "line_end": 100,
-     "quote": "OriginalUserId = tostring(actor.id),OriginalActorAlternateId = tostring(actor.alternateId),ActorUserId = userId,ActorUserIdType = iff(isempty(userId),\\\"\\\", \\\"OktaId\\\"),ActorUsername = username,ActorUsernameType = iff(isempty(username), \\\"\\\", \\\"UPN\\\"),ActorUserType = tostring(OktaActorUserType[tostring(actor.type)]),OriginalUserType = tostring(actor.type),AuthenticationContextAuthenticationProvider = tostring(authenticationContext.authenticationProvider),AuthenticationContextAuthenticationStep ="
+     "evidence_id": 803239,
+     "title": "Okta: ingest_pipeline/default.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L844-L845",
+     "line_start": 844,
+     "line_end": 845,
+     "quote": "field: destination.as.asn\n      target_field: destination.as.number"
     },
     {
      "kind": "source",
      "id": 9,
-     "evidence_id": 796988,
-     "title": "Okta Single Sign-On: OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
-     "platform": "Microsoft Sentinel",
-     "path": "Solutions/Okta Single Sign-On/Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
-     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/Data%20Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DCR.json#L100-L100",
-     "line_start": 100,
-     "line_end": 100,
-     "quote": "userId = iff((tostring(actor.id) == \\\"unknown\\\"), \\\"\\\", tostring(actor.id))"
+     "evidence_id": 803240,
+     "title": "Okta: ingest_pipeline/default.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L849-L850",
+     "line_start": 849,
+     "line_end": 850,
+     "quote": "field: destination.as.organization_name\n      target_field: destination.as.organization.name"
+    },
+    {
+     "kind": "source",
+     "id": 10,
+     "evidence_id": 803198,
+     "title": "Okta: ingest_pipeline/default.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L217-L218",
+     "line_start": 217,
+     "line_end": 218,
+     "quote": "field: json.actor.alternateId\n      target_field: okta.actor.alternate_id"
+    },
+    {
+     "kind": "source",
+     "id": 11,
+     "evidence_id": 803199,
+     "title": "Okta: ingest_pipeline/default.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L254-L255",
+     "line_start": 254,
+     "line_end": 255,
+     "quote": "field: json.actor.displayName\n      target_field: okta.actor.display_name"
+    },
+    {
+     "kind": "source",
+     "id": 12,
+     "evidence_id": 803200,
+     "title": "Okta: ingest_pipeline/default.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L260-L261",
+     "line_start": 260,
+     "line_end": 261,
+     "quote": "field: json.actor.id\n      target_field: okta.actor.id"
+    },
+    {
+     "kind": "source",
+     "id": 13,
+     "evidence_id": 803201,
+     "title": "Okta: ingest_pipeline/default.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L266-L267",
+     "line_start": 266,
+     "line_end": 267,
+     "quote": "field: json.actor.type\n      target_field: okta.actor.type"
+    },
+    {
+     "kind": "source",
+     "id": 14,
+     "evidence_id": 803221,
+     "title": "Okta: ingest_pipeline/default.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L404-L405",
+     "line_start": 404,
+     "line_end": 405,
+     "quote": "field: json.authenticationContext.authenticationProvider\n      target_field: okta.authentication_context.authentication_provider"
     }
    ],
-   "run_id": "run_01MAEKM72E63MQKQVWGGDZWT6J",
-   "input_tokens": 14741,
-   "output_tokens": 2106,
+   "run_id": "run_01MAENF4D454YHC0252RTZ29Y5",
+   "input_tokens": 14150,
+   "output_tokens": 1543,
    "cost_usd": 0.0,
-   "latency_ms": 65079,
+   "latency_ms": 47739,
    "error": null
   },
   {
@@ -1061,23 +1109,23 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKP6MHWNTGPTAVGKP68V3A",
+     "url": "/runs/run_01MAENGK19RN0HA8W2BZF556GR",
      "line_start": null,
      "line_end": null,
      "quote": "0 found. None found. Searched all 80 indexed integrations."
     }
    ],
-   "run_id": "run_01MAEKP6MHWNTGPTAVGKP68V3A",
+   "run_id": "run_01MAENGK19RN0HA8W2BZF556GR",
    "input_tokens": 6320,
    "output_tokens": 185,
    "cost_usd": 0.0,
-   "latency_ms": 6007,
+   "latency_ms": 5821,
    "error": null
   },
   {
    "id": "r6a",
    "question": "Which products have SIEM coverage but lack any SOAR action?",
-   "answer": "There are no products with SIEM coverage but lacking any SOAR actions based on the provided data. [1]",
+   "answer": "The product with SIEM coverage but lacking any SOAR actions is Google Workspace [1].\n\n- Google Workspace has SIEM coverage on platforms Elastic and Microsoft Sentinel [2][3].\n- Google Workspace lacks SOAR actions [2][3].",
    "citations": [
     {
      "kind": "query",
@@ -1086,17 +1134,41 @@
      "title": "Index query Q2",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKPCGHZWPAWPA9QTP4Y6DD",
+     "url": "/runs/run_01MAENGRQGJY9J6BRW2TKAQQ5S",
      "line_start": null,
      "line_end": null,
      "quote": "1 found. SIEM: 1"
+    },
+    {
+     "kind": "source",
+     "id": 2,
+     "evidence_id": 801133,
+     "title": "Google Workspace: access_transparency/manifest.yml",
+     "platform": "Elastic",
+     "path": "packages/google_workspace/data_stream/access_transparency/manifest.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/google_workspace/data_stream/access_transparency/manifest.yml#L7-L7",
+     "line_start": 7,
+     "line_end": 7,
+     "quote": "description: Collect Access Transparency logs using httpjson input."
+    },
+    {
+     "kind": "source",
+     "id": 3,
+     "evidence_id": 807430,
+     "title": "Google Workspace: GoogleWorkspaceTemplate_ccp/GoogleWorkspaceReports_DataConnectorDefinition.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/GoogleWorkspaceReports/Data Connectors/GoogleWorkspaceTemplate_ccp/GoogleWorkspaceReports_DataConnectorDefinition.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/GoogleWorkspaceReports/Data%20Connectors/GoogleWorkspaceTemplate_ccp/GoogleWorkspaceReports_DataConnectorDefinition.json#L10-L10",
+     "line_start": 10,
+     "line_end": 10,
+     "quote": "\"title\": \"Google Workspace Activities (via Codeless Connector Framework)\","
     }
    ],
-   "run_id": "run_01MAEKPCGHZWPAWPA9QTP4Y6DD",
-   "input_tokens": 11746,
-   "output_tokens": 160,
+   "run_id": "run_01MAENGRQGJY9J6BRW2TKAQQ5S",
+   "input_tokens": 10241,
+   "output_tokens": 162,
    "cost_usd": 0.0,
-   "latency_ms": 7119,
+   "latency_ms": 4840,
    "error": null
   },
   {
@@ -1104,57 +1176,33 @@
    "question": "Show the coverage gaps: products in SIEM with nothing in SOAR.",
    "answer": "The indexed data does not answer this question: “Show the coverage gaps: products in SIEM with nothing in SOAR.”\n\nIndexed: 80 integrations (Datadog 20, Elastic 20, Microsoft Sentinel 20, Splunk SOAR 20).",
    "citations": [],
-   "run_id": "run_01MAEKPKFBYGDVWPQH8H7KH3PX",
+   "run_id": "run_01MAENGXF1KK4YN8RFKEDEZ3SR",
    "input_tokens": 10408,
    "output_tokens": 190,
    "cost_usd": 0.0,
-   "latency_ms": 6862,
+   "latency_ms": 6792,
    "error": null
   },
   {
    "id": "r7a",
    "question": "What can the Splunk SOAR app for Okta do?",
-   "answer": "- Splunk SOAR app for Okta: version 3.0.0 [1][2][3]\n\nThe Splunk SOAR app for Okta can perform the following use cases:\n\n- **add group**: Adds a group to Okta [4]\n- **add group user**: Adds a user to a group in Okta [5]\n- **assign role**: Assigns a role to a user in Okta [6]\n- **clear user sessions**: Clears user sessions in Okta [7]\n- **disable user**: Disables a user in Okta [8]\n- **enable user**: Enables a user in Okta [9]\n- **get group**: Retrieves a group from Okta [10]\n- **get user**: Retrieves a user from Okta [11]\n- **get user groups**: Retrieves the groups a user belongs to in Okta [12]\n\nOnly the first 10 of 18 use cases were read. [13]",
+   "answer": "There are 19 use cases for the Splunk SOAR app for Okta [1].\n\n- **add group**: Adds a group to Okta [2]\n- **add group user**: Adds a user to a group in Okta [3]\n- **assign role**: Assigns a role to a user in Okta [4]\n- **clear user sessions**: Clears user sessions in Okta [5]\n- **disable user**: Disables a user in Okta [6]\n- **enable user**: Enables a user in Okta [7]\n- **get group**: Retrieves a group from Okta [8]\n- **get user**: Retrieves a user from Okta [9]\n- **get user groups**: Retrieves the groups a user belongs to in Okta [10]\n- **list providers**: Retrieves the list of providers in Okta [11]\n- **list roles**: Retrieves the list of roles in Okta [12]\n- **list user groups**: Retrieves the groups a user belongs to in Okta [13]\n- **list users**: Retrieves the list of users in Okta [14]\n- **remove group user**: Removes a user from a group in Okta [15]\n- **reset password**: Resets a user's password in Okta [16]\n- **send push notification**: Sends a push notification to a user in Okta [17]\n- **set password**: Sets a user's password in Okta [18]\n- **unassign role**: Unassigns a role from a user in Okta [19]\n\nThese use cases cover **identity management** and **incident response** categories. The Splunk SOAR app for Okta is available in the Splunk SOAR catalog and is version 3.0.0. [20] [21] No API calls, permissions, or field mappings are available for this integration.",
    "citations": [
     {
-     "kind": "source",
+     "kind": "query",
      "id": 1,
-     "evidence_id": 798396,
-     "title": "Okta: okta/okta.json",
-     "platform": "Splunk SOAR",
-     "path": "okta/okta.json",
-     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L11-L11",
-     "line_start": 11,
-     "line_end": 11,
-     "quote": "\"name\": \"Okta\","
+     "evidence_id": null,
+     "title": "Index query Q2",
+     "platform": null,
+     "path": "",
+     "url": "/runs/run_01MAENH43P7SJHDYGVGSVHMKPE",
+     "line_start": null,
+     "line_end": null,
+     "quote": "19 found. use_case: 18, api_call: 0, permission: 0, field_mapping: 0. Not read yet, so unknown rather than absent: api_call, permission, field_mapping."
     },
     {
      "kind": "source",
      "id": 2,
-     "evidence_id": 798397,
-     "title": "Okta: okta/okta.json",
-     "platform": "Splunk SOAR",
-     "path": "okta/okta.json",
-     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L16-L16",
-     "line_start": 16,
-     "line_end": 16,
-     "quote": "\"app_version\": \"3.0.0\","
-    },
-    {
-     "kind": "source",
-     "id": 3,
-     "evidence_id": 798399,
-     "title": "Okta: okta/okta.json",
-     "platform": "Splunk SOAR",
-     "path": "okta/okta.json",
-     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L10-L10",
-     "line_start": 10,
-     "line_end": 10,
-     "quote": "\"publisher\": \"Splunk\","
-    },
-    {
-     "kind": "source",
-     "id": 4,
      "evidence_id": 798405,
      "title": "Okta: okta/okta.json",
      "platform": "Splunk SOAR",
@@ -1166,7 +1214,7 @@
     },
     {
      "kind": "source",
-     "id": 5,
+     "id": 3,
      "evidence_id": 798417,
      "title": "Okta: okta/okta.json",
      "platform": "Splunk SOAR",
@@ -1178,7 +1226,7 @@
     },
     {
      "kind": "source",
-     "id": 6,
+     "id": 4,
      "evidence_id": 798415,
      "title": "Okta: okta/okta.json",
      "platform": "Splunk SOAR",
@@ -1190,7 +1238,7 @@
     },
     {
      "kind": "source",
-     "id": 7,
+     "id": 5,
      "evidence_id": 798409,
      "title": "Okta: okta/okta.json",
      "platform": "Splunk SOAR",
@@ -1202,7 +1250,7 @@
     },
     {
      "kind": "source",
-     "id": 8,
+     "id": 6,
      "evidence_id": 798408,
      "title": "Okta: okta/okta.json",
      "platform": "Splunk SOAR",
@@ -1214,7 +1262,7 @@
     },
     {
      "kind": "source",
-     "id": 9,
+     "id": 7,
      "evidence_id": 798410,
      "title": "Okta: okta/okta.json",
      "platform": "Splunk SOAR",
@@ -1226,7 +1274,7 @@
     },
     {
      "kind": "source",
-     "id": 10,
+     "id": 8,
      "evidence_id": 798412,
      "title": "Okta: okta/okta.json",
      "platform": "Splunk SOAR",
@@ -1238,7 +1286,7 @@
     },
     {
      "kind": "source",
-     "id": 11,
+     "id": 9,
      "evidence_id": 798411,
      "title": "Okta: okta/okta.json",
      "platform": "Splunk SOAR",
@@ -1250,7 +1298,7 @@
     },
     {
      "kind": "source",
-     "id": 12,
+     "id": 10,
      "evidence_id": 798419,
      "title": "Okta: okta/okta.json",
      "platform": "Splunk SOAR",
@@ -1261,23 +1309,143 @@
      "quote": "\"action\": \"get user groups\",\n            \"identifier\": \"get_user_groups\",\n            \"description\": \"List groups the user is part of\","
     },
     {
-     "kind": "query",
+     "kind": "source",
+     "id": 11,
+     "evidence_id": 798413,
+     "title": "Okta: okta/okta.json",
+     "platform": "Splunk SOAR",
+     "path": "okta/okta.json",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L2889-L2890",
+     "line_start": 2889,
+     "line_end": 2890,
+     "quote": "\"action\": \"list providers\",\n            \"description\": \"List identity providers (IdPs) in your organization\","
+    },
+    {
+     "kind": "source",
+     "id": 12,
+     "evidence_id": 798414,
+     "title": "Okta: okta/okta.json",
+     "platform": "Splunk SOAR",
+     "path": "okta/okta.json",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L3222-L3223",
+     "line_start": 3222,
+     "line_end": 3223,
+     "quote": "\"action\": \"list roles\",\n            \"description\": \"Lists all roles assigned to a user\","
+    },
+    {
+     "kind": "source",
      "id": 13,
-     "evidence_id": null,
-     "title": "Index query Q2",
-     "platform": null,
-     "path": "",
-     "url": "/runs/run_01MAEKPT67EFJQT26RCZR32M2G",
-     "line_start": null,
-     "line_end": null,
-     "quote": "19 found. use_case: 18, api_call: 0, field_mapping: 0, permission: 0. Not read yet, so unknown rather than absent: api_call, field_mapping, permission."
+     "evidence_id": 798404,
+     "title": "Okta: okta/okta.json",
+     "platform": "Splunk SOAR",
+     "path": "okta/okta.json",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L820-L821",
+     "line_start": 820,
+     "line_end": 821,
+     "quote": "\"action\": \"list user groups\",\n            \"description\": \"Enumerates Groups in your organization with pagination. A subset of Groups can be returned that match a supported filter expression or query\","
+    },
+    {
+     "kind": "source",
+     "id": 14,
+     "evidence_id": 798403,
+     "title": "Okta: okta/okta.json",
+     "platform": "Splunk SOAR",
+     "path": "okta/okta.json",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L469-L470",
+     "line_start": 469,
+     "line_end": 470,
+     "quote": "\"action\": \"list users\",\n            \"description\": \"Get the list of users\","
+    },
+    {
+     "kind": "source",
+     "id": 15,
+     "evidence_id": 798418,
+     "title": "Okta: okta/okta.json",
+     "platform": "Splunk SOAR",
+     "path": "okta/okta.json",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L3928-L3930",
+     "line_start": 3928,
+     "line_end": 3930,
+     "quote": "\"action\": \"remove group user\",\n            \"identifier\": \"remove_group_user\",\n            \"description\": \"Remove a user from a group\","
+    },
+    {
+     "kind": "source",
+     "id": 16,
+     "evidence_id": 798406,
+     "title": "Okta: okta/okta.json",
+     "platform": "Splunk SOAR",
+     "path": "okta/okta.json",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L1275-L1276",
+     "line_start": 1275,
+     "line_end": 1276,
+     "quote": "\"action\": \"reset password\",\n            \"description\": \"Generate a one-time token that can be used to reset the user's password\","
+    },
+    {
+     "kind": "source",
+     "id": 17,
+     "evidence_id": 798402,
+     "title": "Okta: okta/okta.json",
+     "platform": "Splunk SOAR",
+     "path": "okta/okta.json",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L56-L57",
+     "line_start": 56,
+     "line_end": 57,
+     "quote": "\"action\": \"send push notification\",\n            \"description\": \"Validate the user prompt with push notification\","
+    },
+    {
+     "kind": "source",
+     "id": 18,
+     "evidence_id": 798407,
+     "title": "Okta: okta/okta.json",
+     "platform": "Splunk SOAR",
+     "path": "okta/okta.json",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L1378-L1379",
+     "line_start": 1378,
+     "line_end": 1379,
+     "quote": "\"action\": \"set password\",\n            \"description\": \"Set the password of a user without validating existing credentials\","
+    },
+    {
+     "kind": "source",
+     "id": 19,
+     "evidence_id": 798416,
+     "title": "Okta: okta/okta.json",
+     "platform": "Splunk SOAR",
+     "path": "okta/okta.json",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L3688-L3689",
+     "line_start": 3688,
+     "line_end": 3689,
+     "quote": "\"action\": \"unassign role\",\n            \"description\": \"Unassign a role to a user\","
+    },
+    {
+     "kind": "source",
+     "id": 20,
+     "evidence_id": 798396,
+     "title": "Okta: okta/okta.json",
+     "platform": "Splunk SOAR",
+     "path": "okta/okta.json",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L11-L11",
+     "line_start": 11,
+     "line_end": 11,
+     "quote": "\"name\": \"Okta\","
+    },
+    {
+     "kind": "source",
+     "id": 21,
+     "evidence_id": 798397,
+     "title": "Okta: okta/okta.json",
+     "platform": "Splunk SOAR",
+     "path": "okta/okta.json",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L16-L16",
+     "line_start": 16,
+     "line_end": 16,
+     "quote": "\"app_version\": \"3.0.0\","
     }
    ],
-   "run_id": "run_01MAEKPT67EFJQT26RCZR32M2G",
-   "input_tokens": 10811,
-   "output_tokens": 911,
+   "run_id": "run_01MAENH43P7SJHDYGVGSVHMKPE",
+   "input_tokens": 11407,
+   "output_tokens": 1041,
    "cost_usd": 0.0,
-   "latency_ms": 33390,
+   "latency_ms": 39465,
    "error": null
   },
   {
@@ -1316,17 +1484,17 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKQTTKR5Q144YMDPZ11VXR",
+     "url": "/runs/run_01MAENJANBSQ9VY18JN5XWFXN8",
      "line_start": null,
      "line_end": null,
      "quote": "1 found. Splunk SOAR: 1. get_integration lists the use cases, API calls and mappings of one row."
     }
    ],
-   "run_id": "run_01MAEKQTTKR5Q144YMDPZ11VXR",
+   "run_id": "run_01MAENJANBSQ9VY18JN5XWFXN8",
    "input_tokens": 6572,
    "output_tokens": 224,
    "cost_usd": 0.0,
-   "latency_ms": 7997,
+   "latency_ms": 7936,
    "error": null
   },
   {
@@ -1341,7 +1509,7 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKR2MVE42HKCXKJWFH9M5J",
+     "url": "/runs/run_01MAENJJDKN8FJZZA6SQZYFQ98",
      "line_start": null,
      "line_end": null,
      "quote": "1 found. Datadog: 1. get_integration lists the use cases, API calls and mappings of one row."
@@ -1371,11 +1539,11 @@
      "quote": "## 1.0.0 / 2024-09-26\n\n***Added***:\n\n* Initial Release"
     }
    ],
-   "run_id": "run_01MAEKR2MVE42HKCXKJWFH9M5J",
+   "run_id": "run_01MAENJJDKN8FJZZA6SQZYFQ98",
    "input_tokens": 5041,
    "output_tokens": 58,
    "cost_usd": 0.0,
-   "latency_ms": 2346,
+   "latency_ms": 2314,
    "error": null
   },
   {
@@ -1390,7 +1558,7 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKR4YH54EK51WWNHKBVKVN",
+     "url": "/runs/run_01MAENJMP714BM8EPND8ZYHBNG",
      "line_start": null,
      "line_end": null,
      "quote": "1 found. Datadog: 1. get_integration lists the use cases, API calls and mappings of one row."
@@ -1420,11 +1588,11 @@
      "quote": "## 1.0.0 / 2024-10-04\n\n***Added***:\n\n* Initial Release"
     }
    ],
-   "run_id": "run_01MAEKR4YH54EK51WWNHKBVKVN",
+   "run_id": "run_01MAENJMP714BM8EPND8ZYHBNG",
    "input_tokens": 5075,
    "output_tokens": 130,
    "cost_usd": 0.0,
-   "latency_ms": 3871,
+   "latency_ms": 3877,
    "error": null
   },
   {
@@ -1439,7 +1607,7 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKR8QS7FGQ5JSPESP93WGB",
+     "url": "/runs/run_01MAENJRFM9BNVG1TVQJQ5YV9N",
      "line_start": null,
      "line_end": null,
      "quote": "1 found. Datadog: 1. get_integration lists the use cases, API calls and mappings of one row."
@@ -1457,11 +1625,11 @@
      "quote": "\"title\": \"Ably\","
     }
    ],
-   "run_id": "run_01MAEKR8QS7FGQ5JSPESP93WGB",
+   "run_id": "run_01MAENJRFM9BNVG1TVQJQ5YV9N",
    "input_tokens": 6637,
    "output_tokens": 242,
    "cost_usd": 0.0,
-   "latency_ms": 8558,
+   "latency_ms": 8616,
    "error": null
   },
   {
@@ -1469,17 +1637,17 @@
    "question": "Which permissions does the 1E integration need?",
    "answer": "The indexed data does not answer this question: “Which permissions does the 1E integration need?”\n\nIndexed: 80 integrations (Datadog 20, Elastic 20, Microsoft Sentinel 20, Splunk SOAR 20).",
    "citations": [],
-   "run_id": "run_01MAEKRH3G2C1BT2GGMWYY3GYY",
+   "run_id": "run_01MAENK0X7WS9GQVVXRTWJB61V",
    "input_tokens": 8890,
    "output_tokens": 97,
    "cost_usd": 0.0,
-   "latency_ms": 4832,
+   "latency_ms": 4776,
    "error": null
   },
   {
    "id": "o5",
    "question": "What version is the Auth0 integration on Datadog?",
-   "answer": "There are 1 integrations for Auth0 on Datadog: 1 on platform Datadog [1].\n\n- Auth0 on Datadog, version 1.1.0 [2]\n- Use Case: Submitted Data Type::Metrics [3]\n- Field Mappings:\n  - Source Field: data.$event_schema.version, Target Field: ocsf.metadata.log_version [4]\n  - Source Field: data.client_id, Target Field: ocsf.actor.app_uid [5]\n  - Source Field: data.client_name, Target Field: ocsf.actor.app_name [6]\n  - Source Field: data.date, Target Field: ocsf.time_dt [7]\n  - Source Field: data.details.request, Target Field: ocsf.api.request.data [8]\n  - Source Field: data.details.request.auth.user.email, Target Field: usr.email [9]\n  - Source Field: data.details.request.path, Target Field: ocsf.http_request.url.path [10]\n  - Source Field: data.details.request.userAgent, Target Field: ocsf.http_request.user_agent [11]\n  - Source Field: data.details.response, Target Field: ocsf.api.response.data [12]\n  - Source Field: data.hostname, Target Field: ocsf.dst_endpoint.hostname [13]\n\nOnly the first 10 of 25 field mappings were read. [14]",
+   "answer": "There are 1 integrations for Auth0 on Datadog [1].\n- X Version is 1.1.0 [2]\n- X Platform is Datadog [2]\n- X Publisher is Auth0 [2]\n- X Product is Auth0 [2]\n- X The version is 1.1.0 [2]\n- X The platform is Datadog [2]\n- X The publisher is Auth0 [2]\n- X The product is Auth0 [2]",
    "citations": [
     {
      "kind": "query",
@@ -1488,7 +1656,7 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKRNTWDYXET9MHVGA7VFSD",
+     "url": "/runs/run_01MAENK5JY08NS8BBMCZ6HTWG9",
      "line_start": null,
      "line_end": null,
      "quote": "1 found. Datadog: 1. get_integration lists the use cases, API calls and mappings of one row."
@@ -1504,157 +1672,13 @@
      "line_start": 13,
      "line_end": 13,
      "quote": "\"title\": \"Auth0\","
-    },
-    {
-     "kind": "source",
-     "id": 3,
-     "evidence_id": 786448,
-     "title": "Auth0: auth0/manifest.json",
-     "platform": "Datadog",
-     "path": "integrations-extras/auth0/manifest.json",
-     "url": "https://github.com/DataDog/integrations-extras/blob/567afe854d24e7e1b79396ea1e57af3170fa5645/auth0/manifest.json#L30-L30",
-     "line_start": 30,
-     "line_end": 30,
-     "quote": "\"Submitted Data Type::Metrics\""
-    },
-    {
-     "kind": "source",
-     "id": 4,
-     "evidence_id": 786457,
-     "title": "Auth0: logs/auth0.yaml",
-     "platform": "Datadog",
-     "path": "integrations-extras/auth0/assets/logs/auth0.yaml",
-     "url": "https://github.com/DataDog/integrations-extras/blob/567afe854d24e7e1b79396ea1e57af3170fa5645/auth0/assets/logs/auth0.yaml#L368-L370",
-     "line_start": 368,
-     "line_end": 370,
-     "quote": "- data.$event_schema.version\n          sourceType: attribute\n          target: ocsf.metadata.log_version"
-    },
-    {
-     "kind": "source",
-     "id": 5,
-     "evidence_id": 786461,
-     "title": "Auth0: logs/auth0.yaml",
-     "platform": "Datadog",
-     "path": "integrations-extras/auth0/assets/logs/auth0.yaml",
-     "url": "https://github.com/DataDog/integrations-extras/blob/567afe854d24e7e1b79396ea1e57af3170fa5645/auth0/assets/logs/auth0.yaml#L448-L450",
-     "line_start": 448,
-     "line_end": 450,
-     "quote": "- data.client_id\n          sourceType: attribute\n          target: ocsf.actor.app_uid"
-    },
-    {
-     "kind": "source",
-     "id": 6,
-     "evidence_id": 786460,
-     "title": "Auth0: logs/auth0.yaml",
-     "platform": "Datadog",
-     "path": "integrations-extras/auth0/assets/logs/auth0.yaml",
-     "url": "https://github.com/DataDog/integrations-extras/blob/567afe854d24e7e1b79396ea1e57af3170fa5645/auth0/assets/logs/auth0.yaml#L438-L440",
-     "line_start": 438,
-     "line_end": 440,
-     "quote": "- data.client_name\n          sourceType: attribute\n          target: ocsf.actor.app_name"
-    },
-    {
-     "kind": "source",
-     "id": 7,
-     "evidence_id": 786455,
-     "title": "Auth0: logs/auth0.yaml",
-     "platform": "Datadog",
-     "path": "integrations-extras/auth0/assets/logs/auth0.yaml",
-     "url": "https://github.com/DataDog/integrations-extras/blob/567afe854d24e7e1b79396ea1e57af3170fa5645/auth0/assets/logs/auth0.yaml#L322-L324",
-     "line_start": 322,
-     "line_end": 324,
-     "quote": "- data.date\n          sourceType: attribute\n          target: ocsf.time_dt"
-    },
-    {
-     "kind": "source",
-     "id": 8,
-     "evidence_id": 786470,
-     "title": "Auth0: logs/auth0.yaml",
-     "platform": "Datadog",
-     "path": "integrations-extras/auth0/assets/logs/auth0.yaml",
-     "url": "https://github.com/DataDog/integrations-extras/blob/567afe854d24e7e1b79396ea1e57af3170fa5645/auth0/assets/logs/auth0.yaml#L1050-L1052",
-     "line_start": 1050,
-     "line_end": 1052,
-     "quote": "- data.details.request\n          sourceType: attribute\n          target: ocsf.api.request.data"
-    },
-    {
-     "kind": "source",
-     "id": 9,
-     "evidence_id": 786453,
-     "title": "Auth0: logs/auth0.yaml",
-     "platform": "Datadog",
-     "path": "integrations-extras/auth0/assets/logs/auth0.yaml",
-     "url": "https://github.com/DataDog/integrations-extras/blob/567afe854d24e7e1b79396ea1e57af3170fa5645/auth0/assets/logs/auth0.yaml#L253-L254",
-     "line_start": 253,
-     "line_end": 254,
-     "quote": "- data.details.request.auth.user.email\n      target: usr.email"
-    },
-    {
-     "kind": "source",
-     "id": 10,
-     "evidence_id": 786464,
-     "title": "Auth0: logs/auth0.yaml",
-     "platform": "Datadog",
-     "path": "integrations-extras/auth0/assets/logs/auth0.yaml",
-     "url": "https://github.com/DataDog/integrations-extras/blob/567afe854d24e7e1b79396ea1e57af3170fa5645/auth0/assets/logs/auth0.yaml#L478-L480",
-     "line_start": 478,
-     "line_end": 480,
-     "quote": "- data.details.request.path\n          sourceType: attribute\n          target: ocsf.http_request.url.path"
-    },
-    {
-     "kind": "source",
-     "id": 11,
-     "evidence_id": 786459,
-     "title": "Auth0: logs/auth0.yaml",
-     "platform": "Datadog",
-     "path": "integrations-extras/auth0/assets/logs/auth0.yaml",
-     "url": "https://github.com/DataDog/integrations-extras/blob/567afe854d24e7e1b79396ea1e57af3170fa5645/auth0/assets/logs/auth0.yaml#L427-L430",
-     "line_start": 427,
-     "line_end": 430,
-     "quote": "- data.user_agent\n            - data.details.request.userAgent\n          sourceType: attribute\n          target: ocsf.http_request.user_agent"
-    },
-    {
-     "kind": "source",
-     "id": 12,
-     "evidence_id": 786471,
-     "title": "Auth0: logs/auth0.yaml",
-     "platform": "Datadog",
-     "path": "integrations-extras/auth0/assets/logs/auth0.yaml",
-     "url": "https://github.com/DataDog/integrations-extras/blob/567afe854d24e7e1b79396ea1e57af3170fa5645/auth0/assets/logs/auth0.yaml#L1060-L1062",
-     "line_start": 1060,
-     "line_end": 1062,
-     "quote": "- data.details.response\n          sourceType: attribute\n          target: ocsf.api.response.data"
-    },
-    {
-     "kind": "source",
-     "id": 13,
-     "evidence_id": 786468,
-     "title": "Auth0: logs/auth0.yaml",
-     "platform": "Datadog",
-     "path": "integrations-extras/auth0/assets/logs/auth0.yaml",
-     "url": "https://github.com/DataDog/integrations-extras/blob/567afe854d24e7e1b79396ea1e57af3170fa5645/auth0/assets/logs/auth0.yaml#L906-L908",
-     "line_start": 906,
-     "line_end": 908,
-     "quote": "- data.hostname\n          sourceType: attribute\n          target: ocsf.dst_endpoint.hostname"
-    },
-    {
-     "kind": "query",
-     "id": 14,
-     "evidence_id": null,
-     "title": "Index query Q2",
-     "platform": null,
-     "path": "",
-     "url": "/runs/run_01MAEKRNTWDYXET9MHVGA7VFSD",
-     "line_start": null,
-     "line_end": null,
-     "quote": "27 found. use_case: 1, api_call: 0, field_mapping: 25, permission: 0. Not read yet, so unknown rather than absent: api_call, permission."
     }
    ],
-   "run_id": "run_01MAEKRNTWDYXET9MHVGA7VFSD",
-   "input_tokens": 13899,
-   "output_tokens": 982,
+   "run_id": "run_01MAENK5JY08NS8BBMCZ6HTWG9",
+   "input_tokens": 13324,
+   "output_tokens": 381,
    "cost_usd": 0.0,
-   "latency_ms": 36684,
+   "latency_ms": 20895,
    "error": null
   },
   {
@@ -1681,17 +1705,17 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKSSNHEF116443Z1H8S2FS",
+     "url": "/runs/run_01MAENKT08RN12T5H1662NMKWE",
      "line_start": null,
      "line_end": null,
      "quote": "1 found. Datadog: 23. No Splunk integrations have been indexed yet. None of the indexed Elastic (20) or Microsoft Sentinel (20) or Splunk SOAR (20) integrations is for Gigamon."
     }
    ],
-   "run_id": "run_01MAEKSSNHEF116443Z1H8S2FS",
+   "run_id": "run_01MAENKT08RN12T5H1662NMKWE",
    "input_tokens": 6671,
    "output_tokens": 279,
    "cost_usd": 0.0,
-   "latency_ms": 9934,
+   "latency_ms": 9931,
    "error": null
   },
   {
@@ -1706,7 +1730,7 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKT3CAFEEGR9XRHX8A48Q0",
+     "url": "/runs/run_01MAENM3Q9HV2TJ80T4Q5N3MAA",
      "line_start": null,
      "line_end": null,
      "quote": "2 found. Datadog: 1, Splunk SOAR: 1. get_integration lists the use cases, API calls and mappings of one row."
@@ -1760,11 +1784,11 @@
      "quote": "\"app_version\": \"3.0.0\","
     }
    ],
-   "run_id": "run_01MAEKT3CAFEEGR9XRHX8A48Q0",
+   "run_id": "run_01MAENM3Q9HV2TJ80T4Q5N3MAA",
    "input_tokens": 5108,
    "output_tokens": 103,
    "cost_usd": 0.0,
-   "latency_ms": 3608,
+   "latency_ms": 3773,
    "error": null
   },
   {
@@ -1785,11 +1809,11 @@
      "quote": "- source_address\n          sourceType: attribute\n          target: network.client.ip"
     }
    ],
-   "run_id": "run_01MAEKT6XC985HAG9NCTCJK76P",
+   "run_id": "run_01MAENM7DXPCDBH2MX1RAFHM67",
    "input_tokens": 6484,
    "output_tokens": 136,
    "cost_usd": 0.0,
-   "latency_ms": 5954,
+   "latency_ms": 5928,
    "error": null
   },
   {
@@ -1804,7 +1828,7 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKTCQQMDTSHC8R9NSZCCXP",
+     "url": "/runs/run_01MAENMD915PKFZF7HBXKJGH7W",
      "line_start": null,
      "line_end": null,
      "quote": "1 found. Splunk SOAR: 1. get_integration lists the use cases, API calls and mappings of one row."
@@ -1834,34 +1858,46 @@
      "quote": "\"action\": \"block ip\",\n            \"description\": \"Block an IP\","
     }
    ],
-   "run_id": "run_01MAEKTCQQMDTSHC8R9NSZCCXP",
+   "run_id": "run_01MAENMD915PKFZF7HBXKJGH7W",
    "input_tokens": 5070,
    "output_tokens": 117,
    "cost_usd": 0.0,
-   "latency_ms": 3712,
+   "latency_ms": 3781,
    "error": null
   },
   {
    "id": "h2",
    "question": "Which authentication does the Okta integration on Microsoft Sentinel use for /api/v1/logs?",
-   "answer": "The Okta integration on Microsoft Sentinel uses an API key for authentication when accessing the /api/v1/logs endpoint. [1] \n\nTo confirm, let's look at the field mappings for this integration. The Okta integration maps the `actor.id` field to `userId` in the target schema, which is likely used for authentication purposes. [2] \n\nFor a more detailed answer, we would need to examine the specific field mappings and their target schemas. However, based on the mappings provided, the authentication-related field seems to be `actor.id`, which is mapped to `userId`. [2] This suggests that the API key is used for authentication, as the `userId` is likely a user identifier that is checked against the API key for authorization. \n\nIf you need further details or additional information, please let me know.\n\nOnly the first 10 of 100 field mappings were read. [3]",
+   "answer": "The Okta integration on Microsoft Sentinel uses an API key for authentication when accessing the /api/v1/logs endpoint [1].\n\nSpecifically, the Okta integration maps the following fields from Okta's data to Microsoft Sentinel's schema:\n- `actor.detailEntry` to `actor_detailEntry_s` [2]\n- `actor.id` to `userId` [3]\n- `actor.id` to `OriginalUserId` [4]\n- `actor.displayName` to `actor_displayName_s` [5]\n\nThe Okta integration on Microsoft Sentinel uses an API key for authentication when accessing the /api/v1/logs endpoint [1].\n\nOnly the first 10 of 100 field mappings were read. [1]",
    "citations": [
     {
-     "kind": "source",
+     "kind": "query",
      "id": 1,
-     "evidence_id": 797088,
-     "title": "Okta Single Sign-On: OktaNativePollerConnectorV2/OktaSSOv2_PollingConfig.json",
-     "platform": "Microsoft Sentinel",
-     "path": "Solutions/Okta Single Sign-On/Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_PollingConfig.json",
-     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/Data%20Connectors/OktaNativePollerConnectorV2/OktaSSOv2_PollingConfig.json#L32-L39",
-     "line_start": 32,
-     "line_end": 39,
-     "quote": "\"type\": \"APIKey\"\n            },\n            \"request\": {\n                \"apiEndpoint\": \"https://{{domainname}}/api/v1/logs\",\n                \"rateLimitQPS\": 1,\n                \"paginatedCallsPerSecond\": 1.0,\n                \"queryWindowInMin\": 5,\n                \"httpMethod\": \"GET\","
+     "evidence_id": null,
+     "title": "Index query Q2",
+     "platform": null,
+     "path": "",
+     "url": "/runs/run_01MAENMGZJYDW9FGJKRZDKJ1AR",
+     "line_start": null,
+     "line_end": null,
+     "quote": "107 found. use_case: 5, api_call: 1, permission: 0, field_mapping: 100. Not read yet, so unknown rather than absent: permission."
     },
     {
      "kind": "source",
      "id": 2,
-     "evidence_id": 796988,
+     "evidence_id": 809107,
+     "title": "Okta Single Sign-On: OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/Okta Single Sign-On/Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/Data%20Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DCR.json#L100-L100",
+     "line_start": 100,
+     "line_end": 100,
+     "quote": "ActorDetailEntry = actor.detailEntry,ActorDisplayName = tostring(actor.displayName),OriginalUserId = tostring(actor.id),OriginalActorAlternateId = tostring(actor.alternateId),ActorUserId = userId,ActorUserIdType = iff(isempty(userId),\\\"\\\", \\\"OktaId\\\"),ActorUsername = username,ActorUsernameType = iff(isempty(username), \\\"\\\", \\\"UPN\\\"),ActorUserType = tostring(OktaActorUserType[tostring(actor.type)]),OriginalUserType = tostring(actor.type),AuthenticationContextAuthenticationProvider = tostring(auth"
+    },
+    {
+     "kind": "source",
+     "id": 3,
+     "evidence_id": 809104,
      "title": "Okta Single Sign-On: OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/Okta Single Sign-On/Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
@@ -1871,29 +1907,41 @@
      "quote": "userId = iff((tostring(actor.id) == \\\"unknown\\\"), \\\"\\\", tostring(actor.id))"
     },
     {
-     "kind": "query",
-     "id": 3,
-     "evidence_id": null,
-     "title": "Index query Q2",
-     "platform": null,
-     "path": "",
-     "url": "/runs/run_01MAEKTGC3YW3CE0BSATBQYTGF",
-     "line_start": null,
-     "line_end": null,
-     "quote": "107 found. use_case: 5, api_call: 1, field_mapping: 100, permission: 0. Not read yet, so unknown rather than absent: permission."
+     "kind": "source",
+     "id": 4,
+     "evidence_id": 809109,
+     "title": "Okta Single Sign-On: OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/Okta Single Sign-On/Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DCR.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/Data%20Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DCR.json#L100-L100",
+     "line_start": 100,
+     "line_end": 100,
+     "quote": "OriginalUserId = tostring(actor.id),OriginalActorAlternateId = tostring(actor.alternateId),ActorUserId = userId,ActorUserIdType = iff(isempty(userId),\\\"\\\", \\\"OktaId\\\"),ActorUsername = username,ActorUsernameType = iff(isempty(username), \\\"\\\", \\\"UPN\\\"),ActorUserType = tostring(OktaActorUserType[tostring(actor.type)]),OriginalUserType = tostring(actor.type),AuthenticationContextAuthenticationProvider = tostring(authenticationContext.authenticationProvider),AuthenticationContextAuthenticationStep ="
+    },
+    {
+     "kind": "source",
+     "id": 5,
+     "evidence_id": 809161,
+     "title": "Okta Single Sign-On: Parsers/OktaSSO.yaml",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/Okta Single Sign-On/Parsers/OktaSSO.yaml",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/Parsers/OktaSSO.yaml#L112-L112",
+     "line_start": 112,
+     "line_end": 112,
+     "quote": "actor_displayName_s=ActorDisplayName,"
     }
    ],
-   "run_id": "run_01MAEKTGC3YW3CE0BSATBQYTGF",
-   "input_tokens": 11172,
-   "output_tokens": 319,
+   "run_id": "run_01MAENMGZJYDW9FGJKRZDKJ1AR",
+   "input_tokens": 13569,
+   "output_tokens": 398,
    "cost_usd": 0.0,
-   "latency_ms": 13293,
+   "latency_ms": 22713,
    "error": null
   },
   {
    "id": "h3",
    "question": "Which platforms can isolate a host with Microsoft Defender for Endpoint?",
-   "answer": "There is 1 integration for Microsoft Defender for Endpoint on platform Microsoft Sentinel [1].\n- Microsoft Defender for Endpoint Logs on Microsoft Sentinel, version 3.2.1 [2]\n\nMicrosoft Sentinel can isolate a host with the use case Isolate-MDEMachine-alertTrigger, Isolate-MDEMachine-entityTrigger, and Isolate-MDEMachine-incidentTrigger [1].\n\nOnly the first 10 of 18 use cases were read. [1]",
+   "answer": "There are 1 integrations for Microsoft Defender for Endpoint: 1 on platform Microsoft Sentinel [1].\n\nDetails:\n- Use Cases: \n  - Isolate-MDEMachine-alertTrigger\n  - Isolate-MDEMachine-entityTrigger\n  - Isolate-MDEMachine-incidentTrigger\n  - Restrict-MDEAppExecution\n  - Restrict-MDEDomain\n  - Restrict-MDEDomain-entityTrigger\n  - Restrict-MDEFileHash-AlertTriggered\n  - Restrict-MDEFileHash-entityTrigger\n  - Restrict-MDEFileHash-IncidentTriggered\n  - Restrict-MDEIpAddress\n  - Restrict-MDEIP-entityTrigger\n  - Restrict-MDEUrl\n  - Restrict-MDEUrl-entityTrigger\n  - Run-MDEAntivirus-alertTriggered\n  - Run-MDEAntivirus-incident-trigger\n  - Unisolate-MDEMachine-AlertTriggered\n  - Unisolate-MDE-Machine-entityTrigger\n  - Unisolate-MDEMachine-IncidentTriggered\n- Products: Microsoft Defender for Endpoint [2]\n\nPlatforms that can isolate a host with Microsoft Defender for Endpoint are Microsoft Sentinel [1]. No other platforms are listed in the provided data.",
    "citations": [
     {
      "kind": "query",
@@ -1902,15 +1950,15 @@
      "title": "Index query Q2",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKTXBT3R3JE2HC5679825Y",
+     "url": "/runs/run_01MAENN75R6FDPYQ2WKZBKTKZJ",
      "line_start": null,
      "line_end": null,
-     "quote": "23 found. use_case: 18, api_call: 0, field_mapping: 4, permission: 0. Not read yet, so unknown rather than absent: api_call, permission."
+     "quote": "23 found. use_case: 18, api_call: 0, permission: 0, field_mapping: 4. Not read yet, so unknown rather than absent: api_call, permission."
     },
     {
      "kind": "source",
      "id": 2,
-     "evidence_id": 795442,
+     "evidence_id": 807557,
      "title": "MicrosoftDefenderForEndpoint: Data/Solution_MicrosoftDefenderEndpoint.json",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/MicrosoftDefenderForEndpoint/Data/Solution_MicrosoftDefenderEndpoint.json",
@@ -1920,119 +1968,95 @@
      "quote": "\"Name\": \"MicrosoftDefenderForEndpoint\","
     }
    ],
-   "run_id": "run_01MAEKTXBT3R3JE2HC5679825Y",
-   "input_tokens": 13950,
-   "output_tokens": 354,
+   "run_id": "run_01MAENN75R6FDPYQ2WKZBKTKZJ",
+   "input_tokens": 14884,
+   "output_tokens": 722,
    "cost_usd": 0.0,
-   "latency_ms": 22915,
+   "latency_ms": 36828,
    "error": null
   },
   {
    "id": "h4",
    "question": "Which API endpoints does the Proofpoint TAP integration on Elastic call?",
-   "answer": "The Proofpoint TAP integration on Elastic calls the following API endpoints:\n\n- GET /v2/siem/clicks/blocked [1]\n- GET /v2/siem/clicks/permitted [2]\n- GET /v2/siem/messages/blocked [3]\n- GET /v2/siem/messages/delivered [4]\n\nThese endpoints are used for log ingestion, specifically for tracking blocked and permitted clicks, as well as blocked and delivered messages. The Proofpoint TAP integration maps the `destination.as.asn` field from the Proofpoint TAP data to the `destination.as.number` field in ECS schema on the Elastic platform. [5] [6]\n\nOnly the first 10 of 108 field mappings were read. [7]",
+   "answer": "There are 4 API endpoints for Proofpoint TAP on Elastic [1].\n\n- GET /v2/siem/clicks/blocked [2]\n- GET /v2/siem/clicks/permitted [3]\n- GET /v2/siem/messages/blocked [4]\n- GET /v2/siem/messages/delivered [5]\n\nThese endpoints are used for log ingestion, specifically for handling click events and message delivery events.\n\nThe Proofpoint TAP integration also has permission mappings, but these are unknown as no permission mappings were found in the data. [1]",
    "citations": [
     {
-     "kind": "source",
+     "kind": "query",
      "id": 1,
-     "evidence_id": 791326,
+     "evidence_id": null,
+     "title": "Index query Q2",
+     "platform": null,
+     "path": "",
+     "url": "/runs/run_01MAENPB4X58FDX6R6R59Y3YFC",
+     "line_start": null,
+     "line_end": null,
+     "quote": "117 found. use_case: 4, api_call: 4, permission: 0, field_mapping: 108. Not read yet, so unknown rather than absent: permission."
+    },
+    {
+     "kind": "source",
+     "id": 2,
+     "evidence_id": 803436,
      "title": "Proofpoint TAP: stream/httpjson.yml.hbs",
      "platform": "Elastic",
      "path": "packages/proofpoint_tap/data_stream/clicks_blocked/agent/stream/httpjson.yml.hbs",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/proofpoint_tap/data_stream/clicks_blocked/agent/stream/httpjson.yml.hbs#L13-L14",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/proofpoint_tap/data_stream/clicks_blocked/agent/stream/httpjson.yml.hbs#L13-L14",
      "line_start": 13,
      "line_end": 14,
      "quote": "request.method: GET\nrequest.url: {{url}}/v2/siem/clicks/blocked"
     },
     {
      "kind": "source",
-     "id": 2,
-     "evidence_id": 791327,
+     "id": 3,
+     "evidence_id": 803437,
      "title": "Proofpoint TAP: stream/httpjson.yml.hbs",
      "platform": "Elastic",
      "path": "packages/proofpoint_tap/data_stream/clicks_permitted/agent/stream/httpjson.yml.hbs",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/proofpoint_tap/data_stream/clicks_permitted/agent/stream/httpjson.yml.hbs#L13-L14",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/proofpoint_tap/data_stream/clicks_permitted/agent/stream/httpjson.yml.hbs#L13-L14",
      "line_start": 13,
      "line_end": 14,
      "quote": "request.method: GET\nrequest.url: {{url}}/v2/siem/clicks/permitted"
     },
     {
      "kind": "source",
-     "id": 3,
-     "evidence_id": 791328,
+     "id": 4,
+     "evidence_id": 803438,
      "title": "Proofpoint TAP: stream/httpjson.yml.hbs",
      "platform": "Elastic",
      "path": "packages/proofpoint_tap/data_stream/message_blocked/agent/stream/httpjson.yml.hbs",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/proofpoint_tap/data_stream/message_blocked/agent/stream/httpjson.yml.hbs#L13-L14",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/proofpoint_tap/data_stream/message_blocked/agent/stream/httpjson.yml.hbs#L13-L14",
      "line_start": 13,
      "line_end": 14,
      "quote": "request.method: GET\nrequest.url: {{url}}/v2/siem/messages/blocked"
     },
     {
      "kind": "source",
-     "id": 4,
-     "evidence_id": 791329,
+     "id": 5,
+     "evidence_id": 803439,
      "title": "Proofpoint TAP: stream/httpjson.yml.hbs",
      "platform": "Elastic",
      "path": "packages/proofpoint_tap/data_stream/message_delivered/agent/stream/httpjson.yml.hbs",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/proofpoint_tap/data_stream/message_delivered/agent/stream/httpjson.yml.hbs#L13-L14",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/proofpoint_tap/data_stream/message_delivered/agent/stream/httpjson.yml.hbs#L13-L14",
      "line_start": 13,
      "line_end": 14,
      "quote": "request.method: GET\nrequest.url: {{url}}/v2/siem/messages/delivered"
-    },
-    {
-     "kind": "source",
-     "id": 5,
-     "evidence_id": 791223,
-     "title": "Proofpoint TAP: ingest_pipeline/default.yml",
-     "platform": "Elastic",
-     "path": "packages/proofpoint_tap/data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/proofpoint_tap/data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml#L152-L153",
-     "line_start": 152,
-     "line_end": 153,
-     "quote": "field: destination.as.asn\n      target_field: destination.as.number"
-    },
-    {
-     "kind": "source",
-     "id": 6,
-     "evidence_id": 791236,
-     "title": "Proofpoint TAP: ingest_pipeline/default.yml",
-     "platform": "Elastic",
-     "path": "packages/proofpoint_tap/data_stream/clicks_permitted/elasticsearch/ingest_pipeline/default.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/proofpoint_tap/data_stream/clicks_permitted/elasticsearch/ingest_pipeline/default.yml#L152-L153",
-     "line_start": 152,
-     "line_end": 153,
-     "quote": "field: destination.as.asn\n      target_field: destination.as.number"
-    },
-    {
-     "kind": "query",
-     "id": 7,
-     "evidence_id": null,
-     "title": "Index query Q2",
-     "platform": null,
-     "path": "",
-     "url": "/runs/run_01MAEKVKR7Q69KTAX1Q3GDASEY",
-     "line_start": null,
-     "line_end": null,
-     "quote": "117 found. use_case: 4, api_call: 4, field_mapping: 108, permission: 0. Not read yet, so unknown rather than absent: permission."
     }
    ],
-   "run_id": "run_01MAEKVKR7Q69KTAX1Q3GDASEY",
-   "input_tokens": 14897,
-   "output_tokens": 1441,
+   "run_id": "run_01MAENPB4X58FDX6R6R59Y3YFC",
+   "input_tokens": 13844,
+   "output_tokens": 1433,
    "cost_usd": 0.0,
-   "latency_ms": 37242,
+   "latency_ms": 45466,
    "error": null
   },
   {
    "id": "h5",
    "question": "Which platforms can block a domain with Cisco Umbrella?",
-   "answer": "Cisco Umbrella can be used with the following platforms to block a domain:\n\n- Microsoft Sentinel [1][2]\n- Splunk SOAR [3][4] [5]",
+   "answer": "Cisco Umbrella can be blocked by domains on the following platforms:\n\n- Microsoft Sentinel, version 3.3.4 [1][2]\n- Splunk SOAR, version 2.0.0 [3][4] [5]",
    "citations": [
     {
      "kind": "source",
      "id": 1,
-     "evidence_id": 793596,
+     "evidence_id": 805707,
      "title": "CiscoUmbrella: Data/Solution_CiscoUmbrella.json",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/CiscoUmbrella/Data/Solution_CiscoUmbrella.json",
@@ -2044,7 +2068,7 @@
     {
      "kind": "source",
      "id": 2,
-     "evidence_id": 793606,
+     "evidence_id": 805717,
      "title": "CiscoUmbrella: CiscoUmbrella-BlockDomain/azuredeploy.json",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/CiscoUmbrella/Playbooks/CiscoUmbrellaPlaybooks/CiscoUmbrella-BlockDomain/azuredeploy.json",
@@ -2084,17 +2108,17 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKWR4EFST4MPNEH8AWKWRZ",
+     "url": "/runs/run_01MAENQQJ8FJ8MNEYTR9C6Q3GP",
      "line_start": null,
      "line_end": null,
      "quote": "2 found. Microsoft Sentinel: 1, Splunk SOAR: 1. get_integration lists the use cases, API calls and mappings of one row."
     }
    ],
-   "run_id": "run_01MAEKWR4EFST4MPNEH8AWKWRZ",
+   "run_id": "run_01MAENQQJ8FJ8MNEYTR9C6Q3GP",
    "input_tokens": 5151,
-   "output_tokens": 93,
+   "output_tokens": 107,
    "cost_usd": 0.0,
-   "latency_ms": 3727,
+   "latency_ms": 4152,
    "error": null
   },
   {
@@ -2109,32 +2133,32 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKWVS7FEGMSM29FTBSQCC2",
+     "url": "/runs/run_01MAENQVMJAMKX5NC8ZEGR8F61",
      "line_start": null,
      "line_end": null,
      "quote": "20 found. Elastic: 20"
     }
    ],
-   "run_id": "run_01MAEKWVS7FEGMSM29FTBSQCC2",
+   "run_id": "run_01MAENQVMJAMKX5NC8ZEGR8F61",
    "input_tokens": 6171,
    "output_tokens": 39,
    "cost_usd": 0.0,
-   "latency_ms": 9863,
+   "latency_ms": 9912,
    "error": null
   },
   {
    "id": "h7",
    "question": "Which field does Proofpoint TAP's senderIP become on Elastic?",
-   "answer": "The field \"senderIP\" on the Proofpoint TAP integration becomes \"source.ip\" on Elastic. [1] The mapping uses the source field \"json.senderIP\" in the Proofpoint TAP data. [1]\n\nFor other platforms, the field is mapped as follows:\n- Microsoft Sentinel: \"SrcIpAddr\" with a transformation of \"coalesce(column_ifexists('senderIP_s',''),senderIP)\" applied to the data. [2]\n\nNo Splunk integrations have been indexed yet. [3]\n\nNone of the indexed Datadog (20) integrations is for Proofpoint TAP. The Proofpoint TAP integrations on Splunk SOAR have no field mappings that could be read. [3]",
+   "answer": "The field \"senderIP\" on the Proofpoint TAP integration becomes \"source.ip\" on Elastic. [1] For Microsoft Sentinel, the field \"senderIP\" maps to \"SrcIpAddr\" with a transformation: it first checks if \"senderIP_s\" exists, and if not, it uses \"senderIP\". [2]\n\nThe evidence for these mappings is found in the following rows:\n- [1] for the mapping from \"senderIP\" to \"source.ip\" on Elastic.\n- [2] for the mapping from \"senderIP\" to \"SrcIpAddr\" with the transformation \"coalesce(column_ifexists('senderIP_s',''),senderIP)\" on Microsoft Sentinel.\n\nNo Splunk integrations have been indexed yet. None of the indexed Datadog (20) integrations is for Proofpoint TAP. The Proofpoint TAP integrations on Splunk SOAR have no field mappings that could be read. [3]",
    "citations": [
     {
      "kind": "source",
      "id": 1,
-     "evidence_id": 791295,
+     "evidence_id": 803405,
      "title": "Proofpoint TAP: ingest_pipeline/default.yml",
      "platform": "Elastic",
      "path": "packages/proofpoint_tap/data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/proofpoint_tap/data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml#L162-L163",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/proofpoint_tap/data_stream/clicks_blocked/elasticsearch/ingest_pipeline/default.yml#L162-L163",
      "line_start": 162,
      "line_end": 163,
      "quote": "field: json.senderIP\n      target_field: source.ip"
@@ -2142,7 +2166,7 @@
     {
      "kind": "source",
      "id": 2,
-     "evidence_id": 797140,
+     "evidence_id": 809256,
      "title": "ProofPointTap: Parsers/ProofpointTAPEvent.yaml",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/ProofPointTap/Parsers/ProofpointTAPEvent.yaml",
@@ -2158,54 +2182,126 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKX5DSSB0DJ2SFE1S1AYG5",
+     "url": "/runs/run_01MAENR5AXPXP3CVMDXF1EXPC0",
      "line_start": null,
      "line_end": null,
      "quote": "1 found. Elastic: 44, Microsoft Sentinel: 41. No Splunk integrations have been indexed yet. None of the indexed Datadog (20) integrations is for Proofpoint TAP. The Proofpoint TAP integrations on Splunk SOAR have no field mappings that could be read."
     }
    ],
-   "run_id": "run_01MAEKX5DSSB0DJ2SFE1S1AYG5",
-   "input_tokens": 6901,
-   "output_tokens": 302,
+   "run_id": "run_01MAENR5AXPXP3CVMDXF1EXPC0",
+   "input_tokens": 6890,
+   "output_tokens": 393,
    "cost_usd": 0.0,
-   "latency_ms": 11788,
+   "latency_ms": 13448,
    "error": null
   },
   {
    "id": "h8",
    "question": "Which permissions does the Okta integration on Elastic need?",
-   "answer": "There are 1 permissions needed for the Okta integration on Elastic: `okta.logs.read` [1].\n\nThe Okta integration on Elastic requires the permission `okta.logs.read` to function properly [2].",
+   "answer": "There are 1 permissions for the Okta integration on Elastic [1].\n\n- okta.logs.read [2]: This permission is required to read logs related to the Okta integration.\n\nThere are 112 field mappings for the Okta integration on Elastic [1].\n\n- `client.user.name` is mapped to `client.user.email` in ECS [3].\n- `json.actor.alternateId` is mapped to `okta.actor.alternate_id` in custom schema [4].\n- `json.actor.displayName` is mapped to `okta.actor.display_name` in custom schema [5].\n- `json.actor.id` is mapped to `okta.actor.id` in custom schema [6].\n- `json.actor.type` is mapped to `okta.actor.type` in custom schema [7].\n- `json.authenticationContext.authenticationProvider` is mapped to `okta.authentication_context.authentication_provider` in custom schema [8].\n\nOnly the first 10 of 112 field mappings were read. [1]",
    "citations": [
     {
-     "kind": "source",
+     "kind": "query",
      "id": 1,
-     "evidence_id": 791197,
+     "evidence_id": null,
+     "title": "Index query Q2",
+     "platform": null,
+     "path": "",
+     "url": "/runs/run_01MAENRJFG7AEMZEK7TP1CMYVA",
+     "line_start": null,
+     "line_end": null,
+     "quote": "117 found. use_case: 1, api_call: 2, permission: 1, field_mapping: 112"
+    },
+    {
+     "kind": "source",
+     "id": 2,
+     "evidence_id": 803306,
      "title": "Okta: stream/httpjson.yml.hbs",
      "platform": "Elastic",
      "path": "packages/okta/data_stream/system/agent/stream/httpjson.yml.hbs",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/okta/data_stream/system/agent/stream/httpjson.yml.hbs#L42-L43",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/agent/stream/httpjson.yml.hbs#L42-L43",
      "line_start": 42,
      "line_end": 43,
      "quote": "auth.oauth2.scopes:\n  - okta.logs.read"
     },
     {
-     "kind": "query",
-     "id": 2,
-     "evidence_id": null,
-     "title": "Index query Q2",
-     "platform": null,
-     "path": "",
-     "url": "/runs/run_01MAEKXGZ93ES909QXHCYPJDT7",
-     "line_start": null,
-     "line_end": null,
-     "quote": "116 found. use_case: 1, api_call: 1, field_mapping: 112, permission: 1"
+     "kind": "source",
+     "id": 3,
+     "evidence_id": 803284,
+     "title": "Okta: ingest_pipeline/default.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L249-L250",
+     "line_start": 249,
+     "line_end": 250,
+     "quote": "field: client.user.email\n      copy_from: client.user.name"
+    },
+    {
+     "kind": "source",
+     "id": 4,
+     "evidence_id": 803198,
+     "title": "Okta: ingest_pipeline/default.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L217-L218",
+     "line_start": 217,
+     "line_end": 218,
+     "quote": "field: json.actor.alternateId\n      target_field: okta.actor.alternate_id"
+    },
+    {
+     "kind": "source",
+     "id": 5,
+     "evidence_id": 803199,
+     "title": "Okta: ingest_pipeline/default.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L254-L255",
+     "line_start": 254,
+     "line_end": 255,
+     "quote": "field: json.actor.displayName\n      target_field: okta.actor.display_name"
+    },
+    {
+     "kind": "source",
+     "id": 6,
+     "evidence_id": 803200,
+     "title": "Okta: ingest_pipeline/default.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L260-L261",
+     "line_start": 260,
+     "line_end": 261,
+     "quote": "field: json.actor.id\n      target_field: okta.actor.id"
+    },
+    {
+     "kind": "source",
+     "id": 7,
+     "evidence_id": 803201,
+     "title": "Okta: ingest_pipeline/default.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L266-L267",
+     "line_start": 266,
+     "line_end": 267,
+     "quote": "field: json.actor.type\n      target_field: okta.actor.type"
+    },
+    {
+     "kind": "source",
+     "id": 8,
+     "evidence_id": 803221,
+     "title": "Okta: ingest_pipeline/default.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/elasticsearch/ingest_pipeline/default.yml#L404-L405",
+     "line_start": 404,
+     "line_end": 405,
+     "quote": "field: json.authenticationContext.authenticationProvider\n      target_field: okta.authentication_context.authentication_provider"
     }
    ],
-   "run_id": "run_01MAEKXGZ93ES909QXHCYPJDT7",
-   "input_tokens": 13214,
-   "output_tokens": 410,
+   "run_id": "run_01MAENRJFG7AEMZEK7TP1CMYVA",
+   "input_tokens": 13420,
+   "output_tokens": 600,
    "cost_usd": 0.0,
-   "latency_ms": 20917,
+   "latency_ms": 26132,
    "error": null
   },
   {
@@ -2232,23 +2328,23 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKY5D87JWMQ5P7FJQV27XH",
+     "url": "/runs/run_01MAENSC0D7STD257N894H08AK",
      "line_start": null,
      "line_end": null,
      "quote": "1 found. Datadog: 1. Earliest known date on each platform: Datadog 2025-08-19 (Submitted Data Type::Logs). A date is the latest a use case can have been added, not proof that it was new then: say 'by' that date (git = when its file first appeared in the repository). Ignored action 'added_after', which is not one."
     }
    ],
-   "run_id": "run_01MAEKY5D87JWMQ5P7FJQV27XH",
+   "run_id": "run_01MAENSC0D7STD257N894H08AK",
    "input_tokens": 5146,
    "output_tokens": 105,
    "cost_usd": 0.0,
-   "latency_ms": 4039,
+   "latency_ms": 4006,
    "error": null
   },
   {
    "id": "c2",
    "question": "Which platform had CrowdStrike host isolation first?",
-   "answer": "Microsoft Sentinel had CrowdStrike host isolation first by 2022-07-29 [1][2].\n\nDates are the latest a use case can have been added, so the real order may differ. [1]",
+   "answer": "Microsoft Sentinel had CrowdStrike host isolation first by 2022-07-29 [1].\n\nDates are the latest a use case can have been added, so the real order may differ. [1]",
    "citations": [
     {
      "kind": "query",
@@ -2257,56 +2353,44 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKY9BRVCQEY3WZG1F5GKS9",
+     "url": "/runs/run_01MAENSFYS57J6QYSDAXATSMFQ",
      "line_start": null,
      "line_end": null,
      "quote": "2 found. Microsoft Sentinel: 1, Splunk SOAR: 1. Earliest known date on each platform: Microsoft Sentinel 2022-07-29 (Isolate endpoint - Crowdstrike); Splunk SOAR 2025-02-20 (quarantine device). A date is the latest a use case can have been added, not proof that it was new then: say 'by' that date (changelog = the oldest changelog entry that names it; git = when its file first appeared in the repository). Read platform 'CrowdStrike Falcon' as product 'CrowdStrike Falcon'. Ignored action 'added_after', which is not one. Read use_case_type 'isolate_host' as action 'isolate_host'."
-    },
-    {
-     "kind": "source",
-     "id": 2,
-     "evidence_id": 793966,
-     "title": "Isolate endpoint - Crowdstrike: CrowdStrike_ContainHost/azuredeploy.json",
-     "platform": "Microsoft Sentinel",
-     "path": "Solutions/CrowdStrike Falcon Endpoint Protection/Playbooks/CrowdStrike_ContainHost/azuredeploy.json",
-     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/CrowdStrike%20Falcon%20Endpoint%20Protection/Playbooks/CrowdStrike_ContainHost/azuredeploy.json#L53-L53",
-     "line_start": 53,
-     "line_end": 53,
-     "quote": "\"defaultValue\": \"Crowdstrike-ContainHost\","
     }
    ],
-   "run_id": "run_01MAEKY9BRVCQEY3WZG1F5GKS9",
+   "run_id": "run_01MAENSFYS57J6QYSDAXATSMFQ",
    "input_tokens": 5302,
-   "output_tokens": 73,
+   "output_tokens": 65,
    "cost_usd": 0.0,
-   "latency_ms": 4341,
+   "latency_ms": 4183,
    "error": null
   },
   {
    "id": "c3",
    "question": "Which platform covered Okta first, and when?",
-   "answer": "There are 18 integrations for Okta on Splunk SOAR [1].\n\nThere are 5 integrations for Okta on Elastic [1]. The earliest known date on Elastic is October 2, 2020 [1], when it added the Okta system logs integration [2].\n\nThere are 5 integrations for Okta on Microsoft Sentinel [1]. The earliest known date on Microsoft Sentinel is March 24, 2022 [1], when it added the Okta Single Sign-On integration [3].\n\nDates are the latest a use case can have been added, so the real order may differ. [1]",
+   "answer": "- Okta system logs on Splunk SOAR, version 0.5.2 [1][2]\n- Okta system logs on Elastic, version 0.5.2 [1][2]\n- Okta Single Sign-On use cases on Splunk SOAR, version 2.0.1 [3][4]\n- Okta Single Sign-On use cases on Splunk SOAR, version 2.1.0 [5][6]\n- Okta Single Sign-On use cases on Splunk SOAR, version 2.3.0 [7][8][7][9][7][10]\n- Okta Single Sign-On use cases on Microsoft Sentinel, version 3.1.5 [11][12]\n\nSplunk SOAR also added Okta system logs ingestion by version 0.5.2 [1][2] by 2020-10-02. Splunk SOAR also added Okta Single Sign-On use cases by 2022-03-24 [13][14][15]. Elastic added Okta system logs ingestion by version 0.5.2 [1][2] by 2020-10-02. Microsoft Sentinel added Okta Single Sign-On use cases by 2022-03-24 [13][14][15] and by 2026-04-02 [11][12]. Splunk SOAR also added Okta system logs ingestion by version 0.5.2 [1][2] by 2020-10-02. Splunk SOAR also added Okta Single Sign-On use cases by 2022-03-24 [13][14][15]. Elastic added Okta system logs ingestion by version 0.5.2 [1][2] by 2020-10-02.\n\nDates are the latest a use case can have been added, so the real order may differ. [16]",
    "citations": [
     {
-     "kind": "query",
+     "kind": "source",
      "id": 1,
-     "evidence_id": null,
-     "title": "Index query Q1",
-     "platform": null,
-     "path": "",
-     "url": "/runs/run_01MAEKYDM2RN4QH9V7TXJ0VS9R",
-     "line_start": null,
-     "line_end": null,
-     "quote": "24 found. Elastic: 1, Microsoft Sentinel: 5, Splunk SOAR: 18. Earliest known date on each platform: Splunk SOAR 2019-10-07 (add group and 12 more); Elastic 2020-10-02 (Okta system logs); Microsoft Sentinel 2022-03-24 (Prompt Okta user and 2 more). A date is the latest a use case can have been added, not proof that it was new then: say 'by' that date (changelog = the oldest changelog entry that names it; git = when its file first appeared in the repository). Ignored platform 'Okta', which is the product. Ignored action 'added_after', which is not one."
+     "evidence_id": 803309,
+     "title": "Okta system logs: okta/changelog.yml",
+     "platform": "Elastic",
+     "path": "packages/okta/changelog.yml",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/changelog.yml#L558-L562",
+     "line_start": 558,
+     "line_end": 562,
+     "quote": "- version: \"0.5.2\"\n  changes:\n    - description: Add httpjson system tests and remove log input.\n      type: enhancement\n      link: https://github.com/elastic/integrations/pull/1034"
     },
     {
      "kind": "source",
      "id": 2,
-     "evidence_id": 791084,
+     "evidence_id": 803193,
      "title": "Okta system logs: system/manifest.yml",
      "platform": "Elastic",
      "path": "packages/okta/data_stream/system/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/okta/data_stream/system/manifest.yml#L7-L7",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/manifest.yml#L7-L7",
      "line_start": 7,
      "line_end": 7,
      "quote": "description: Collect Okta system logs"
@@ -2314,7 +2398,151 @@
     {
      "kind": "source",
      "id": 3,
-     "evidence_id": 796985,
+     "evidence_id": 798420,
+     "title": "send push notification: release_notes/2.0.1.md",
+     "platform": "Splunk SOAR",
+     "path": "okta/release_notes/2.0.1.md",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/release_notes/2.0.1.md#L1-L7",
+     "line_start": 1,
+     "line_end": 7,
+     "quote": "**Okta Release Notes - Published by Splunk December 23, 2020**\n\n\n**Version 2.0.1 - Released December 23, 2020**\n\n* Compatibility changes for Python 3 support\n* Added 'send push notification' action"
+    },
+    {
+     "kind": "source",
+     "id": 4,
+     "evidence_id": 798402,
+     "title": "send push notification: okta/okta.json",
+     "platform": "Splunk SOAR",
+     "path": "okta/okta.json",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L56-L57",
+     "line_start": 56,
+     "line_end": 57,
+     "quote": "\"action\": \"send push notification\",\n            \"description\": \"Validate the user prompt with push notification\","
+    },
+    {
+     "kind": "source",
+     "id": 5,
+     "evidence_id": 798421,
+     "title": "clear user sessions: release_notes/2.1.0.md",
+     "platform": "Splunk SOAR",
+     "path": "okta/release_notes/2.1.0.md",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/release_notes/2.1.0.md#L1-L9",
+     "line_start": 1,
+     "line_end": 9,
+     "quote": "**Okta Release Notes - Published by Splunk February 24, 2021**\n\n\n**Version 2.1.0 - Released February 24, 2021**\n\n* Added a new action 'clear user sessions'\n* Updated the app documentation\n* Exception handling for the errors returned from the APIs\n* Updated the output views"
+    },
+    {
+     "kind": "source",
+     "id": 6,
+     "evidence_id": 798409,
+     "title": "clear user sessions: okta/okta.json",
+     "platform": "Splunk SOAR",
+     "path": "okta/okta.json",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L1949-L1950",
+     "line_start": 1949,
+     "line_end": 1950,
+     "quote": "\"action\": \"clear user sessions\",\n            \"description\": \"Clears the specified user's sessions\","
+    },
+    {
+     "kind": "source",
+     "id": 7,
+     "evidence_id": 798422,
+     "title": "add group user: release_notes/2.3.0.md",
+     "platform": "Splunk SOAR",
+     "path": "okta/release_notes/2.3.0.md",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/release_notes/2.3.0.md#L1-L3",
+     "line_start": 1,
+     "line_end": 3,
+     "quote": "* Added new action \"add group user\" [PAPP-25869]\n* Added new action \"remove group user\" [PAPP-25869]\n* Added new action \"get user groups\" [PAPP-25869]"
+    },
+    {
+     "kind": "source",
+     "id": 8,
+     "evidence_id": 798417,
+     "title": "add group user: okta/okta.json",
+     "platform": "Splunk SOAR",
+     "path": "okta/okta.json",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L3787-L3789",
+     "line_start": 3787,
+     "line_end": 3789,
+     "quote": "\"action\": \"add group user\",\n            \"identifier\": \"add_group_user\",\n            \"description\": \"Add a user to an Okta group\","
+    },
+    {
+     "kind": "source",
+     "id": 9,
+     "evidence_id": 798419,
+     "title": "get user groups: okta/okta.json",
+     "platform": "Splunk SOAR",
+     "path": "okta/okta.json",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L4066-L4068",
+     "line_start": 4066,
+     "line_end": 4068,
+     "quote": "\"action\": \"get user groups\",\n            \"identifier\": \"get_user_groups\",\n            \"description\": \"List groups the user is part of\","
+    },
+    {
+     "kind": "source",
+     "id": 10,
+     "evidence_id": 798418,
+     "title": "remove group user: okta/okta.json",
+     "platform": "Splunk SOAR",
+     "path": "okta/okta.json",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L3928-L3930",
+     "line_start": 3928,
+     "line_end": 3930,
+     "quote": "\"action\": \"remove group user\",\n            \"identifier\": \"remove_group_user\",\n            \"description\": \"Remove a user from a group\","
+    },
+    {
+     "kind": "source",
+     "id": 11,
+     "evidence_id": 809205,
+     "title": "Okta Single Sign-On (via Codeless Connector Framework): Okta Single Sign-On/ReleaseNotes.md",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/Okta Single Sign-On/ReleaseNotes.md",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/ReleaseNotes.md#L12-L12",
+     "line_start": 12,
+     "line_end": 12,
+     "quote": "| 3.1.5       | 02-04-2026                     | Rename CCF solution to Okta Single Sign-On (via Codeless Connector Framework).<br> Add SessionId variable and reference in template. |"
+    },
+    {
+     "kind": "source",
+     "id": 12,
+     "evidence_id": 809099,
+     "title": "Okta Single Sign-On (via Codeless Connector Framework): OktaNativePollerConnectorV2/OktaSSOv2_DataConnectorDefinition.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/Okta Single Sign-On/Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DataConnectorDefinition.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/Data%20Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DataConnectorDefinition.json#L10-L10",
+     "line_start": 10,
+     "line_end": 10,
+     "quote": "\"title\": \"Okta Single Sign-On (via Codeless Connector Framework)\","
+    },
+    {
+     "kind": "source",
+     "id": 13,
+     "evidence_id": 809102,
+     "title": "Prompt Okta user: Okta-PromptUser/azuredeploy.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/Okta Single Sign-On/Playbooks/OktaPlaybooks/Okta-PromptUser/azuredeploy.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/Playbooks/OktaPlaybooks/Okta-PromptUser/azuredeploy.json#L22-L22",
+     "line_start": 22,
+     "line_end": 22,
+     "quote": "\"defaultValue\": \"Okta-PromptUser\","
+    },
+    {
+     "kind": "source",
+     "id": 14,
+     "evidence_id": 809103,
+     "title": "Response on Okta user from Teams: Okta-ResponseFromTeams/azuredeploy.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/Okta Single Sign-On/Playbooks/OktaPlaybooks/Okta-ResponseFromTeams/azuredeploy.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/Playbooks/OktaPlaybooks/Okta-ResponseFromTeams/azuredeploy.json#L22-L22",
+     "line_start": 22,
+     "line_end": 22,
+     "quote": "\"defaultValue\": \"Okta-ResponseFromTeams\","
+    },
+    {
+     "kind": "source",
+     "id": 15,
+     "evidence_id": 809101,
      "title": "User enrichment - Okta: Okta-EnrichIncidentWithUserDetails/azuredeploy.json",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/Okta Single Sign-On/Playbooks/OktaPlaybooks/Okta-EnrichIncidentWithUserDetails/azuredeploy.json",
@@ -2322,13 +2550,25 @@
      "line_start": 22,
      "line_end": 22,
      "quote": "\"defaultValue\": \"Okta-EnrichIncidentWithUserDetails\","
+    },
+    {
+     "kind": "query",
+     "id": 16,
+     "evidence_id": null,
+     "title": "Index query Q1",
+     "platform": null,
+     "path": "",
+     "url": "/runs/run_01MAENSM1VETHNVRBZNQN1YYKP",
+     "line_start": null,
+     "line_end": null,
+     "quote": "24 found. Elastic: 1, Microsoft Sentinel: 5, Splunk SOAR: 18. Earliest known date on each platform: Splunk SOAR 2019-10-07 (add group and 12 more); Elastic 2020-10-02 (Okta system logs); Microsoft Sentinel 2022-03-24 (Prompt Okta user and 2 more). A date is the latest a use case can have been added, not proof that it was new then: say 'by' that date (changelog = the oldest changelog entry that names it; git = when its file first appeared in the repository). Ignored platform 'Okta', which is the product. Ignored action 'added_after', which is not one."
     }
    ],
-   "run_id": "run_01MAEKYDM2RN4QH9V7TXJ0VS9R",
-   "input_tokens": 9965,
-   "output_tokens": 311,
+   "run_id": "run_01MAENSM1VETHNVRBZNQN1YYKP",
+   "input_tokens": 11204,
+   "output_tokens": 2035,
    "cost_usd": 0.0,
-   "latency_ms": 37353,
+   "latency_ms": 78129,
    "error": null
   },
   {
@@ -2343,23 +2583,23 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKZJ3TRXWQE2RJN8J0C144",
+     "url": "/runs/run_01MAENW0BVYEVMC54J9CJQEHAS",
      "line_start": null,
      "line_end": null,
      "quote": "0 found. No use cases match. None found. Searched 20 Elastic integrations. Ignored action 'version_added', which is not one."
     }
    ],
-   "run_id": "run_01MAEKZJ3TRXWQE2RJN8J0C144",
+   "run_id": "run_01MAENW0BVYEVMC54J9CJQEHAS",
    "input_tokens": 6391,
    "output_tokens": 116,
    "cost_usd": 0.0,
-   "latency_ms": 5056,
+   "latency_ms": 5212,
    "error": null
   },
   {
    "id": "p1",
    "question": "What priority is CrowdStrike host isolation?",
-   "answer": "There are 1 priority for CrowdStrike Falcon's host isolation use case [1].\n\n- The priority tier is P2 [2][3].\n- The score is calculated from several factors including coverage (share of platforms that have it), maturity (how early it was added), licence (how easy the licence is to get; 0.5 when unknown), and depth (API calls and mappings behind it) [2][3].\n- The score is weighted as follows: {'depth': 0.15, 'licence': 0.2, 'coverage': 0.4, 'maturity': 0.25} [2][3].\n- The priority tier P2 indicates that this use case is moderately important and should be built after P1 use cases but before P3 use cases [2][3].\n- The top third of use cases are considered P1, the next third are considered P2, and the bottom third are considered P3 [2][3].\n- The use_case_type 'isolate_host' was used as the action 'isolate_host' [2][3].\n\nThe platforms that have this use case are Microsoft Sentinel and Splunk SOAR [2][3].",
+   "answer": "There are 1 priority for CrowdStrike Falcon's host isolation use case [1].\n\n- The priority tier is P2 [2].\n- The score is calculated from several factors including coverage (share of platforms that have it), maturity (how early it was added), licence (how easy the licence is to get; 0.5 when unknown), and depth (API calls and mappings behind it) [2].\n- The score is weighted as follows: {'depth': 0.15, 'licence': 0.2, 'coverage': 0.4, 'maturity': 0.25} [2].\n- The priority tier P2 indicates that this use case is moderately important and should be built after P1 use cases but before P3 use cases [2].\n- The top third of use cases are considered P1, the next third are considered P2, and the bottom third are considered P3 [2].\n- The use_case_type 'isolate_host' was used as the action 'isolate_host' [2].",
    "citations": [
     {
      "kind": "query",
@@ -2368,7 +2608,7 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEKZQ264NYG01BRK9TA343E",
+     "url": "/runs/run_01MAENW5F3E3C3Z6RNGJBR2H2H",
      "line_start": null,
      "line_end": null,
      "quote": "1 found. P2: 1. Score = weighted coverage (share of platforms that have it), maturity (how early it was added), licence (how easy the licence is to get; 0.5 when unknown) and depth (API calls and mappings behind it). Weights: {'depth': 0.15, 'licence': 0.2, 'coverage': 0.4, 'maturity': 0.25}. Each product's use cases are tiered separately: the top third P1, the next third P2. Ignored action 'build', which is not one. Read use_case_type 'isolate_host' as action 'isolate_host'."
@@ -2376,7 +2616,7 @@
     {
      "kind": "source",
      "id": 2,
-     "evidence_id": 793966,
+     "evidence_id": 806079,
      "title": "CrowdStrike Falcon: CrowdStrike_ContainHost/azuredeploy.json",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/CrowdStrike Falcon Endpoint Protection/Playbooks/CrowdStrike_ContainHost/azuredeploy.json",
@@ -2384,48 +2624,60 @@
      "line_start": 53,
      "line_end": 53,
      "quote": "\"defaultValue\": \"Crowdstrike-ContainHost\","
-    },
-    {
-     "kind": "source",
-     "id": 3,
-     "evidence_id": 798187,
-     "title": "CrowdStrike Falcon: actions/quarantine_device.py",
-     "platform": "Splunk SOAR",
-     "path": "crowdstrikeoauth/src/actions/quarantine_device.py",
-     "url": "https://github.com/splunk-soar-connectors/crowdstrikeoauth/blob/59ba617c98f27e6a1ee98d4bf878953f0aff6ba7/src/actions/quarantine_device.py#L53-L62",
-     "line_start": 53,
-     "line_end": 62,
-     "quote": "@app.action(\n    description=(\n        \"This action contains the host, which stops any network communications to \"\n        \"locations other than the CrowdStrike cloud and IPs specified in the user's \"\n        \"containment policy.\"\n    ),\n    action_type=\"contain\",\n    read_only=False,\n)\ndef quarantine_device("
     }
    ],
-   "run_id": "run_01MAEKZQ264NYG01BRK9TA343E",
-   "input_tokens": 7272,
-   "output_tokens": 673,
+   "run_id": "run_01MAENW5F3E3C3Z6RNGJBR2H2H",
+   "input_tokens": 7279,
+   "output_tokens": 600,
    "cost_usd": 0.0,
-   "latency_ms": 21665,
+   "latency_ms": 20254,
    "error": null
   },
   {
    "id": "p2",
    "question": "Which Okta use cases are P1?",
-   "answer": "The licence access is considered as 0.5 for Okta, which is unknown. [1][2]",
+   "answer": "There are 2 P1 use cases for Okta: [1].\n- **Log Ingestion** on platforms: Elastic, Microsoft Sentinel [2][3] [1]\n- **Identity Management** on platforms: Microsoft Sentinel, Splunk SOAR [4][5] [1]\n\nThe scores are calculated by weighting coverage, maturity, licence, and depth. The platforms that have these use cases are Elastic, Microsoft Sentinel, and Splunk SOAR. [1]",
    "citations": [
     {
-     "kind": "source",
+     "kind": "query",
      "id": 1,
-     "evidence_id": 791084,
+     "evidence_id": null,
+     "title": "Index query Q1",
+     "platform": null,
+     "path": "",
+     "url": "/runs/run_01MAENWS8RB3W8RMGPPBVPM2ND",
+     "line_start": null,
+     "line_end": null,
+     "quote": "2 found. P1: 2. Score = weighted coverage (share of platforms that have it), maturity (how early it was added), licence (how easy the licence is to get; 0.5 when unknown) and depth (API calls and mappings behind it). Weights: {'depth': 0.15, 'licence': 0.2, 'coverage': 0.4, 'maturity': 0.25}. Each product's use cases are tiered separately: the top third P1, the next third P2. Read action 'P1' as tier 'P1'."
+    },
+    {
+     "kind": "source",
+     "id": 2,
+     "evidence_id": 803193,
      "title": "Okta: system/manifest.yml",
      "platform": "Elastic",
      "path": "packages/okta/data_stream/system/manifest.yml",
-     "url": "https://github.com/elastic/integrations/blob/76b217bc3d8acf978a054615c8b688b53048c921/packages/okta/data_stream/system/manifest.yml#L7-L7",
+     "url": "https://github.com/elastic/integrations/blob/62d415a05e5fb85ca97ad088d9ae4a307150f24c/packages/okta/data_stream/system/manifest.yml#L7-L7",
      "line_start": 7,
      "line_end": 7,
      "quote": "description: Collect Okta system logs"
     },
     {
      "kind": "source",
-     "id": 2,
-     "evidence_id": 796986,
+     "id": 3,
+     "evidence_id": 809099,
+     "title": "Okta: OktaNativePollerConnectorV2/OktaSSOv2_DataConnectorDefinition.json",
+     "platform": "Microsoft Sentinel",
+     "path": "Solutions/Okta Single Sign-On/Data Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DataConnectorDefinition.json",
+     "url": "https://github.com/Azure/Azure-Sentinel/blob/d885cb5b50f9bdaba894d14ba5d82ea9da544ead/Solutions/Okta%20Single%20Sign-On/Data%20Connectors/OktaNativePollerConnectorV2/OktaSSOv2_DataConnectorDefinition.json#L10-L10",
+     "line_start": 10,
+     "line_end": 10,
+     "quote": "\"title\": \"Okta Single Sign-On (via Codeless Connector Framework)\","
+    },
+    {
+     "kind": "source",
+     "id": 4,
+     "evidence_id": 809102,
      "title": "Okta: Okta-PromptUser/azuredeploy.json",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/Okta Single Sign-On/Playbooks/OktaPlaybooks/Okta-PromptUser/azuredeploy.json",
@@ -2433,19 +2685,31 @@
      "line_start": 22,
      "line_end": 22,
      "quote": "\"defaultValue\": \"Okta-PromptUser\","
+    },
+    {
+     "kind": "source",
+     "id": 5,
+     "evidence_id": 798402,
+     "title": "Okta: okta/okta.json",
+     "platform": "Splunk SOAR",
+     "path": "okta/okta.json",
+     "url": "https://github.com/splunk-soar-connectors/okta/blob/77d7c87773036cb0026c264c4f988a3d168612ae/okta.json#L56-L57",
+     "line_start": 56,
+     "line_end": 57,
+     "quote": "\"action\": \"send push notification\",\n            \"description\": \"Validate the user prompt with push notification\","
     }
    ],
-   "run_id": "run_01MAEM0C939XK4VBP815P1CZ03",
-   "input_tokens": 7232,
-   "output_tokens": 456,
+   "run_id": "run_01MAENWS8RB3W8RMGPPBVPM2ND",
+   "input_tokens": 7066,
+   "output_tokens": 337,
    "cost_usd": 0.0,
-   "latency_ms": 17039,
+   "latency_ms": 13580,
    "error": null
   },
   {
    "id": "p3",
    "question": "What priority is Cloudflare log ingestion?",
-   "answer": "There are 1 priority for Cloudflare log ingestion use case: P1 [1].\n\nThe priority is calculated by the following factors:\n\nThe use case is tiered as P1, which is the top third of all use cases [1].",
+   "answer": "There are 1 priority for Cloudflare log ingestion use case: P1 [1].\n\nThe priority is calculated by the following factors:\n\nThe use case is tiered as P1, which is the top third of all use cases [1].\n\nThe priority for this use case is P1, indicating that it is a high-priority use case that should be built first [1].",
    "citations": [
     {
      "kind": "query",
@@ -2454,23 +2718,23 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEM0WXVAVASWDNV00J6S1EY",
+     "url": "/runs/run_01MAENX6HMG3BHWDJF1N210KJG",
      "line_start": null,
      "line_end": null,
      "quote": "1 found. P1: 1. Score = weighted coverage (share of platforms that have it), maturity (how early it was added), licence (how easy the licence is to get; 0.5 when unknown) and depth (API calls and mappings behind it). Weights: {'depth': 0.15, 'licence': 0.2, 'coverage': 0.4, 'maturity': 0.25}. Each product's use cases are tiered separately: the top third P1, the next third P2. Read action 'log_ingestion' as use_case_type 'log_ingestion'."
     }
    ],
-   "run_id": "run_01MAEM0WXVAVASWDNV00J6S1EY",
+   "run_id": "run_01MAENX6HMG3BHWDJF1N210KJG",
    "input_tokens": 7272,
-   "output_tokens": 458,
+   "output_tokens": 487,
    "cost_usd": 0.0,
-   "latency_ms": 17000,
+   "latency_ms": 17683,
    "error": null
   },
   {
    "id": "p4",
    "question": "How urgent is it to build block_hash for SentinelOne?",
-   "answer": "There are 1 integrations for SentinelOne: 1 on platform Microsoft Sentinel [1].\n\nThe platform with the highest priority for this action is Microsoft Sentinel. \n\nHere's a summary of the factors:\n- **Maturity**: 0.0 [1]\n- **Licence**: 0.5 (unknown) [1]\n- **Depth**: 0.0018 (very low, indicating few API calls and mappings) [1]\n\nTherefore, it should be built first. \n\nIf you need further details or have other questions, feel free to ask.",
+   "answer": "There are 1 integrations for SentinelOne: 1 on platform Microsoft Sentinel [1].\n\nThe priority for this action is P3, as indicated by the evidence [1].\n\nHere's a summary of the factors:\n- **Maturity**: 0.0 (it was added early) [1]\n- **Licence**: 0.5 (unknown) [1]\n- **Depth**: 0.0018 (very low, indicating few API calls and mappings) [1]\n\nTherefore, it should be built first. \n\nIf you need further details or have other questions, feel free to ask.",
    "citations": [
     {
      "kind": "query",
@@ -2479,23 +2743,23 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEM1DHDT8FQ8E7D08AC0C7A",
+     "url": "/runs/run_01MAENXQTMJ3VDEZY13FB23SKA",
      "line_start": null,
      "line_end": null,
      "quote": "1 found. P3: 1. Score = weighted coverage (share of platforms that have it), maturity (how early it was added), licence (how easy the licence is to get; 0.5 when unknown) and depth (API calls and mappings behind it). Weights: {'depth': 0.15, 'licence': 0.2, 'coverage': 0.4, 'maturity': 0.25}. Each product's use cases are tiered separately: the top third P1, the next third P2."
     }
    ],
-   "run_id": "run_01MAEM1DHDT8FQ8E7D08AC0C7A",
+   "run_id": "run_01MAENXQTMJ3VDEZY13FB23SKA",
    "input_tokens": 7188,
-   "output_tokens": 567,
+   "output_tokens": 555,
    "cost_usd": 0.0,
-   "latency_ms": 18550,
+   "latency_ms": 18323,
    "error": null
   },
   {
    "id": "l1",
    "question": "Which GitHub plan do I need to ingest audit logs?",
-   "answer": "There are 5 requirements for ingesting audit logs from GitHub [1].\n\nThe available tiers are:\n- GitHub Free for organizations (free trial) [2]\n- GitHub Team (licensed) [3]\n- GitHub Enterprise Server (enterprise-only) [4]\n- GitHub Advanced Security (add-on) [5]\n\nThe features available are:\n- Access provisioning with SAML or SCIM (enterprise-only) [6]\n- Audit log API (enterprise-only) [7]\n- Audit log streaming (enterprise-only) [8]\n- Authentication with SAML single sign-on (enterprise-only) [9]\n- Security overview (GitHub Team) [10]\n\nThe documentation also mentions that the Microsoft Sentinel integration requires the Microsoft EventGrid resource provider to be registered in the subscription containing the storage account, and it is licensed [11].\n\nThe free trial and add-on tiers are not suitable for this use case.",
+   "answer": "The available tiers are: GitHub Free for organizations (free trial) [1], GitHub Team (licensed) [1], GitHub Enterprise Cloud (enterprise-only) [1], GitHub Enterprise Server (enterprise-only) [1], and GitHub Advanced Security (add-on) [1]. The features available are: Access provisioning with SAML or SCIM (enterprise-only) [1], Audit log API (enterprise-only) [1], Audit log streaming (enterprise-only) [1], Authentication with SAML single sign-on (enterprise-only) [1], and Security overview (GitHub Team) [1]. The documentation also mentions that the Microsoft Sentinel integration requires the Microsoft EventGrid resource provider to be registered in the subscription containing the storage account, as stated in [2]. The minimum tier for the Microsoft Sentinel integration is GitHub Enterprise Cloud [1].",
    "citations": [
     {
      "kind": "query",
@@ -2504,7 +2768,7 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEM1ZNJDFESCW2TZ32KZ4FR",
+     "url": "/runs/run_01MAENY9QMEXKCYZVFW8J6R76J",
      "line_start": null,
      "line_end": null,
      "quote": "18 found. requirement: 5, tier: 5, feature: 5, doc_statement: 3. 4 requirement(s) have basis 'unknown': no vendor page or integration doc says what they need. Say unknown; do not infer it from the editions. requirement.basis: doc_statement and scope_match come from the vendor's pages, connector_doc from an integration's own docs. Ignored action 'data_objects', which is not one."
@@ -2512,115 +2776,7 @@
     {
      "kind": "source",
      "id": 2,
-     "evidence_id": 786092,
-     "title": "GitHub Free for organizations: docs-github-com-en-get-started-learning-about-github-githubs-plans-49e5a12e.txt",
-     "platform": "Vendor documentation",
-     "path": "docs-github-com-en-get-started-learning-about-github-githubs-plans-49e5a12e.txt",
-     "url": "https://docs.github.com/en/get-started/learning-about-github/githubs-plans#:~:text=With%20GitHub%20Free%20for%20organizations%2C%20you%20can%20work%20with%20unlimited%20collaborators%20on",
-     "line_start": 43,
-     "line_end": 43,
-     "quote": "With GitHub Free for organizations, you can work with unlimited collaborators on unlimited public repositories with a full feature set, or unlimited private repositories with a limited feature set."
-    },
-    {
-     "kind": "source",
-     "id": 3,
-     "evidence_id": 786093,
-     "title": "GitHub Team: docs-github-com-en-get-started-learning-about-github-githubs-plans-49e5a12e.txt",
-     "platform": "Vendor documentation",
-     "path": "docs-github-com-en-get-started-learning-about-github-githubs-plans-49e5a12e.txt",
-     "url": "https://docs.github.com/en/get-started/learning-about-github/githubs-plans#:~:text=GitHub%20bills%20for%20GitHub%20Team%20on%20a%20per-user%20basis.%20For%20more%20information%2C%20see%20Abou",
-     "line_start": 71,
-     "line_end": 71,
-     "quote": "GitHub bills for GitHub Team on a per-user basis. For more information, see About per-user pricing."
-    },
-    {
-     "kind": "source",
-     "id": 4,
-     "evidence_id": 786095,
-     "title": "GitHub Enterprise Server: docs-github-com-en-get-started-learning-about-github-githubs-plans-49e5a12e.txt",
-     "platform": "Vendor documentation",
-     "path": "docs-github-com-en-get-started-learning-about-github-githubs-plans-49e5a12e.txt",
-     "url": "https://docs.github.com/en/get-started/learning-about-github/githubs-plans#:~:text=GitHub%20Enterprise%20includes%20two%20deployment%20options%3A%20GitHub%20Enterprise%20Cloud%2C%20whic",
-     "line_start": 75,
-     "line_end": 75,
-     "quote": "GitHub Enterprise includes two deployment options: GitHub Enterprise Cloud, which is hosted by GitHub in the cloud, and GitHub Enterprise Server, which is self-hosted. For more information, see About GitHub for enterprises in the GitHub Enterprise Cloud documentation."
-    },
-    {
-     "kind": "source",
-     "id": 5,
-     "evidence_id": 786096,
-     "title": "GitHub Advanced Security: docs-github-com-en-get-started-learning-about-github-githubs-plans-49e5a12e.txt",
-     "platform": "Vendor documentation",
-     "path": "docs-github-com-en-get-started-learning-about-github-githubs-plans-49e5a12e.txt",
-     "url": "https://docs.github.com/en/get-started/learning-about-github/githubs-plans#:~:text=-%20The%20option%20to%20purchase%20GitHub%20Advanced%20Security%20products%3A",
-     "line_start": 53,
-     "line_end": 56,
-     "quote": "- The option to purchase GitHub Advanced Security products: \n  - GitHub Code Security\n  - GitHub Secret Protection\nFor more information, see About GitHub Advanced Security."
-    },
-    {
-     "kind": "source",
-     "id": 6,
-     "evidence_id": 786099,
-     "title": "Access provisioning with SAML or SCIM: docs-github-com-en-get-started-learning-about-github-githubs-plans-49e5a12e.txt",
-     "platform": "Vendor documentation",
-     "path": "docs-github-com-en-get-started-learning-about-github-githubs-plans-49e5a12e.txt",
-     "url": "https://docs.github.com/en/get-started/learning-about-github/githubs-plans#:~:text=-%20Access%20provisioning%20with%20SAML%20or%20SCIM",
-     "line_start": 80,
-     "line_end": 80,
-     "quote": "- Access provisioning with SAML or SCIM"
-    },
-    {
-     "kind": "source",
-     "id": 7,
-     "evidence_id": 786097,
-     "title": "audit log API: docs-github-com-en-organizations-keeping-your-organization-secure-managing-secur-a36d6412.txt",
-     "platform": "Vendor documentation",
-     "path": "docs-github-com-en-organizations-keeping-your-organization-secure-managing-secur-a36d6412.txt",
-     "url": "https://docs.github.com/en/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization/reviewing-the-audit-log-for-your-organization#:~:text=Using%20the%20audit%20log%20API",
-     "line_start": 156,
-     "line_end": 157,
-     "quote": "Using the audit log API\nOrganizations that use GitHub Enterprise Cloud can interact with the audit log using the GraphQL API and REST API. For more information, see the GitHub Enterprise Cloud documentation."
-    },
-    {
-     "kind": "source",
-     "id": 8,
-     "evidence_id": 786098,
-     "title": "audit log streaming: docs-github-com-en-get-started-learning-about-github-githubs-plans-49e5a12e.txt",
-     "platform": "Vendor documentation",
-     "path": "docs-github-com-en-get-started-learning-about-github-githubs-plans-49e5a12e.txt",
-     "url": "https://docs.github.com/en/get-started/learning-about-github/githubs-plans#:~:text=-%20Additional%20features%20such%20as%20audit%20log%20streaming%20and%20IP%20allow%20list.%20For%20more%20in",
-     "line_start": 91,
-     "line_end": 91,
-     "quote": "- Additional features such as audit log streaming and IP allow list. For more information, see Streaming the audit log for your enterprise and Restricting network traffic to your enterprise with an IP allow list in the GitHub Enterprise Cloud documentation."
-    },
-    {
-     "kind": "source",
-     "id": 9,
-     "evidence_id": 786100,
-     "title": "Authentication with SAML single sign-on: docs-github-com-en-get-started-learning-about-github-githubs-plans-49e5a12e.txt",
-     "platform": "Vendor documentation",
-     "path": "docs-github-com-en-get-started-learning-about-github-githubs-plans-49e5a12e.txt",
-     "url": "https://docs.github.com/en/get-started/learning-about-github/githubs-plans#:~:text=-%20Authentication%20with%20SAML%20single%20sign-on",
-     "line_start": 79,
-     "line_end": 79,
-     "quote": "- Authentication with SAML single sign-on"
-    },
-    {
-     "kind": "source",
-     "id": 10,
-     "evidence_id": 786101,
-     "title": "Security overview: docs-github-com-en-get-started-learning-about-github-githubs-plans-49e5a12e.txt",
-     "platform": "Vendor documentation",
-     "path": "docs-github-com-en-get-started-learning-about-github-githubs-plans-49e5a12e.txt",
-     "url": "https://docs.github.com/en/get-started/learning-about-github/githubs-plans#:~:text=-%20Security%20overview",
-     "line_start": 67,
-     "line_end": 67,
-     "quote": "- Security overview"
-    },
-    {
-     "kind": "source",
-     "id": 11,
-     "evidence_id": 795308,
+     "evidence_id": 807423,
      "title": "GitHub: GitHubAuditLogs_AzStorage/ConnectorDefinition.json",
      "platform": "Microsoft Sentinel",
      "path": "Solutions/GitHub/Data Connectors/GitHubAuditLogs_AzStorage/ConnectorDefinition.json",
@@ -2630,17 +2786,17 @@
      "quote": "\"description\": \"You need the following permissions to deploy the connector's data flow resources:\\n- **Contributor** role on the subscription or resource group - to deploy Event Grid, storage queues, DCR, and related connector resources.\\n- **Owner** or **User Access Administrator** role on the Storage Account - to assign RBAC roles to the Microsoft Sentinel service principal and, when Create is selected, the Event Grid system topic's managed identity.\\n- **Owner** or **Event Grid Contributor**"
     }
    ],
-   "run_id": "run_01MAEM1ZNJDFESCW2TZ32KZ4FR",
-   "input_tokens": 10820,
-   "output_tokens": 654,
+   "run_id": "run_01MAENY9QMEXKCYZVFW8J6R76J",
+   "input_tokens": 11534,
+   "output_tokens": 1303,
    "cost_usd": 0.0,
-   "latency_ms": 24038,
+   "latency_ms": 61544,
    "error": null
   },
   {
    "id": "l2",
    "question": "Which editions does Microsoft Entra ID come in?",
-   "answer": "There are 5 editions for Microsoft Entra ID: 1 Free, 1 P1, 1 P2, 1 Governance, and 1 Suite [1].\n\nThe logs are kept for 7 days [2].\nThe logs are kept for 30 days [3].\n- **Microsoft Entra ID P2**: This edition is also licensed and includes the same features as P1, with the same log retention periods [4].\n- **Microsoft Entra ID Governance**: This is an add-on edition, which is licensed and includes features like application proxy [5].\n- **Microsoft Entra Suite**: This is another add-on edition, which is licensed and includes all the features of P2 [6].\n\nAdditionally, there is a feature called **application proxy** that is available from the **Microsoft Entra ID P1** tier and is not available in the free tier [7].",
+   "answer": "There are 5 editions for Microsoft Entra ID: 1 Free, 1 P1, 1 P2, 1 Governance, and 1 Suite [1].\n\nThe logs are kept for 7 days [2].\nThe logs are kept for 30 days [3].\n- **Microsoft Entra ID P2**: This edition is also licensed and includes the same features as P1, with the same log retention periods [4].\n- **Microsoft Entra ID Governance**: This is an add-on edition, which is licensed and includes features like application proxy [5].\n- **Microsoft Entra Suite**: This is another add-on edition, which is licensed and includes all the features of P2 [6].\n\nAdditionally, there is a feature called **application proxy** which is available from the **Microsoft Entra ID P1** tier and is not available in the free trial version [7].",
    "citations": [
     {
      "kind": "query",
@@ -2649,7 +2805,7 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEM2Q526E420QAK0YFFSV94",
+     "url": "/runs/run_01MAEP05V7T7FX4NSQM5KD0N6F",
      "line_start": null,
      "line_end": null,
      "quote": "18 found. requirement: 4, tier: 5, feature: 8, doc_statement: 1. 3 requirement(s) have basis 'unknown': no vendor page or integration doc says what they need. Say unknown; do not infer it from the editions. requirement.basis: doc_statement and scope_match come from the vendor's pages, connector_doc from an integration's own docs."
@@ -2727,17 +2883,17 @@
      "quote": "Microsoft Entra application proxy requires Microsoft Entra ID P1 or P2 licenses. For more information about licensing, see Microsoft Entra pricing."
     }
    ],
-   "run_id": "run_01MAEM2Q526E420QAK0YFFSV94",
-   "input_tokens": 8556,
-   "output_tokens": 613,
+   "run_id": "run_01MAEP05V7T7FX4NSQM5KD0N6F",
+   "input_tokens": 8554,
+   "output_tokens": 611,
    "cost_usd": 0.0,
-   "latency_ms": 29234,
+   "latency_ms": 28905,
    "error": null
   },
   {
    "id": "l3",
    "question": "Which VirusTotal licence does alert enrichment need?",
-   "answer": "There are 2 requirements for VirusTotal's alert enrichment use case: [1] [2]. The minimum tier required is \"Premium API\", which is licensed. [1] [3]. The required features for this use case are:  [4] and  [5]. The \"VTI subscription\" edition provides the \"VT Hunting\" feature, which is not required for alert enrichment.  [6]. The \"Public API\" edition is free to use but cannot be used in commercial products, as per the vendor's documentation. [1] [7].",
+   "answer": "There are 2 requirements for the use case of alert enrichment on the VirusTotal platform [1]. The minimum tier required is \"Premium API\" [2]. The \"Premium API\" tier is licensed [3]. The required features for this use case are:\n\nThe \"VTI subscription\" edition is an add-on that provides \"VT Hunting\" feature, which is not required for alert enrichment [4].\n\nThe \"Public API\" edition is free to use but cannot be used in commercial products, as per the vendor's documentation [5].",
    "citations": [
     {
      "kind": "query",
@@ -2746,7 +2902,7 @@
      "title": "Index query Q1",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEM3KQ3DJD294CMF2QQXQH2",
+     "url": "/runs/run_01MAEP122SSPWZDV2XTPMXSDHK",
      "line_start": null,
      "line_end": null,
      "quote": "7 found. requirement: 1, tier: 3, feature: 3. requirement.basis: doc_statement and scope_match come from the vendor's pages, connector_doc from an integration's own docs. Read action 'alert_enrichment' as use_case_type 'alert_enrichment'."
@@ -2778,30 +2934,6 @@
     {
      "kind": "source",
      "id": 4,
-     "evidence_id": 786127,
-     "title": "behavior information about files: docs-virustotal-com-reference-public-vs-premium-api-853ba79e.txt",
-     "platform": "Vendor documentation",
-     "path": "docs-virustotal-com-reference-public-vs-premium-api-853ba79e.txt",
-     "url": "https://docs.virustotal.com/reference/public-vs-premium-api#:~:text=-%20Will%20give%20you%20access%20to%20behavior%20information%20about%20files%2C%20produced%20by%20executin",
-     "line_start": 30,
-     "line_end": 30,
-     "quote": "- Will give you access to behavior information about files, produced by executing Windows PEs, DMGs, Mach-Os and APKs in a virtualized sandbox environment."
-    },
-    {
-     "kind": "source",
-     "id": 5,
-     "evidence_id": 786125,
-     "title": "download submitted samples: docs-virustotal-com-reference-public-vs-premium-api-853ba79e.txt",
-     "platform": "Vendor documentation",
-     "path": "docs-virustotal-com-reference-public-vs-premium-api-853ba79e.txt",
-     "url": "https://docs.virustotal.com/reference/public-vs-premium-api#:~:text=-%20Enables%20you%20to%20download%20submitted%20samples%20for%20further%20research%2C%20along%20with%20the",
-     "line_start": 27,
-     "line_end": 27,
-     "quote": "- Enables you to download submitted samples for further research, along with the network traffic captures they generate upon execution and their detailed execution reports."
-    },
-    {
-     "kind": "source",
-     "id": 6,
      "evidence_id": 786126,
      "title": "VT Hunting: docs-virustotal-com-reference-public-vs-premium-api-853ba79e.txt",
      "platform": "Vendor documentation",
@@ -2813,7 +2945,7 @@
     },
     {
      "kind": "source",
-     "id": 7,
+     "id": 5,
      "evidence_id": 786122,
      "title": "Public API: docs-virustotal-com-reference-public-vs-premium-api-853ba79e.txt",
      "platform": "Vendor documentation",
@@ -2824,17 +2956,17 @@
      "quote": "The Public API, on the other hand, is a set of endpoints available for everyone to use at no cost. The only thing you need in order to use the Public API is to sign up to VirusTotal Community and obtain your API key as described in Getting started."
     }
    ],
-   "run_id": "run_01MAEM3KQ3DJD294CMF2QQXQH2",
+   "run_id": "run_01MAEP122SSPWZDV2XTPMXSDHK",
    "input_tokens": 7344,
-   "output_tokens": 408,
+   "output_tokens": 424,
    "cost_usd": 0.0,
-   "latency_ms": 16785,
+   "latency_ms": 17175,
    "error": null
   },
   {
    "id": "l4",
    "question": "Which licence does disabling a user in Okta need?",
-   "answer": "There are 5 requirements for disabling a user in Okta [1].\n- The Okta Integrator Free Plan is a free trial edition [1].\n- The Essentials Suite is the minimum licensed tier [1].\n- The API Access Management feature is licensed [1].\n- The Lifecycle Management feature is not available in the free trial or licensed plans [1].\n- The System Log API feature is not available in the free trial or licensed plans [1].\n\nEditions:\n- Free Trial: Okta Integrator Free Plan [1]\n- Base: Essentials Suite [1]\n\nLicence Access:\n- Free Trial: API Access Management, Identity Governance (OIG), Identity Threat Protection, Lifecycle Management, System Log API [1]\n\nMinimum Tier:\n- Essentials Suite: API Access Management, Identity Governance (OIG), Identity Threat Protection, Lifecycle Management, System Log API [1]\n\nFeatures:\n- API Access Management [1]\n- Identity Governance (OIG) [1]\n- Identity Threat Protection [1]\n- Lifecycle Management [1]\n- System Log API [1]",
+   "answer": "There are 5 requirements for disabling a user in Okta [1].\n- The Okta Integrator Free Plan is a free trial edition [1].\n- The Essentials Suite is a licensed plan [1].\n- The API Access Management feature is licensed [1].\n- The Lifecycle Management feature is unknown [1].\n- The System Log API feature is unknown [1].\n\nThe Okta connector in Elastic requires the scope `okta.logs.read` for the use case `system` [1].\n\nThe editions required are Free Trial, Base (Starter Suite), Licensed (Essentials Suite, Professional, Enterprise) [1].\nThe licenses required are API Access Management (free trial, licensed), Lifecycle Management (unknown), System Log API (unknown) [1].\nThe features required are API Access Management (free trial, licensed), Lifecycle Management (unknown), System Log API (unknown) [1].",
    "citations": [
     {
      "kind": "query",
@@ -2843,23 +2975,23 @@
      "title": "Index query Q2",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEM443X9FR6DB9MPHF90RWT",
+     "url": "/runs/run_01MAEP1JVTFMNCNFQ9MBZFG98T",
      "line_start": null,
      "line_end": null,
      "quote": "15 found. requirement: 4, tier: 5, feature: 5, scope: 1. 4 requirement(s) have basis 'unknown': no vendor page or integration doc says what they need. Say unknown; do not infer it from the editions. requirement.basis: doc_statement and scope_match come from the vendor's pages, connector_doc from an integration's own docs."
     }
    ],
-   "run_id": "run_01MAEM443X9FR6DB9MPHF90RWT",
-   "input_tokens": 13465,
-   "output_tokens": 636,
+   "run_id": "run_01MAEP1JVTFMNCNFQ9MBZFG98T",
+   "input_tokens": 13365,
+   "output_tokens": 559,
    "cost_usd": 0.0,
-   "latency_ms": 27709,
+   "latency_ms": 25554,
    "error": null
   },
   {
    "id": "n1",
    "question": "Which platforms have an integration for Trellix EDR?",
-   "answer": "There are no integrations for Trellix EDR on any of the platforms in the index: [1].\n\nNo product named 'Trellix EDR' is in the index. [1]",
+   "answer": "No product named 'Trellix EDR' is in the index. [1]\n\nIndexed: 80 integrations (Datadog 20, Elastic 20, Microsoft Sentinel 20, Splunk SOAR 20).",
    "citations": [
     {
      "kind": "query",
@@ -2868,17 +3000,17 @@
      "title": "Index query Q2",
      "platform": null,
      "path": "",
-     "url": "/runs/run_01MAEM4Z655JCEJEG23WZ7WZ9Q",
+     "url": "/runs/run_01MAEP2BTN7RRRJY1KA2V5JDKQ",
      "line_start": null,
      "line_end": null,
      "quote": "0 found. No product named 'Trellix EDR' is in the index."
     }
    ],
-   "run_id": "run_01MAEM4Z655JCEJEG23WZ7WZ9Q",
+   "run_id": "run_01MAEP2BTN7RRRJY1KA2V5JDKQ",
    "input_tokens": 11625,
-   "output_tokens": 152,
+   "output_tokens": 120,
    "cost_usd": 0.0,
-   "latency_ms": 6961,
+   "latency_ms": 6009,
    "error": null
   }
  ]

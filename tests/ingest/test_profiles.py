@@ -1,6 +1,7 @@
 """The real profiles, read against copies of real integrations."""
 
 import io
+import json
 import tarfile
 
 import pytest
@@ -86,6 +87,50 @@ def test_field_mappings(cfg, fetched, source, unit, expected):
     [found] = [u for u in discover(profile, fetched(source)) if u.unit_key == unit]
     mappings = extract(profile, found).field_mappings
     assert expected <= {(m.source_field, m.target_field) for m in mappings}
+
+
+def read(cfg, source, key, fetched):
+    profile = cfg.profiles[source]
+    [unit] = [u for u in discover(profile, fetched) if u.unit_key == key]
+    return extract(profile, unit)
+
+
+def test_a_url_setting_gives_the_path_it_defaults_to(cfg, fetched):
+    rec = read(cfg, "elastic", "packages/okta", fetched("elastic"))
+    [found] = [e for e in rec.endpoints if e.url_or_path == "/api/v1/logs"]
+    assert found.ev.path == "packages/okta/manifest.yml"
+    assert "For example, https://dev-123456.okta.com/api/v1/logs" in found.ev.quote
+
+
+def test_pollers_of_alerts_and_their_follow_up_calls(cfg, fetched):
+    source = fetched("sentinel")
+    key = "Solutions/SentinelOne"
+    [unit] = [u for u in discover(cfg.profiles["sentinel"], source) if u.unit_key == key]
+    poller = {
+        "properties": {
+            "dataType": "ExampleAlerts",
+            "request": {"apiEndpoint": "https://x.example/alerts/ids/v2", "httpMethod": "GET"},
+            "stepCollectorConfigs": {
+                "details": {
+                    "request": {
+                        "apiEndpoint": "https://x.example/alerts/details/v2",
+                        "httpMethod": "POST",
+                    }
+                }
+            },
+        }
+    }
+    hosts = {"properties": {"dataType": "Hosts", "request": {"apiEndpoint": "https://x/hosts"}}}
+    path = unit.unit_dir / "Data Connectors" / "extra.json"
+    path.write_text(json.dumps([poller, hosts], indent=1), "utf-8")
+    rec = read(cfg, "sentinel", key, source)
+    types = {u.raw_name: u.type for u in rec.use_cases}
+    assert types["ExampleAlerts"] == "alert_ingestion" and "Hosts" not in types
+    calls = {(e.method, e.url_or_path) for e in rec.endpoints}
+    assert {
+        ("GET", "https://x.example/alerts/ids/v2"),
+        ("POST", "https://x.example/alerts/details/v2"),
+    } <= calls
 
 
 def test_soar_actions_leave_out_the_connection_test(cfg, fetched):

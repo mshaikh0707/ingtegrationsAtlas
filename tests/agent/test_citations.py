@@ -152,6 +152,9 @@ def test_cut_lists_and_unindexed_data_are_stated(backing):
         "Nothing indexed yet. [Q4]",
     ]
     assert caveats("a [E10]", backing) == []
+    # A query that then read them all leaves nothing to warn about.
+    backing.results = [parts, ToolResult(tool="sql", total=58, query_id="Q5")]
+    assert caveats("a [E5]", backing) == []
 
 
 def test_dates_come_with_their_limit():

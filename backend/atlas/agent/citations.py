@@ -143,7 +143,9 @@ def caveats(answer: str, backing: Backing) -> list[str]:
             listed = [row for row in r.rows if row.get("kind") == kind]
             by_row = {f"E{e}" for row in listed for e in row["evidence_ids"]} & cited
             by_query = r.query_id in cited and any(_mentions(answer, row) for row in listed)
-            if n > len(listed) and (by_row or by_query):
+            # A later query can have read the rest.
+            rest = any(o.tool == "sql" and not o.error and o.total >= n for o in backing.results)
+            if n > len(listed) and (by_row or by_query) and not rest:
                 what = kind.replace("_", " ")
                 out.append(f"Only the first {len(listed)} of {n} {what}s were read. [{r.query_id}]")
     return list(dict.fromkeys(out))

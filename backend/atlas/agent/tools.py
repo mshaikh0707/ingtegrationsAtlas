@@ -44,7 +44,10 @@ from atlas.store.db import agent_engine
 log = logging.getLogger(__name__)
 
 FUZZY_FROM = 80
-PER_KIND = 10  # rows of each kind in get_integration
+LISTED = 10  # find_integrations shows examples of the filters for this many integrations or less
+# Rows of each kind in get_integration. Nearly every integration's use cases and calls fit; field
+# mappings run into hundreds, and compare_mappings reads those.
+PER_KIND = {"use_case": 60, "api_call": 30, "permission": 30, "field_mapping": 10}
 EXAMPLES = 3
 FIELDS = 12  # compared side by side when no field is named
 PER_FIELD = 3  # targets listed for one field on one platform when no field is named
@@ -406,7 +409,7 @@ def find_integrations(
         result.total = len(found)  # integrations, not groups
         return result
 
-    if 0 < len(found) <= PER_KIND:
+    if 0 < len(found) <= LISTED:
         notes.append("get_integration lists the use cases, API calls and mappings of one row.")
     shown = found[:limit]
     ids = [r.integration_id for r in shown]
@@ -513,27 +516,27 @@ def get_integration(
             "SELECT method, host, path_template AS path, auth, pagination, rate_limit, "
             "evidence_id FROM v_endpoint WHERE integration_id = :i ORDER BY path_template"
         ),
-        "field_mapping": (
-            "SELECT DISTINCT source_field, target_field, target_schema, evidence_id "
-            "FROM v_field_mapping WHERE integration_id = :i ORDER BY source_field"
-        ),
         "permission": (
             "SELECT DISTINCT scope_or_role, evidence_id FROM v_permission "
             "WHERE integration_id = :i ORDER BY scope_or_role"
+        ),
+        "field_mapping": (  # last, so these go first when the result is cut to fit the model
+            "SELECT DISTINCT source_field, target_field, target_schema, evidence_id "
+            "FROM v_field_mapping WHERE integration_id = :i ORDER BY source_field"
         ),
     }
     for kind, sql in queries.items():
         found = c.execute(text(sql), p).mappings().all()
         counts[kind] = len(found)
-        for r in found[:PER_KIND]:
+        for r in found[: PER_KIND[kind]]:
             row = {k: v for k, v in r.items() if k != "evidence_id" and v not in (None, "unknown")}
             rows.append({"kind": kind, **row, "evidence_ids": [r["evidence_id"]]})
     missing = [k for k, n in counts.items() if n == 0]
     note = None
     if missing and main.layer == "catalog":
         note = f"Not read yet, so unknown rather than absent: {', '.join(missing)}."
-    result = _result(rows, limit, counts=counts, note=note)
-    result.truncated |= any(n > PER_KIND for n in counts.values())
+    result = _result(rows, max(limit, len(rows)), counts=counts, note=note)
+    result.truncated = any(n > PER_KIND[kind] for kind, n in counts.items())
     result.total = 1 + sum(counts.values())
     return result
 
