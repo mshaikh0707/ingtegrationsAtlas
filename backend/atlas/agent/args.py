@@ -68,3 +68,27 @@ class CoverageArgs(Args):
     product: str | None = None
     platform: str | None = None
     focus_only: bool = False
+
+
+class PrioritiesArgs(Args):
+    """Which use cases to build first: P1, P2 or P3 per product and use case, with the score's
+    parts (coverage, maturity, licence access, depth) and the platforms that have it."""
+
+    product: str | None = Field(None, description="Only this product, any spelling")
+    platform: str | None = Field(
+        None, description="Only use cases this platform already has. For gaps use missing_on"
+    )
+    missing_on: str | None = Field(
+        None, description="Only use cases this platform lacks: what it does not have, to build"
+    )
+    tier: Literal["P1", "P2", "P3"] | None = None
+    use_case_type: str | None = Field(None, description="A use-case type from the list")
+
+
+class LicensingArgs(Args):
+    """What licence a product's use cases need: its editions, which editions include each
+    feature, the minimum edition per use case, what integrations' docs say, and API scopes."""
+
+    product: str = Field(description="Product, any spelling")
+    use_case_type: str | None = Field(None, description="Only this use-case type")
+    action: str | None = Field(None, description="Only this response action")

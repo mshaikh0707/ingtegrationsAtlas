@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 
 import pytest
 from atlas import trace
@@ -22,7 +23,7 @@ def find(**args):
     return result
 
 
-def test_every_row_has_evidence_ids():
+def test_every_row_has_evidence_ids(prioritised, licensed):
     calls = [
         ("resolve", {"text": "okta"}),
         ("find_integrations", {"product": "okta"}),
@@ -31,6 +32,8 @@ def test_every_row_has_evidence_ids():
         ("get_integration", {"integration_id": 1}),
         ("compare_mappings", {"product": "okta"}),
         ("coverage", {}),
+        ("priorities", {"product": "okta"}),
+        ("licensing", {"product": "okta"}),
     ]
     assert {name for name, _ in calls} == set(TOOLS)
     for name, args in calls:
@@ -38,7 +41,9 @@ def test_every_row_has_evidence_ids():
         assert result.rows and result.query_id and not result.error
         assert all(isinstance(r["evidence_ids"], list) for r in result.rows)
         if name != "resolve":
-            assert all(r["evidence_ids"] for r in result.rows)
+            # An unknown licence requirement has no source line; the query id is cited for it.
+            cited = [r for r in result.rows if r.get("basis") != "unknown"]
+            assert all(r["evidence_ids"] for r in cited)
 
 
 def test_count_by_product_in_any_spelling():
@@ -230,3 +235,115 @@ def test_calls_are_traced(seeded, in_a_run):
 def test_schemas_are_plain():
     assert len(TOOL_SCHEMAS) == len(TOOLS)
     assert "anyOf" not in json.dumps(TOOL_SCHEMAS)
+
+
+# --- priorities and licensing ---------------------------------------------------------------
+
+
+def write(seeded, sql):
+    with seeded.writer_engine().begin() as c:
+        c.execute(text(sql))
+
+
+@pytest.fixture
+def prioritised(seeded):
+    from atlas.derive import priority
+
+    with seeded.writer_engine().begin() as c:
+        priority.derive(c, get_config().priority)
+    return seeded
+
+
+def test_priorities_carry_the_score_parts_platforms_and_use_case_evidence(prioritised):
+    result = run_tool("priorities", {"product": "okta"})
+    assert result.error is None and result.total == 2
+    by_type = {r["use_case_type"]: r for r in result.rows}
+    logs = by_type["log_ingestion"]
+    assert logs["platforms"] == ["Elastic", "Microsoft Sentinel"]
+    assert logs["evidence_ids"] == [14, 22]
+    assert {"coverage", "maturity", "licence", "depth", "score", "tier"} <= logs.keys()
+    assert by_type["incident_response"]["action"] == "disable_user"
+    assert sum(result.counts.values()) == 2 and "Weights" in result.note
+    assert [r["score"] for r in result.rows] == sorted(
+        (r["score"] for r in result.rows), reverse=True
+    )
+
+
+def test_priorities_by_platform_and_what_a_platform_lacks(prioritised):
+    lacking = run_tool("priorities", {"product": "crowdstrike", "missing_on": "splunk soar"})
+    assert [(r["use_case_type"], r["platforms"]) for r in lacking.rows] == [
+        ("alert_ingestion", ["Elastic"])
+    ]
+    having = run_tool("priorities", {"platform": "Microsoft Sentinel"})
+    assert having.rows and all("Microsoft Sentinel" in r["platforms"] for r in having.rows)
+    typed = run_tool("priorities", {"use_case_type": "incident response"})
+    assert {r["product"] for r in typed.rows} == {"Okta", "CrowdStrike Falcon"}
+
+
+def test_priorities_refuse_unknown_names(prioritised):
+    assert "not a use-case type" in run_tool("priorities", {"use_case_type": "dancing"}).error
+    assert "No product named" in run_tool("priorities", {"product": "nosuch"}).note
+    empty = run_tool("priorities", {"product": "okta", "tier": "P3", "missing_on": "Elastic"})
+    assert empty.total == 0 and empty.note.startswith("No priorities match")
+    absent = run_tool("priorities", {"product": "cloudflare", "platform": "splunk soar"})
+    assert "call priorities with missing_on" in absent.note
+
+
+@pytest.fixture
+def licensed(seeded):
+    write(
+        seeded,
+        """
+        INSERT INTO licence_tier (id, product_id, tier_name, kind, rank, evidence_id) VALUES
+          (1, 1, 'Free', 'free_trial', 0, 10), (2, 1, 'Enterprise', 'licensed', 1, 11);
+        INSERT INTO licence_feature (product_id, feature, free_trial, licensed, min_tier_id,
+                                     evidence_id)
+          VALUES (1, 'System Log API', 'no', 'yes', 2, 12);
+        INSERT INTO licence_requirement (product_id, use_case_type, action, tier_id, access, basis,
+                                         evidence_id)
+          VALUES (1, 'log_ingestion', NULL, 2, 'licensed', 'doc_statement', 13),
+                 (1, 'incident_response', 'disable_user', NULL, 'unknown', 'unknown', NULL);
+        INSERT INTO permission (integration_id, use_case_id, scope_or_role, via, evidence_id)
+          SELECT 6, id, 'okta.users.manage', 'rule', 35 FROM use_case
+          WHERE raw_name = 'disable user';
+        INSERT INTO licence_note (integration_id, statement, tier, access, via, evidence_id)
+          VALUES (1, 'Requires an Enterprise licence.', 'Enterprise', 'licensed', 'rule', 19);
+        """,
+    )
+    return seeded
+
+
+def test_licensing_gives_every_kind_of_licence_fact_with_evidence(licensed):
+    result = run_tool("licensing", {"product": "Okta"})
+    assert result.error is None
+    assert result.counts == {
+        "requirement": 2,
+        "tier": 2,
+        "feature": 1,
+        "doc_statement": 1,
+        "scope": 1,
+    }
+    rows = {
+        (r["kind"], r.get("use_case_type") or r.get("name") or r.get("scope_or_role")): r
+        for r in result.rows
+    }
+    need = rows[("requirement", "log_ingestion")]
+    assert need["min_tier"] == "Enterprise" and need["evidence_ids"] == [13]
+    assert rows[("requirement", "incident_response")]["evidence_ids"] == []
+    assert rows[("feature", "System Log API")]["min_tier"] == "Enterprise"
+    assert rows[("scope", "okta.users.manage")]["evidence_ids"] == [35]
+    assert "basis 'unknown'" in result.note
+
+
+def test_licensing_filters_by_use_case_and_keeps_product_wide_facts(licensed):
+    result = run_tool("licensing", {"product": "okta", "use_case_type": "incident_response"})
+    kinds = Counter(r["kind"] for r in result.rows)
+    assert kinds == {"requirement": 1, "tier": 2, "feature": 1, "doc_statement": 1, "scope": 1}
+    logs = run_tool("licensing", {"product": "okta", "use_case_type": "log ingestion"})
+    assert "scope" not in {r["kind"] for r in logs.rows}
+    assert "not a known action" in run_tool("licensing", {"product": "okta", "action": "fly"}).error
+
+
+def test_licensing_says_when_nothing_is_known(seeded):
+    result = run_tool("licensing", {"product": "Cloudflare"})
+    assert result.total == 0 and "No licence facts for Cloudflare" in result.note

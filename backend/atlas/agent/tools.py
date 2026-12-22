@@ -22,6 +22,8 @@ from atlas.agent.args import (
     CoverageArgs,
     FindIntegrationsArgs,
     GetIntegrationArgs,
+    LicensingArgs,
+    PrioritiesArgs,
     ResolveArgs,
 )
 from atlas.config.loader import Config, get_config
@@ -678,6 +680,181 @@ def compare_mappings(
     return result
 
 
+PRIORITY_SQL = """
+WITH uc AS (
+  SELECT product, type, coalesce(action, '') AS action, platform, min(evidence_id) AS evidence_id
+  FROM v_use_case WHERE product IS NOT NULL {uc_where} GROUP BY 1, 2, 3, 4
+), per AS (
+  SELECT product, type, action, array_agg(platform ORDER BY platform) AS platforms,
+         array_agg(evidence_id ORDER BY platform) AS evidence
+  FROM uc GROUP BY 1, 2, 3
+)
+SELECT p.product, p.use_case_type, nullif(p.action, '') AS action, p.score, p.tier,
+       p.components, coalesce(a.platforms, '{{}}') AS platforms,
+       coalesce(a.evidence, '{{}}') AS evidence
+FROM v_priority p
+LEFT JOIN per a ON a.product = p.product AND a.type = p.use_case_type
+                AND a.action = coalesce(p.action, '')
+WHERE {where}
+ORDER BY p.score DESC, (p.components->>'C')::float DESC, p.product, p.use_case_type, p.action
+"""
+PARTS = {"C": "coverage", "M": "maturity", "L": "licence", "D": "depth"}
+
+
+def priorities(c: Connection, names: Names, args: PrioritiesArgs, limit: int) -> ToolResult:
+    where, uc_where, values, notes = ["true"], "", {}, []
+    if args.product:
+        values["product"], note = names.need_product(args.product)
+        where.append("p.product = :product")
+        uc_where = "AND product = :product"
+        notes.append(note)
+    if args.platform:
+        values["platform"] = names.need_platform(args.platform)
+        where.append(":platform = ANY(a.platforms)")
+    if args.missing_on:
+        values["missing_on"] = names.need_platform(args.missing_on)
+        where.append("NOT (:missing_on = ANY(coalesce(a.platforms, '{}')))")
+    if args.tier:
+        values["tier"] = args.tier
+        where.append("p.tier = :tier")
+    if args.use_case_type:
+        values["type"] = names.need_type(args.use_case_type)
+        where.append("p.use_case_type = :type")
+    found = c.execute(
+        text(PRIORITY_SQL.format(uc_where=uc_where, where=" AND ".join(where))), values
+    ).all()
+    rows = []
+    for r in found:
+        parts = r.components or {}
+        rows.append(
+            {
+                "product": r.product,
+                "use_case_type": r.use_case_type,
+                "action": r.action,
+                "tier": r.tier,
+                "score": round(float(r.score), 3),
+                **{name: parts[key] for key, name in PARTS.items() if key in parts},
+                "licence_basis": parts.get("licence_basis"),
+                "platforms": list(r.platforms),
+                "evidence_ids": [e for e in r.evidence if e is not None],
+            }
+        )
+    rows = [{k: v for k, v in row.items() if v is not None} for row in rows]
+    counts = dict(sorted(Counter(r["tier"] for r in rows).items()))
+    if not rows:
+        notes.insert(0, "No priorities match. Priorities exist for use cases of resolved products.")
+        if args.platform:
+            notes.insert(
+                1,
+                f"None of the matching use cases exists on {values['platform']}. To list what "
+                f"{values['platform']} lacks, call priorities with missing_on instead of platform.",
+            )
+    else:
+        weights = (found[0].components or {}).get("weights")
+        notes.append(
+            "Score = weighted coverage (share of platforms that have it), maturity (how early it "
+            "was added), licence (how easy the licence is to get; 0.5 when unknown) and depth "
+            f"(API calls and mappings behind it). Weights: {weights}. Each product's use cases "
+            "are tiered separately: the top third P1, the next third P2."
+        )
+    return _result(rows, limit, counts=counts, note=" ".join(n for n in notes if n))
+
+
+def _matches(names: Names, args: LicensingArgs) -> tuple[str | None, str | None]:
+    use_case_type = names.need_type(args.use_case_type) if args.use_case_type else None
+    action = names.need_action(args.action) if args.action else None
+    return use_case_type, action
+
+
+def licensing(c: Connection, names: Names, args: LicensingArgs, limit: int) -> ToolResult:
+    product, note = names.need_product(args.product)
+    use_case_type, action = _matches(names, args)
+    p = {"product": product, "type": use_case_type, "action": action}
+    # A use-case filter keeps rows about it and rows about the whole product or type.
+    fits = (
+        "(CAST(:type AS text) IS NULL OR {t} IS NULL OR {t} = :type) AND "
+        "(CAST(:action AS text) IS NULL OR {a} IS NULL OR {a} = :action)"
+    )
+    requirements = c.execute(
+        text(
+            "SELECT use_case_type, action, min_tier, tier_kind, access, basis, notes, evidence_id "
+            "FROM v_licence WHERE product = :product AND kind = 'requirement' AND "
+            + fits.format(t="use_case_type", a="action")
+            + " ORDER BY use_case_type, action NULLS FIRST"
+        ),
+        p,
+    ).all()
+    tiers = c.execute(
+        text(
+            "SELECT name, tier_kind, tier_rank, evidence_id FROM v_licence "
+            "WHERE product = :product AND kind = 'tier' ORDER BY tier_rank NULLS LAST, name"
+        ),
+        p,
+    ).all()
+    features = c.execute(
+        text(
+            "SELECT name, min_tier, free_trial, nfr, licensed, evidence_id FROM v_licence "
+            "WHERE product = :product AND kind = 'feature' ORDER BY name"
+        ),
+        p,
+    ).all()
+    statements = c.execute(
+        text(
+            "SELECT platform, integration, use_case, type, action, statement, tier, access, "
+            "evidence_id FROM v_licence_note WHERE product = :product AND "
+            + fits.format(t="type", a="action")
+            + " ORDER BY platform, integration"
+        ),
+        p,
+    ).all()
+    scopes = c.execute(
+        text(
+            "SELECT DISTINCT p.platform, p.integration, p.use_case, p.scope_or_role, p.evidence_id "
+            "FROM v_permission p LEFT JOIN v_use_case u ON u.integration_id = p.integration_id "
+            "AND u.raw_name = p.use_case WHERE p.product = :product AND "
+            + fits.format(t="u.type", a="u.action")
+            + " ORDER BY 1, 2, 4"
+        ),
+        p,
+    ).all()
+    rows: list[dict] = []
+    for r in requirements:
+        rows.append({"kind": "requirement", **r._mapping})
+    for r in tiers:
+        rows.append({"kind": "tier", **r._mapping})
+    for r in features:
+        rows.append({"kind": "feature", **r._mapping})
+    for r in statements:
+        rows.append({"kind": "doc_statement", **r._mapping})
+    for r in scopes:
+        rows.append({"kind": "scope", **r._mapping})
+    rows = [
+        {
+            **{k: v for k, v in row.items() if v is not None and k != "evidence_id"},
+            "evidence_ids": [row["evidence_id"]] if row.get("evidence_id") else [],
+        }
+        for row in rows
+    ]
+    counts = dict(Counter(r["kind"] for r in rows))
+    notes = [note]
+    unknown = sum(1 for r in requirements if r.basis == "unknown")
+    if unknown:
+        notes.append(
+            f"{unknown} requirement(s) have basis 'unknown': no vendor page or integration doc "
+            "says what they need. Say unknown; do not infer it from the editions."
+        )
+    if not rows:
+        notes.append(
+            f"No licence facts for {product} in the index: its vendor licence pages are not "
+            "configured or were not read, and no integration doc states a licence."
+        )
+    notes.append(
+        "requirement.basis: doc_statement and scope_match come from the vendor's pages, "
+        "connector_doc from an integration's own docs."
+    )
+    return _result(rows, limit, counts=counts, note=" ".join(n for n in notes if n))
+
+
 def index_size(c: Connection) -> dict[str, int]:
     """Integrations per platform."""
     rows = c.execute(text("SELECT platform, count(*) FROM v_integration GROUP BY 1 ORDER BY 1"))
@@ -704,6 +881,8 @@ TOOLS: dict[str, tuple[type[Args], Callable[..., ToolResult]]] = {
     "get_integration": (GetIntegrationArgs, get_integration),
     "compare_mappings": (CompareMappingsArgs, compare_mappings),
     "coverage": (CoverageArgs, coverage),
+    "priorities": (PrioritiesArgs, priorities),
+    "licensing": (LicensingArgs, licensing),
 }
 
 
