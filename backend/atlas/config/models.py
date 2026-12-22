@@ -32,6 +32,7 @@ class FetchSpec(BaseModel):
     sparse_paths: list[str] = []  # git: sparse-checkout paths (no-cone patterns)
     path: str | None = None  # archive_dir: folder under ATLAS_DATA_DIR
     urls: list[DocUrl] = []  # http_docs; may be empty while a profile is being filled
+    urls_from: Literal["licensing"] | None = None  # http_docs: add licensing_sources.yaml URLs
     api_base: str | None = None  # git_org: API root used to list the organisation's repos
 
     @model_validator(mode="after")
@@ -216,6 +217,7 @@ class ModelsConfig(BaseModel):
             "extract_session",
             "tiebreak",
             "licence",
+            "licence_session",
             "suggest",
             "agent",
             "agent_local",

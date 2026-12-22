@@ -167,6 +167,10 @@ def load_all(config_dir: Path) -> Config:
             problems += [f"{where}: {x}" for x in check_profile(p, taxonomy)]
         profiles[p.id] = p
 
+    for p in profiles.values():
+        if p.fetch.urls_from == "licensing":
+            p.fetch.urls = [*p.fetch.urls, *(u for urls in licensing.values() for u in urls)]
+
     schemas = {p.stem: _field_list(p) for p in sorted((config_dir / "schemas").glob("*.txt"))}
     for name in schemas:
         if taxonomy and name not in taxonomy.vocab["schemas"]:

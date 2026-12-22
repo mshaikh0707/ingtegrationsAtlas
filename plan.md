@@ -13,7 +13,7 @@ This is the build spec for coding agents and developers. Use it with:
 
 **Amended 21 Dec 2026** while building the first `atlas ask` and the mapping comparison, marked *(Phase 3)*, in §2, §3, §4.1, §4.2, §4.5, §5.1, §5.2, §6.3, §6.4, §6.10, §7.1, §7.2, §7.4, §7.5, §8, T24–T26 and T28–T30.
 
-**Amended 21 Dec 2026** while building deep parsing of chosen integrations, marked *(Phase 2)*, in §4.1, §4.5, §5.1, §6.5–§6.7, §6.10, §7.1, §7.5, §8 and T17–T19; and for the Settings page in §4.7, §7.5 and §8. On 22 Dec, for the build brief, the chat changes and the product page, in §7.4, §7.5, §8, T26, T27 and T31.
+**Amended 21 Dec 2026** while building deep parsing of chosen integrations, marked *(Phase 2)*, in §4.1, §4.5, §5.1, §6.5–§6.7, §6.10, §7.1, §7.5, §8 and T17–T19; and for the Settings page in §4.7, §7.5 and §8. On 22 Dec, for the build brief, the chat changes and the product page, in §7.4, §7.5, §8, T26, T27 and T31; and for chronology and priority in §5.1, §6.9, §6.10, §7.5, §8, T20 and T22.
 
 If this plan and the HLD/LLD disagree on a contract (a model, table, tool or endpoint), **this plan wins**. Update the HLD/LLD afterwards.
 
@@ -106,6 +106,7 @@ OLLAMA_API_BASE=http://localhost:11434
 GITHUB_TOKEN=
 ATLAS_AGENT_ROLE=agent           # (Phase 3) or agent_local, the Ollama model
 ATLAS_EXTRACT_ROLE=extract       # (Phase 2) extract_local (Ollama) or extract_session (answered in this Claude session)
+ATLAS_LICENCE_ROLE=licence       # (Phase 2) or licence_session (answered in this Claude session)
 LOG_LEVEL=INFO
 ```
 
@@ -496,10 +497,11 @@ limits: {extract_input_chars: 24000, agent_max_tool_calls: 10, tool_max_rows: 50
   extract_local:   {model: "ollama_chat/qwen2.5:3b", temperature: 0, max_tokens: 3000, output: json_schema,
                     options: {num_ctx: 12288}, max_input_chars: 10000}
   extract_session: {model: "session/claude-code", temperature: 0, max_tokens: 4000, output: json_schema}
+  licence_session: {model: "session/claude-code", temperature: 0, max_tokens: 4000, output: json_schema}
 prices: {"session/*": {input: 0.0, output: 0.0}}
 ```
 
-A `session/` model is offline: it never calls a provider (§7.1). On the 4 GB GPU the local model mostly returned cut-off or invalid JSON for a large connector, so `extract_session` is the working choice until a hosted key arrives.
+`ATLAS_LICENCE_ROLE` (default `licence`) chooses the role that reads licence pages; `licence_session` is answered like `extract_session`. A `session/` model is offline: it never calls a provider (§7.1). On the 4 GB GPU the local model mostly returned cut-off or invalid JSON for a large connector, so `extract_session` is the working choice until a hosted key arrives.
 
 *(Phase 3)* `options` is passed to the provider as it is. Ollama silently cuts prompts that are longer than `num_ctx`. `tool_max_chars` limits one tool result as the model sees it.
 
@@ -516,6 +518,8 @@ tiers: {p1_top_fraction: 0.3334, p2_top_fraction: 0.6667}
 
 ```yaml
 # licensing_sources.yaml  (1–5 public URLs per product; filled during T21)
+# (Phase 2) as built: 17 pages for 9 focus products. The vendor_licensing profile fetches them
+# with `fetch: {mode: http_docs, urls_from: licensing}`: the loader adds these URLs to its urls.
 CrowdStrike Falcon:
   - {url: "https://...", kind: api_permissions}
   - {url: "https://...", kind: licence}
@@ -605,6 +609,11 @@ CREATE TABLE use_case (
   via TEXT NOT NULL CHECK (via IN ('rule','heuristic','llm')), confidence REAL NOT NULL DEFAULT 1.0,
   evidence_id BIGINT REFERENCES evidence(id),
   UNIQUE (integration_id, raw_name));
+-- (Phase 2) migration 0007: date_evidence_id BIGINT REFERENCES evidence(id), the changelog
+-- lines behind date_added and version_added; NULL for a Git date. Last column of v_use_case
+-- and v_chronology.
+-- (Phase 2) migration 0008: v_licence also lists tiers (kind 'tier'), and gains action, basis,
+-- notes, tier_kind and tier_rank as its last columns (§5.2 views.yaml has their text).
 
 CREATE TABLE api_endpoint (
   id BIGSERIAL PRIMARY KEY, integration_id BIGINT NOT NULL REFERENCES integration(id) ON DELETE CASCADE,
@@ -1268,12 +1277,25 @@ Units that disappeared from a source get `status='removed'` plus a change row.
   - Else the integration's earliest changelog version and date: `inferred`.
 - Versions are compared with `packaging.version.parse`; invalid versions fall back to date order.
 
+*(Phase 2)* As built (`ingest/chronology.py`, called from the pipeline after the deep read, so model-found use cases are dated too):
+- `first_added(git_dir, commit, pathspecs)` runs the `git log` above (with `--no-renames`, so a moved file counts from its move) on the bare clone, once per repo and commit, limited to the profile's sparse paths: 4 s for the Elastic repo, 8 s for Sentinel. No clone (archive sources, test fixtures) gives no Git dates.
+- A changelog entry "names" a use case when the raw name or name, as whole words of 4 letters or more, appears in its notes. The oldest such entry by version gives `version_added`, its date and `date_source='changelog'`, with the entry's lines as `date_evidence_id`. Mentions of a sibling use case whose name contains this one ("get user groups" for "get user") do not count. An entry's date is its own, else a date written in the first lines of its notes ("February 24, 2021"), else the Git date of its file when the entry has the file to itself (one release-note file per version). An entry in a shared changelog without dates gives the version only; the date is then the Git date of the use case's own file, with `date_source='git'`, or no date with `date_source='changelog'`.
+- Else the Git date of the use case's evidence file, `git`, without a version. Else the integration's oldest changelog entry, `inferred`, with that entry as evidence. `package` is not used yet.
+- Versions compare as tuples of their numbers.
+- Dates change only when an integration is read again: `atlas ingest --reextract --offline` dates the whole index without fetching.
+
 **`licensing.py`** runs after ingest for focus products that have `licensing_sources.yaml` entries:
 1. Read the product's snapshots plus its integrations' permission records.
 2. Make one `licence` LLM call with the schema `{tiers: [{tier_name, kind, rank, ev}], features: [{feature, free_trial, nfr, licensed, min_tier, ev}], requirements: [{use_case_type, action, tier_name, access, basis, notes, ev}]}`.
 3. Quote-check every item and write the rows.
 4. Then link each use case to the cheapest tier whose features cover all its permissions (exact match on normalised scope text), with `basis='scope_match'` and `access` from that tier's kind.
 5. Anything unmatched gets `basis='unknown'` and `access='unknown'`.
+
+*(Phase 2)* As built (`ingest/licensing.py`, run by the pipeline after `relink` and before priority when `vendor_licensing` is among the sources ingested, and by `atlas derive`; offline it reads the pages saved before):
+- The prompt (`licence-v1`) lists the product's use-case types and actions with counts, the permissions its integrations ask for, and each saved page with line numbers, the snapshot header left out so the cache key does not change with the fetch time. The 30,000 characters (or the role's `max_input_chars`) are shared out shortest page first, so a short page leaves its unused share to longer ones. A page over its share keeps the lines about licences, plans, APIs and logs with 3 lines around them.
+- Each item's quote must be on the cited page, after the header; a tier's quote must show its name and a feature's its feature. Requirements must name a listed (type, action) and an access key of `priority.yaml`; they get `basis='doc_statement'`.
+- Evidence is the snapshot file of `vendor_licensing`, dated by its fetch, with the page URL and a `#:~:text=` fragment of the quote.
+- A product's tiers, features, requirements and their evidence are replaced together. When the model has not answered (an outbox request is waiting) the rows stay as they were.
 
 **`derive/priority.py`**, for each (product, type, action) found in `use_case` for that product:
 - **C** = platforms with it ÷ platforms with any integration for the product.
@@ -1282,6 +1304,14 @@ Units that disappeared from a source get `status='removed'` plus a change row.
 - **D** = (endpoints + mappings + use_case rows behind it) ÷ the product's maximum.
 - S = Σ weights. Within a product, sort by S (ties by C): the first ⌈n·0.3334⌉ are P1, the next up to ⌈n·0.6667⌉ are P2, the rest P3.
 - Write `components = {C, M, L, D, weights, licence_basis}`.
+
+*(Phase 2)* As built (`derive/priority.py`), with these readings:
+- Rows are grouped by (type, action), so use cases without an action group by type: all of a product's log ingestion is one row.
+- M: an integration's versions are the distinct `version_added` of its use cases. An integration with the use case but no version for it counts 0.5; M averages over the integrations that have it.
+- D counts, per use-case row, 1 plus its linked endpoints and mappings.
+- The tier cuts round n·fraction to 2 decimals before the ceiling, since 3 × 0.3334 must cut at 1, not 2.
+- `licence_basis` is the requirement's basis (`scope_match` or `doc_statement`), else `unknown`. A requirement with basis `unknown` counts as none, and a scope match wins over a doc statement.
+- Every product's rows are replaced in one transaction, after each ingest (following `relink`) and by `atlas derive`.
 
 **`derive/coverage.py`** needs nothing beyond the view. **`derive/changes.py`** has nothing beyond the writer for now.
 
@@ -1320,12 +1350,16 @@ atlas profile suggest --repo URL [--path DIR] [--org ORG] > config/sources/new.y
 atlas normalise                                       # taxonomy + endpoints over stored rows, no LLM
 atlas products review [--method llm|fuzzy]
 atlas derive                                          # chronology, licensing join, priority
+                                                      # (Phase 2) as built: reads the saved licence pages
+                                                      # (no fetch), then priority; dates come at ingest
 atlas llm smoke                                       # JSON + tool call on agent and extract roles
 atlas ask "question" [--session ID]
 atlas eval [--extraction] [--answers] [--cost]
 atlas serve [--port 8010]
 # (Phase 2)
 atlas ingest --selected                               # only the integrations chosen for a deep parse
+atlas ingest --offline                                # (Phase 2) the clones and files fetched before, no network;
+                                                      # documentation pages are left as they are
 atlas extract pending                                 # requests an offline model has not answered
 atlas extract answers                                 # check written answers, store them in llm_cache
 ```
@@ -1618,7 +1652,7 @@ class IngestStarted(BaseModel): run_id: str
 | `POST /ask` | AskRequest (JSON only) | AskResponse; 422 for a bad body; 503 `{detail, run_id}` when the model is unavailable |
 | `POST /brief` | BriefRequest | `Brief` (below); 404 unknown product; 422 unknown platform or a bad body. Never 503: without a model the summary is written by rules |
 | `GET /coverage` | `?focus_only=true&category=` | CoverageResponse; 422 for an unknown category |
-| *(Phase 2)* `GET /products/{name}` | any spelling or alias | ProductDetail (`api/routes_products.py`): product, vendor (from `products.yaml`), is_focus, aliases (up to 20), every configured platform, the platforms with anything indexed (elsewhere a gap is not known), its integrations, its use cases (type, action, category, version and date added), licence rows, priority rows, and the evidence rows they cite, by id. Views only. 404 for an unknown product |
+| *(Phase 2)* `GET /products/{name}` | any spelling or alias | ProductDetail (`api/routes_products.py`): product, vendor (from `products.yaml`), is_focus, aliases (up to 20), every configured platform, the platforms with anything indexed (elsewhere a gap is not known), its integrations, its use cases (type, action, category, version and date added), licence rows (tiers, features and requirements, with basis, notes and tier kind and rank), priority rows (with their components), and the evidence rows they cite, by id, including each use case's `date_evidence_id`. Views only. 404 for an unknown product |
 | `GET /integrations` | `?q=&product=&platform=&category=&limit=100&offset=0` (limit 1–500; q at most 200 characters) | IntegrationList, by first product (else name), platform and name. `q` matches the name, a product, a product alias or an endpoint path, case ignored, `%` and `_` literal. `total` counts every match. 422 for an unknown category |
 | `GET /integrations/{id}` | — | IntegrationDetail; 404 |
 | `GET /runs` | `?kind=&limit=50` (1–500) | list[RunSummary], newest first |
@@ -1704,7 +1738,7 @@ The API base URL comes from `VITE_API_URL` (default `http://localhost:8010`). Th
 - *(Phase 2)* `pages/DeepParse.tsx` (`/parse`, "Deep parse" under Operate): "Choose integrations": a platform, then a product of that platform (from `GET /coverage?focus_only=false`, with counts, or every product), then a checklist from `GET /integrations` (up to 500, filter by name; chosen ones are ticked and locked) and "Add N integrations" (`POST /selection`). "Chosen for deep parsing": the model in use (for an offline model, how to answer it and how many requests wait), a row per chosen integration with its state (Not parsed yet, Parsed, Waiting for an answer, Failed with the error in a tooltip), what was found and remove, then "Parse chosen now" (`POST /ingest {selected_only: true}`) with "Parse again even if nothing changed" and a link to the run. It refreshes every 3 s while an ingest runs.
 - *(Phase 2)* `pages/Settings.tsx` (`/settings`), following the mockup: provider cards in two groups (direct and local; Claude through a cloud account) with their fields (secrets as password inputs showing "Saved, ends in …"), status (Not set up, Set up, Connected, Filled in, Not working, Removed on save), "Test connection" or "Check fields" and "Remove". "Which roles run": presets (All hosted, All local, Local parsing with hosted chat, This session parses) and the chat and deep-parsing role choices, with a warning when a role in use has no provider set up. "Model per role": a model picker per role grouped by provider (a provider not set up cannot be chosen; "Other model id" takes any string), tools or output, and price. "Embeddings and limits" and "Preview" (`PUT /settings` with `dry_run`, 300 ms after a change; an invalid change is shown and blocks Save). "Discard" and "Save settings".
 - *(Phase 2)* `pages/Brief.tsx` (`/brief`, "Build brief" under Explore), following the mockup: product (from `GET /coverage`, "missing on N") and target platform ("exists" or "not built") pickers and "Generate brief"; the choice is kept in the address as `?product=&platform=`, and the result is cached for an hour, so it survives other pages. While it runs, the steps and elapsed seconds. The result: title with "Integration exists" or "Not built yet" and categories; stat cards (other platforms, use cases that fit, still to build, sources cited); the summary with chips and, when rules wrote it, why; "Why this brief", "API response", "Copy as Markdown", "Open product", and tokens, cost and time. Then a card per use-case type (use case with "Already in <platform>", already on with chips, API to call, licence, priority), a note on types the target has for no product, the endpoints, field mappings to reuse (12, then "Show all"), error handling seen elsewhere, permissions and the citations. Empty Coverage cells on indexed platforms, and the Coverage cell sheet, link to the brief. Products are counted as missing only on platforms with something indexed; others say "not indexed yet".
-- *(Phase 2)* `pages/Product.tsx` (`/coverage/products/:name`, under Coverage), following the mockup's product page: opened from a product name in the Coverage matrix, the gaps list or the cell sheet, and from "Open product" on a brief. A back button, vendor and focus, the name and other names, "Ask about it" and "Build brief" (for the first indexed platform without it); stat cards (integrations and platforms, use cases and types, P1 use cases or "Not scored", not built on, with the platforms not indexed yet named apart). Tabs, kept as `?tab=`: Overview (a use case by platform matrix, one row per use-case type and per action for response actions, a tick per platform with its count that opens the source, and how many platforms have it; then the integrations with categories, use cases, how they were read and version, each linking to its detail), Licensing, Timeline and Priority, each from its rows, with an empty state that says what fills it while those tables are empty.
+- *(Phase 2)* `pages/Product.tsx` (`/coverage/products/:name`, under Coverage), following the mockup's product page: opened from a product name in the Coverage matrix, the gaps list or the cell sheet, and from "Open product" on a brief. A back button, vendor and focus, the name and other names, "Ask about it" and "Build brief" (for the first indexed platform without it); stat cards (integrations and platforms, use cases and types, P1 use cases or "Not scored", not built on, with the platforms not indexed yet named apart). Tabs, kept as `?tab=`: Overview (a use case by platform matrix, one row per use-case type and per action for response actions, a tick per platform with its count that opens the source, and how many platforms have it; then the integrations with categories, use cases, how they were read and version, each linking to its detail), Licensing (what each use case needs, with the access, edition, how it is known and its source, unknowns last and muted; the editions cheapest first; features by edition; an empty state when no pages are listed), Timeline (a strip per platform with a dot per dated use case, then the list in order with version, date, where the date comes from and its source; "First platform" on the earliest of each use case) and Priority (ranked rows with tier, score and C, M, L and D bars, and how the score is made).
 - Look: *(Phase 2, updated mockup)* purple primary with teal success, the purple-to-teal brand gradient on the logo (`.brand`), chart colours for categories (SOAR purple, SIEM teal, Observability amber), one colour per platform in `components/platform.tsx`, Plus Jakarta Sans with Geist Mono. Light by default; the header toggle switches to dark and is kept in `localStorage` (`ia-theme`), applied in `index.html` before the first paint.
 
 ---
@@ -1832,14 +1866,17 @@ Work in order within a stream. "Deps" must be done first. Every task ends with `
 **T20 · Chronology** · B · deps T12, T14
 - Implement §6.9 chronology.
 - **Done when:** a fixture repo with 3 commits adding files gives the correct `first_add` map; a use case mentioned in a changelog gets `date_source=changelog`; others get `git` or `inferred`.
+- *(Phase 2)* Status: done (`tests/ingest/test_chronology.py`, and the pipeline test that dates reach the database with their evidence). Without the `package` date of archive sources.
 
 **T21 · Licensing** · B · deps T08 (http_docs), T05, T15
 - Fill `licensing_sources.yaml` for the focus products (1–5 public URLs each: API permission or scope docs, edition or pricing pages, trial pages). Implement §6.9 licensing and the scope join.
 - **Done when:** with a fixture snapshot and mocked LLM, tiers, features and requirements are written with evidence; a use case whose permissions match a feature gets `basis=scope_match`; others get `unknown`.
+- *(Phase 2)* Status: done (`tests/ingest/test_licensing.py`). 17 pages for 9 focus products (SentinelOne's site refused the fetch with 429), read with `licence_session`: 42 tiers, 35 features, 4 requirements the pages state (VirusTotal enrichment needs the Premium API; Cloudflare Logpush is on every plan; GitHub's audit log API needs Enterprise Cloud; Entra audit and sign-in logs are on every edition) and 38 `unknown`. Okta's System Log API page names no plan, so Okta's log ingestion stays unknown. Pricing pages rarely say what an API or log needs, so most L values stay 0.5; better pages per product raise that.
 
 **T22 · Priority and derive command** · B · deps T20, T21
 - Implement §6.9 priority and `atlas derive`.
 - **Done when:** a hand-computed example of 3 use cases on 3 platforms gives the expected S, tiers and components; unknown licence gives L=0.5.
+- *(Phase 2)* Status: done (`tests/derive/test_priority.py`). L stays 0.5 everywhere until T21 writes licence requirements.
 
 ### Phase 3: agent and API (Mon 21 – Wed 23 Dec)
 

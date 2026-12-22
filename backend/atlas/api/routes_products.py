@@ -37,10 +37,11 @@ class ProductUseCase(BaseModel):
     date_added: str | None  # ISO date
     date_source: str | None
     evidence_id: int | None
+    date_evidence_id: int | None  # the changelog lines behind the date; None for a Git date
 
 
 class ProductLicence(BaseModel):
-    kind: str  # feature or requirement
+    kind: str  # tier, feature or requirement
     name: str | None
     free_trial: str | None
     nfr: str | None
@@ -49,6 +50,11 @@ class ProductLicence(BaseModel):
     use_case_type: str | None
     access: str | None
     evidence_id: int | None
+    action: str | None
+    basis: str | None  # requirements: scope_match, doc_statement or unknown
+    notes: str | None
+    tier_kind: str | None  # of the tier, or of min_tier
+    tier_rank: int | None
 
 
 class ProductPriority(BaseModel):
@@ -56,6 +62,7 @@ class ProductPriority(BaseModel):
     action: str | None
     score: float
     tier: str
+    components: dict  # C, M, L, D, weights, licence_basis
 
 
 class ProductDetail(BaseModel):
@@ -108,28 +115,31 @@ def product_detail(name: str) -> ProductDetail:
             text(
                 "SELECT use_case_id, integration_id, platform, COALESCE(name, raw_name) AS name, "
                 "type, action, category, version_added, date_added::text AS date_added, "
-                "date_source, evidence_id FROM v_use_case WHERE product = :product "
-                "ORDER BY type, action NULLS LAST, platform, use_case_id"
+                "date_source, evidence_id, date_evidence_id FROM v_use_case "
+                "WHERE product = :product ORDER BY type, action NULLS LAST, platform, use_case_id"
             ),
             p,
         ).all()
         licence = c.execute(
             text(
                 "SELECT kind, name, free_trial, nfr, licensed, min_tier, use_case_type, access, "
-                "evidence_id FROM v_licence WHERE product = :product ORDER BY kind, name"
+                "evidence_id, action, basis, notes, tier_kind, tier_rank FROM v_licence "
+                "WHERE product = :product ORDER BY kind, tier_rank NULLS LAST, name"
             ),
             p,
         ).all()
         priorities = c.execute(
             text(
-                "SELECT use_case_type, action, score, tier FROM v_priority "
+                "SELECT use_case_type, action, score, tier, components FROM v_priority "
                 "WHERE product = :product ORDER BY score DESC"
             ),
             p,
         ).all()
         indexed = [k for k, n in index_size(c).items() if n]
         evidence = evidence_rows(
-            c, [r.evidence_id for rows in (integrations, use_cases, licence) for r in rows]
+            c,
+            [r.evidence_id for rows in (integrations, use_cases, licence) for r in rows]
+            + [u.date_evidence_id for u in use_cases],
         )
     return ProductDetail(
         product=product,

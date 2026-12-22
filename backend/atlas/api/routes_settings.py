@@ -41,6 +41,7 @@ ROLE_ABOUT = {
     "extract_session": "Deep parsing answered in a Claude session",
     "suggest": "Drafting source profiles",
     "licence": "Reading vendor licence pages",
+    "licence_session": "Reading licence pages, answered in a Claude session",
     "tiebreak": "Deciding close product names",
     "judge": "Grading the eval set",
 }

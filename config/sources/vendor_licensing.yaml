@@ -1,5 +1,5 @@
 id: vendor_licensing
 platform: Vendor documentation
 default_categories: []
-fetch: {mode: http_docs, urls: []}   # URLs come from licensing_sources.yaml (T21)
+fetch: {mode: http_docs, urls_from: licensing}   # the URLs of licensing_sources.yaml
 depth: {deep_if: none}

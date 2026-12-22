@@ -32,6 +32,7 @@ v_use_case:
     date_source: "How the date is known: changelog, git, package or inferred."
     layer: "'catalog' or 'deep'."
     evidence_id: Evidence for the use case.
+    date_evidence_id: Evidence for version_added and date_added - the changelog lines; null for a Git date.
 v_endpoint:
   description: One row per API endpoint called by an integration, with that integration's error handling.
   columns:
@@ -79,10 +80,10 @@ v_permission:
     evidence_id: Evidence for the permission.
     integration_id: Integration it belongs to.
 v_licence:
-  description: Licence facts per product, either a feature or a use-case requirement.
+  description: Licence facts per product from the vendor's own pages - an edition, a feature or a use-case requirement.
   columns:
     product: Canonical product.
-    kind: "'feature' (which editions include it) or 'requirement' (what a use case needs)."
+    kind: "'tier' (an edition or plan), 'feature' (which editions include it) or 'requirement' (what a use case needs)."
     name: Feature name, or the action or use-case type of the requirement.
     free_trial: "yes, no or unknown; features only."
     nfr: Not-for-resale edition, yes, no or unknown; features only.
@@ -90,7 +91,12 @@ v_licence:
     min_tier: Cheapest edition that covers it.
     use_case_type: Use-case type; requirements only.
     access: How easy the licence is to get; requirements only.
-    evidence_id: Evidence for the licence fact.
+    evidence_id: Evidence for the licence fact; null when the basis is unknown.
+    action: Response action of the requirement, or null for the whole use-case type.
+    basis: "How a requirement was found: scope_match (its permissions are licensed features), doc_statement (a vendor page says so) or unknown."
+    notes: What the vendor page says about the requirement.
+    tier_kind: "free_trial, nfr, base, licensed, add_on or enterprise_only, of the tier or of min_tier."
+    tier_rank: Order of the tier, cheapest 0.
 v_coverage:
   description: One row per product, platform and category, with counts.
   columns:
@@ -116,6 +122,7 @@ v_chronology:
     date_added: Date it was added.
     date_source: "How the date is known: changelog, git, package or inferred."
     evidence_id: Evidence for the use case.
+    date_evidence_id: Evidence for version_added and date_added - the changelog lines; null for a Git date.
 v_priority:
   description: P1, P2 or P3 per product and use case. Has no evidence id; use the priorities tool to cite.
   columns:

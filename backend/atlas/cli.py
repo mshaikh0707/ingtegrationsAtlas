@@ -74,12 +74,19 @@ def ingest_command(
     reextract: bool = typer.Option(False, help="Read unchanged integrations again"),
     limit: int = typer.Option(None, help="Only the first N integrations of each source"),
     selected: bool = typer.Option(False, help="Only the integrations chosen for a deep read"),
+    offline: bool = typer.Option(False, help="Read what was fetched before; no network"),
 ) -> None:
-    """Fetch the sources and store what is new or changed."""
+    """Fetch the sources and store what is new or changed, then compute priorities."""
     from atlas.ingest.pipeline import IngestBusy, ingest
 
     try:
-        summary = ingest(source or None, reextract=reextract, limit=limit, selected_only=selected)
+        summary = ingest(
+            source or None,
+            reextract=reextract,
+            limit=limit,
+            selected_only=selected,
+            offline=offline,
+        )
     except (IngestBusy, ValueError) as e:
         typer.echo(str(e), err=True)
         raise typer.Exit(1) from None
@@ -88,6 +95,24 @@ def ingest_command(
     typer.echo(f"{summary.run_id}: " + ", ".join(f"{k} {v}" for k, v in summary.counts.items()))
     if summary.counts.get("failed_sources"):
         raise typer.Exit(1)
+
+
+@app.command("derive")
+def derive_command() -> None:
+    """Read the saved licence pages, then compute the priority of every product's use cases."""
+    from atlas.config.loader import get_config
+    from atlas.derive import priority
+    from atlas.ingest.pipeline import read_licences
+    from atlas.store.db import writer_engine
+
+    cfg = get_config()
+    for profile in cfg.profiles.values():
+        if profile.fetch.urls_from == "licensing":
+            counts = read_licences(cfg, profile)
+            typer.echo("licences: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
+    with writer_engine().begin() as c:
+        counts = priority.derive(c, cfg.priority)
+    typer.echo("priorities: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
 
 
 @profile_app.command("test")
@@ -158,10 +183,13 @@ def extract_pending() -> None:
 @extract_app.command("answers")
 def extract_answers() -> None:
     """Check the written answers against their schema and store them for the next ingest."""
+    from atlas.ingest.licensing import LicenceOutput
     from atlas.ingest.prompts import ExtractionOutput
     from atlas.llm import outbox
 
-    stored, problems = outbox.store({"ExtractionOutput": ExtractionOutput})
+    stored, problems = outbox.store(
+        {"ExtractionOutput": ExtractionOutput, "LicenceOutput": LicenceOutput}
+    )
     for p in problems:
         typer.echo(p, err=True)
     typer.echo(f"{len(stored)} answers stored; run `atlas ingest --selected` to use them")

@@ -195,3 +195,24 @@ def test_real_sources(test_db):
     assert not summary.counts.get("failed_sources")
     assert summary.counts["new"] > 2000
     assert summary.counts["failed"] == 0
+
+
+def test_use_cases_are_dated_and_priorities_follow(ready, test_db):
+    pipeline.ingest(SOURCES)
+    dated = rows(
+        test_db,
+        "SELECT u.date_source, u.version_added IS NOT NULL, e.path FROM use_case u "
+        "JOIN integration i ON i.id = u.integration_id "
+        "LEFT JOIN evidence e ON e.id = u.date_evidence_id WHERE i.unit_key = 'packages/okta'",
+    )
+    # The fixtures have no Git history, so each date comes from the changelog.
+    assert dated and {d[0] for d in dated} <= {"changelog", "inferred"}
+    assert all(has_version and path.endswith("changelog.yml") for _, has_version, path in dated)
+    soar = rows(
+        test_db,
+        "SELECT DISTINCT e.path FROM use_case u JOIN evidence e ON e.id = u.date_evidence_id "
+        "JOIN integration i ON i.id = u.integration_id WHERE i.unit_key = 'crowdstrikeoauth'",
+    )
+    assert soar and all("/release_notes/" in p for (p,) in soar)
+    tiers = rows(test_db, "SELECT DISTINCT tier FROM v_priority WHERE product = 'Okta'")
+    assert {"P1"} <= {t for (t,) in tiers}

@@ -29,6 +29,11 @@ class UseCaseRec(BaseModel):
     endpoint_refs: list[str] = []  # "POST /path" strings, linked in the writer
     ev: Ev
     via: Via
+    # When it first appeared (plan.md section 6.9), set by chronology.date_use_cases.
+    version_added: str | None = None
+    date_added: str | None = None  # ISO date
+    date_source: Literal["changelog", "git", "package", "inferred"] | None = None
+    date_ev: Ev | None = None  # the changelog lines behind it; None for a git date
 
 
 class EndpointRec(BaseModel):

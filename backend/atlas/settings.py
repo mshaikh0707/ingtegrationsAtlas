@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     extract_role: Literal["extract", "extract_local", "extract_session"] = Field(
         "extract", validation_alias="ATLAS_EXTRACT_ROLE"
     )
+    licence_role: Literal["licence", "licence_session"] = Field(
+        "licence", validation_alias="ATLAS_LICENCE_ROLE"
+    )
     log_level: str = "INFO"
 
 

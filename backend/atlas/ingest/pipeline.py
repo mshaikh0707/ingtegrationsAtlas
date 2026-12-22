@@ -15,7 +15,8 @@ from sqlalchemy import Connection, text
 from atlas import trace
 from atlas.config.loader import Config, get_config, profile_hash
 from atlas.config.models import SourceProfile
-from atlas.ingest import chronology, heuristics, rules, writer
+from atlas.derive import priority
+from atlas.ingest import chronology, heuristics, licensing, rules, writer
 from atlas.ingest.discover import Unit, discover
 from atlas.ingest.extract import deep_extract
 from atlas.ingest.fetch import FetchedSource, fetch
@@ -68,6 +69,15 @@ def extract(profile: SourceProfile, unit: Unit) -> IntegrationRecord:
     return rec
 
 
+def _date(profile: SourceProfile, unit: Unit, rec: IntegrationRecord) -> None:
+    """Date the use cases, after the deep read has added its own."""
+    root = unit.root
+    added = chronology.first_added(
+        root.git_dir, root.commit_or_version, chronology.pathspecs(profile)
+    )
+    chronology.date_use_cases(rec, unit, added)
+
+
 class Outcome(BaseModel):
     """What reading one unit gave: a record, nothing new, or an error; plus the deep read."""
 
@@ -91,14 +101,17 @@ def _process(
         rec = extract(profile, unit)
         if not deep:
             rec.fingerprint = fp
+            _date(profile, unit, rec)
             return Outcome(record=rec)
         try:
             stats = deep_extract(cfg, profile, unit, rec, role)
         except LLMUnavailable as e:
             # Keep what the rules found; the unit stays catalog and is tried again next run.
             rec.fingerprint = fingerprint(unit, phash, "catalog")
+            _date(profile, unit, rec)
             return Outcome(record=rec, deep_error=str(e))
         rec.layer, rec.fingerprint = "deep", fp
+        _date(profile, unit, rec)
         return Outcome(record=rec, deep=dict(stats))
     except Exception as e:
         log.exception("%s: %s could not be read", unit.source_id, unit.unit_key)
@@ -250,17 +263,27 @@ def _alone() -> Iterator[None]:
             c.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": LOCK_KEY})
 
 
+def read_licences(cfg: Config, profile: SourceProfile) -> Counter[str]:
+    """Read the saved licence pages of every focus product into its licence rows."""
+    with writer_engine().begin() as c:
+        writer.upsert_source(c, profile, profile_hash(profile), None)
+        return licensing.run(c, cfg, profile, get_settings().data_dir, get_settings().licence_role)
+
+
 def ingest(
     source_ids: list[str] | None = None,
     *,
     reextract: bool = False,
     limit: int | None = None,
     selected_only: bool = False,
+    offline: bool = False,
     on_start: Callable[[str], None] | None = None,
 ) -> RunSummary:
     """Ingest the sources, or all of them. Raises IngestBusy if another ingest is running.
 
     `selected_only` reads just the integrations in deep_selection, nothing else.
+    `offline` reads the clones and files fetched before, with no network; documentation
+    pages are then left as they are.
     `on_start` gets the run id as soon as the run exists.
     """
     cfg = get_config()
@@ -281,14 +304,19 @@ def ingest(
         "reextract": reextract,
         "limit": limit,
         "selected_only": selected_only,
+        "offline": offline,
     }
     with _alone(), trace.run("ingest", request) as run:
         if on_start:
             on_start(run.id)
         for profile in profiles:
             started = time.perf_counter()
+            if offline and profile.fetch.mode == "http_docs":
+                sources[profile.id] = {"offline": 1}
+                continue
             try:
-                fetched = fetch(profile, get_settings().data_dir, chosen.get(profile.id))
+                args = (profile, get_settings().data_dir, chosen.get(profile.id))
+                fetched = fetch(*args, offline=True) if offline else fetch(*args)
                 fetched_s = time.perf_counter() - started
                 # Documentation pages back up facts; they are not integrations themselves.
                 counts = (
@@ -321,5 +349,12 @@ def ingest(
             )
         with writer_engine().begin() as c:
             total["relinked"] = relink(c, cfg.products)
+        # Licence pages are read once the use cases are linked to their products.
+        for profile in profiles:
+            if profile.fetch.urls_from == "licensing":
+                total.update(read_licences(cfg, profile))
+        # Priorities depend on every product's rows, so they follow the links.
+        with writer_engine().begin() as c:
+            total.update({f"priority_{k}": n for k, n in priority.derive(c, cfg.priority).items()})
         run.counts = {**total, "sources": sources}
     return RunSummary(run_id=run.id, counts=dict(total), sources=sources)

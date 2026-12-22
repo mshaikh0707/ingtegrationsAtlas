@@ -80,6 +80,7 @@ def _clear(c: Connection, integration_id: int) -> None:
     p = {"i": integration_id}
     selects = [f"SELECT evidence_id FROM {t} WHERE integration_id = :i" for t in FACT_TABLES]
     selects.append("SELECT evidence_id FROM integration WHERE id = :i")
+    selects.append("SELECT date_evidence_id FROM use_case WHERE integration_id = :i")
     old = [e for e in c.execute(text(" UNION ".join(selects)), p).scalars() if e is not None]
     fields = text("SELECT field_evidence FROM integration WHERE id = :i")
     old += c.execute(fields, p).scalar_one().values()
@@ -144,6 +145,10 @@ def _use_case_rows(
                 "objects": u.data_objects,
                 "via": u.via,
                 "ev": _key(u.ev),
+                "version_added": u.version_added,
+                "date_added": u.date_added,
+                "date_source": u.date_source,
+                "date_ev": _key(u.date_ev) if u.date_ev else None,
             }
         )
     return rows
@@ -200,8 +205,11 @@ def write(
 
     endpoints = _endpoint_rows(cfg.taxonomy, rec)
     facts = [*rec.use_cases, *rec.field_mappings, *rec.permissions]
+    dates = [u.date_ev for u in rec.use_cases if u.date_ev]
     ids = _store_evidence(
-        c, unit, [x.ev for x in (*rec.scalars.values(), *facts)] + [ev for _, ev in endpoints]
+        c,
+        unit,
+        [x.ev for x in (*rec.scalars.values(), *facts)] + [ev for _, ev in endpoints] + dates,
     )
     main = rec.scalars.get("name") or next(iter(rec.scalars.values()), None)
 
@@ -244,9 +252,14 @@ def write(
     _insert(
         c,
         "INSERT INTO use_case (integration_id, raw_name, name, description, type, action, "
-        "category, data_objects, via, evidence_id) VALUES (:i, :raw, :name, :description, :type, "
-        ":action, :category, :objects, :via, :ev) ON CONFLICT DO NOTHING",
-        [{**row, "i": iid, "ev": ids[row["ev"]]} for row in use_cases],
+        "category, data_objects, via, evidence_id, version_added, date_added, date_source, "
+        "date_evidence_id) VALUES (:i, :raw, :name, :description, :type, :action, :category, "
+        ":objects, :via, :ev, :version_added, CAST(:date_added AS date), :date_source, "
+        ":date_ev) ON CONFLICT DO NOTHING",
+        [
+            {**row, "i": iid, "ev": ids[row["ev"]], "date_ev": ids.get(row["date_ev"])}
+            for row in use_cases
+        ],
     )
     stored = c.execute(
         text("SELECT raw_name, id FROM use_case WHERE integration_id = :i"), {"i": iid}

@@ -1,5 +1,28 @@
-# 1-5 public URLs per focus product, filled in T21. Shape:
-# <canonical product name>:
-#   - {url: "https://...", kind: api_permissions}
-#   - {url: "https://...", kind: licence}
-{}
+# 1-5 public URLs per focus product: licence or edition pages, and API or permission docs.
+# Fetched by the vendor_licensing source; read by ingest/licensing.py (plan.md §6.9).
+Okta:
+  - {url: "https://www.okta.com/pricing/", kind: licence}
+  - {url: "https://developer.okta.com/docs/api/openapi/okta-management/management/tag/SystemLog/", kind: api_permissions}
+CrowdStrike Falcon:
+  - {url: "https://www.crowdstrike.com/en-us/pricing/", kind: licence}
+Microsoft Defender for Endpoint:
+  - {url: "https://learn.microsoft.com/en-us/defender-endpoint/minimum-requirements", kind: licence}
+  - {url: "https://learn.microsoft.com/en-us/defender-endpoint/api/apis-intro", kind: api_permissions}
+Microsoft Entra ID:
+  - {url: "https://learn.microsoft.com/en-us/entra/fundamentals/licensing", kind: licence}
+  - {url: "https://learn.microsoft.com/en-us/entra/identity/monitoring-health/concept-audit-logs", kind: other}
+  - {url: "https://learn.microsoft.com/en-us/entra/identity/monitoring-health/concept-sign-ins", kind: other}
+  - {url: "https://learn.microsoft.com/en-us/entra/identity/monitoring-health/howto-access-activity-logs", kind: api_permissions}
+  - {url: "https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-reports-data-retention", kind: licence}
+Google Workspace:
+  - {url: "https://workspace.google.com/pricing", kind: licence}
+GitHub:
+  - {url: "https://docs.github.com/en/get-started/learning-about-github/githubs-plans", kind: licence}
+  - {url: "https://docs.github.com/en/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization/reviewing-the-audit-log-for-your-organization", kind: api_permissions}
+Cloudflare:
+  - {url: "https://developers.cloudflare.com/logs/logpush/", kind: licence}
+  - {url: "https://www.cloudflare.com/plans/", kind: licence}
+AWS CloudTrail:
+  - {url: "https://aws.amazon.com/cloudtrail/pricing/", kind: licence}
+VirusTotal:
+  - {url: "https://docs.virustotal.com/reference/public-vs-premium-api", kind: licence}

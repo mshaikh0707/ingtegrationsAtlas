@@ -10,7 +10,7 @@ import httpx
 
 from atlas.config.models import FetchSpec, SourceProfile
 from atlas.ingest.fetch.base import FetchedSource, FetchError, slug
-from atlas.ingest.fetch.git import sync_repo
+from atlas.ingest.fetch.git import git, sync_repo
 
 log = logging.getLogger(__name__)
 
@@ -44,15 +44,31 @@ def list_repos(spec: FetchSpec) -> list[str]:
             page += 1
 
 
-def fetch(profile: SourceProfile, data_dir: Path, only: set[str] | None = None) -> FetchedSource:
-    repos = profile.fetch.repos or list_repos(profile.fetch)
+def local_repos(profile: SourceProfile, data_dir: Path) -> list[str]:
+    """Clone URLs of the repos already cloned for this source, read from their own config."""
+    urls = []
+    for git_dir in sorted((data_dir.resolve() / "repos" / profile.id).glob("*.git")):
+        if (git_dir / "atlas-cloned").exists():
+            urls.append(git(git_dir, "config", "--get", "remote.origin.url").decode().strip())
+    return urls
+
+
+def fetch(
+    profile: SourceProfile, data_dir: Path, only: set[str] | None = None, offline: bool = False
+) -> FetchedSource:
+    if profile.fetch.repos:
+        repos = profile.fetch.repos
+    else:
+        repos = local_repos(profile, data_dir) if offline else list_repos(profile.fetch)
     if only is not None:
         wanted = {key.split("/", 1)[0] for key in only}
         repos = [r for r in repos if slug(r) in wanted]
     out = FetchedSource(source_id=profile.id, roots=[])
     with ThreadPoolExecutor(WORKERS) as pool:
         jobs = {
-            repo: pool.submit(sync_repo, profile, repo, data_dir, prefix=f"{slug(repo)}/")
+            repo: pool.submit(
+                sync_repo, profile, repo, data_dir, prefix=f"{slug(repo)}/", offline=offline
+            )
             for repo in repos
         }
     for repo, job in jobs.items():

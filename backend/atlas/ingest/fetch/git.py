@@ -53,10 +53,13 @@ def _selected(path: str, patterns: list[str]) -> bool:
     return keep
 
 
-def _clone_or_update(repo: str, ref: str, git_dir: Path) -> str:
+def _clone_or_update(repo: str, ref: str, git_dir: Path, offline: bool = False) -> str:
     # A marker file, not a rename, shows the clone finished: Windows may lock a new folder.
     done = git_dir / "atlas-cloned"
-    if done.exists():
+    if offline:
+        if not done.exists():
+            raise FetchError(f"offline: {git_dir.name} has not been cloned yet")
+    elif done.exists():
         git(git_dir, "fetch", "-q", "--no-tags", "--filter=blob:none", "origin", f"+{ref}:atlas")
     else:
         remove_tree(git_dir)
@@ -93,12 +96,15 @@ def _read_blobs(git_dir: Path, oids: list[str]):
 
 
 def sync_repo(
-    profile: SourceProfile, repo: str, data_dir: Path, *, prefix: str = ""
+    profile: SourceProfile, repo: str, data_dir: Path, *, prefix: str = "", offline: bool = False
 ) -> FetchedRoot:
-    """Bring one repo up to date and write the files the profile uses."""
+    """Bring one repo up to date and write the files the profile uses.
+
+    `offline`: use the clone and files already here; nothing is downloaded.
+    """
     name = slug(repo)
     git_dir = data_dir.resolve() / "repos" / profile.id / f"{name}.git"
-    commit = _clone_or_update(repo, profile.fetch.ref, git_dir)
+    commit = _clone_or_update(repo, profile.fetch.ref, git_dir, offline)
 
     files: dict[str, str] = {}
     for entry in git(git_dir, "ls-tree", "-r", "-z", commit).decode(errors="replace").split("\0"):
@@ -129,6 +135,8 @@ def sync_repo(
     for path, oid in changed.items():
         by_oid.setdefault(oid, []).append(path)
     oids = list(by_oid)
+    if offline and oids:
+        raise FetchError(f"offline: {len(oids)} files of {name} were never downloaded")
     _download_blobs(git_dir, oids)
     for i in range(0, len(oids), BLOB_BATCH):
         for oid, content in _read_blobs(git_dir, oids[i : i + BLOB_BATCH]):

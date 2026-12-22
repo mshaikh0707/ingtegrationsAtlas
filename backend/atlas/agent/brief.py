@@ -197,7 +197,7 @@ def _gather(c: Connection, product: str, platform: str) -> dict[str, Any]:
     licences = _rows(
         c,
         "SELECT name, use_case_type, access, evidence_id FROM v_licence "
-        "WHERE product = :product AND kind = 'requirement'",
+        "WHERE product = :product AND kind = 'requirement' AND basis <> 'unknown'",
         **p,
     )
     priorities = _rows(

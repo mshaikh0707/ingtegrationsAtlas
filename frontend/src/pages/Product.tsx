@@ -16,7 +16,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { getJson } from "@/api/client";
 import type { Category, Evidence, ProductDetail } from "@/api/types";
 import { fromEvidence, useOpenSource } from "@/components/evidence";
-import { CategoryBadge, PlatformChip, PlatformDot, shortName } from "@/components/platform";
+import { CategoryBadge, categoryColour, PlatformChip, PlatformDot, shortName } from "@/components/platform";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -233,91 +233,294 @@ function Integrations({ d }: { d: ProductDetail }) {
   );
 }
 
+const ACCESS: Record<string, string> = {
+  free_trial: "Free or trial",
+  nfr: "Not for resale",
+  base: "Any paid plan",
+  licensed: "Paid licence",
+  add_on: "Add-on",
+  enterprise_only: "Enterprise only",
+  unknown: "Not stated",
+};
+const BASIS: Record<string, string> = {
+  doc_statement: "Vendor page says so",
+  scope_match: "Its permissions are licensed features",
+  unknown: "Not on the vendor's pages",
+};
+
+function YesNo({ value }: { value: string | null }) {
+  if (value === "yes") return <span>Yes</span>;
+  if (value === "no") return <span>No</span>;
+  return <span className="text-muted-foreground">Unknown</span>;
+}
+
 function Licensing({ d }: { d: ProductDetail }) {
+  const tiers = d.licence.filter((l) => l.kind === "tier");
+  const features = d.licence.filter((l) => l.kind === "feature");
+  const needs = d.licence
+    .filter((l) => l.kind === "requirement")
+    .sort((a, b) => Number(a.basis === "unknown") - Number(b.basis === "unknown") || (a.name ?? "").localeCompare(b.name ?? ""));
+  const stated = needs.filter((l) => l.basis !== "unknown").length;
+  const cite = (l: ProductDetail["licence"][number]) => (l.evidence_id ? d.evidence[String(l.evidence_id)] : undefined);
   if (!d.licence.length)
     return (
-      <Empty icon={KeyRound} title="No licence facts indexed yet">
-        Editions, free trial and NFR terms come from {d.product}'s public pricing and permission pages. None have been ingested for this
-        product, so every licence answer is unknown.
+      <Empty icon={KeyRound} title="No licence pages read yet">
+        Editions, free trials and what each use case needs come from {d.product}'s own pricing and permission pages. None are listed for
+        this product in licensing_sources.yaml, so every licence answer is unknown.
       </Empty>
     );
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Licence facts</CardTitle>
-        <CardDescription>From the vendor's own pages. Select a source to see the cited text.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>What</TableHead>
-              <TableHead>Minimum tier</TableHead>
-              <TableHead>Free trial</TableHead>
-              <TableHead>NFR</TableHead>
-              <TableHead>Access</TableHead>
-              <TableHead>Source</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {d.licence.map((l, n) => (
-              <TableRow key={n}>
-                <TableCell className="font-medium whitespace-normal">
-                  {l.name ? words(l.name) : l.use_case_type ? title(l.use_case_type) : "Unknown"}
-                </TableCell>
-                <TableCell>{l.min_tier ?? "Unknown"}</TableCell>
-                <TableCell>{l.free_trial ?? "Unknown"}</TableCell>
-                <TableCell>{l.nfr ?? "Unknown"}</TableCell>
-                <TableCell>{l.access ?? l.licensed ?? "Unknown"}</TableCell>
-                <TableCell>
-                  <SourceButton evidence={l.evidence_id ? d.evidence[String(l.evidence_id)] : undefined} />
-                </TableCell>
+    <div className="grid gap-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>What each use case needs</CardTitle>
+          <CardDescription>
+            {stated
+              ? `The vendor's pages settle ${plural(stated, "use case")} of ${needs.length}. The rest count as unknown in the priority score.`
+              : `The vendor's pages say nothing about these ${plural(needs.length, "use case")}, so each counts as unknown in the priority score.`}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Use case</TableHead>
+                <TableHead>Needs</TableHead>
+                <TableHead>Edition</TableHead>
+                <TableHead>How it is known</TableHead>
+                <TableHead>Source</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+            </TableHeader>
+            <TableBody>
+              {needs.map((l, n) => (
+                <TableRow key={n} className={l.basis === "unknown" ? "text-muted-foreground" : undefined}>
+                  <TableCell className="whitespace-normal">
+                    <div className="font-medium text-foreground">{title(l.action ?? l.use_case_type ?? "unknown")}</div>
+                    {l.notes && <div className="text-xs text-muted-foreground">{l.notes}</div>}
+                  </TableCell>
+                  <TableCell>
+                    {l.basis === "unknown" ? (
+                      "Not stated"
+                    ) : (
+                      <Badge variant={l.access === "free_trial" || l.access === "base" ? "secondary" : "outline"}>
+                        {ACCESS[l.access ?? "unknown"] ?? l.access}
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell>{l.min_tier ?? "-"}</TableCell>
+                  <TableCell className="whitespace-normal">{BASIS[l.basis ?? "unknown"]}</TableCell>
+                  <TableCell>{l.basis === "unknown" ? <span className="text-xs">-</span> : <SourceButton evidence={cite(l)} />}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Editions</CardTitle>
+            <CardDescription>Cheapest first, as the vendor names them.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {tiers.length ? (
+              <ol className="grid gap-1">
+                {tiers.map((t, n) => (
+                  <li key={n} className="flex items-center gap-3 rounded-md px-2 py-1.5 hover:bg-muted/50">
+                    <span className="w-5 text-right font-mono text-xs text-muted-foreground tabular-nums">{t.tier_rank}</span>
+                    <span className="min-w-0 flex-1 font-medium">{t.name}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{ACCESS[t.tier_kind ?? ""] ?? t.tier_kind}</span>
+                    <SourceButton evidence={cite(t)} />
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-sm text-muted-foreground">The pages name no editions.</p>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Features by edition</CardTitle>
+            <CardDescription>Capabilities and API access whose edition the pages state.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {features.length ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Feature</TableHead>
+                    <TableHead>Cheapest edition</TableHead>
+                    <TableHead>Free or trial</TableHead>
+                    <TableHead>Source</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {features.map((f, n) => (
+                    <TableRow key={n}>
+                      <TableCell className="font-medium whitespace-normal">{f.name}</TableCell>
+                      <TableCell className="whitespace-normal">
+                        {f.min_tier ?? <span className="text-muted-foreground">Not stated</span>}
+                      </TableCell>
+                      <TableCell>
+                        <YesNo value={f.free_trial} />
+                      </TableCell>
+                      <TableCell>
+                        <SourceButton evidence={cite(f)} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <p className="text-sm text-muted-foreground">The pages state no features by edition.</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
   );
 }
 
+const SOURCE: Record<string, string> = {
+  changelog: "Changelog",
+  git: "File added (Git)",
+  package: "Package date",
+  inferred: "Inferred",
+};
+const SOURCE_HELP: Record<string, string> = {
+  changelog: "The oldest changelog or release-note entry that names this use case.",
+  git: "No changelog entry names it, so this is the date its file was first added to the repository.",
+  inferred: "Nothing names it, so this is the integration's oldest changelog entry.",
+};
+
 function Timeline({ d }: { d: ProductDetail }) {
+  const open = useOpenSource();
   const dated = d.use_cases
-    .filter((u) => u.date_added || u.version_added)
-    .sort((a, b) => (a.date_added ?? "").localeCompare(b.date_added ?? ""));
+    .filter((u) => u.date_added)
+    .sort((a, b) => a.date_added!.localeCompare(b.date_added!) || a.platform.localeCompare(b.platform));
   if (!dated.length)
     return (
       <Empty icon={History} title="No release dates read yet">
-        Dates come from changelogs and release notes, which are read when an integration is deep-parsed. None of {d.product}'s use cases has
-        a date yet.
+        Dates come from changelogs, release notes and Git history, read at ingest. None of {d.product}'s use cases has a date yet.
       </Empty>
     );
+  const years = dated.map((u) => Number(u.date_added!.slice(0, 4)));
+  const y0 = Math.min(...years);
+  const y1 = Math.max(...years) + 1;
+  const at = (iso: string) => {
+    const [y, m, day] = iso.split("-").map(Number);
+    return ((y - y0 + (m - 1 + day / 31) / 12) / (y1 - y0)) * 100;
+  };
+  const platforms = [...new Set(dated.map((u) => u.platform))].sort();
+  const firstOf = new Map<string, number>();
+  for (const u of dated) {
+    const key = `${u.type}/${u.action ?? ""}`;
+    if (!firstOf.has(key)) firstOf.set(key, u.use_case_id);
+  }
+  const evidenceOf = (u: UseCase) => d.evidence[String(u.date_evidence_id ?? u.evidence_id)];
+  const undated = d.use_cases.length - dated.length;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>In order</CardTitle>
-        <CardDescription>Earliest first, from changelogs and release notes.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ol className="relative ml-2 border-l pl-6">
-          {dated.map((u) => (
-            <li key={u.use_case_id} className="relative pb-5 last:pb-0">
-              <span className="absolute top-1.5 -left-[31px] size-2.5 rounded-full bg-primary ring-4 ring-card" />
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{u.name}</span>
-                <PlatformChip platform={u.platform} short />
-                {u.date_source === "inferred" && <Badge variant="outline">Inferred</Badge>}
+    <div className="space-y-5">
+      <Card>
+        <CardHeader>
+          <CardTitle>When {d.product} use cases arrived on each platform</CardTitle>
+          <CardDescription>
+            {plural(dated.length, "dated use case")}
+            {undated ? `, ${undated} without a date` : ""}. Select a dot to see where its date comes from.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {platforms.map((p) => (
+            <div key={p} className="grid grid-cols-[7rem_1fr] items-center gap-3">
+              <span className="truncate text-sm">
+                <PlatformChip platform={p} short />
+              </span>
+              <div className="relative h-7 rounded-md bg-muted/60">
+                {dated
+                  .filter((u) => u.platform === p)
+                  .map((u) => {
+                    const ev = evidenceOf(u);
+                    return (
+                      <button
+                        key={u.use_case_id}
+                        type="button"
+                        disabled={!ev}
+                        onClick={() => ev && open(fromEvidence(ev))}
+                        title={`${u.name}, ${u.version_added ? `v${u.version_added}, ` : ""}${u.date_added}`}
+                        aria-label={`${u.name}, added ${u.date_added}. Open the source`}
+                        className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card transition-transform hover:scale-150 focus-visible:scale-150 focus-visible:outline-none"
+                        style={{
+                          left: `${at(u.date_added!)}%`,
+                          background: u.category ? categoryColour(u.category) : "var(--muted-foreground)",
+                        }}
+                      />
+                    );
+                  })}
               </div>
-              <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
-                {u.version_added && <span>v{u.version_added}</span>}
-                {u.date_added && <span>{u.date_added}</span>}
-                <SourceButton evidence={u.evidence_id ? d.evidence[String(u.evidence_id)] : undefined} />
-              </div>
-            </li>
+            </div>
           ))}
-        </ol>
-      </CardContent>
-    </Card>
+          <div className="grid grid-cols-[7rem_1fr] gap-3">
+            <span />
+            <div className="relative h-4 text-xs text-muted-foreground">
+              {Array.from({ length: y1 - y0 + 1 }, (_, k) => (
+                <span key={k} className="absolute -translate-x-1/2" style={{ left: `${(k / (y1 - y0)) * 100}%` }}>
+                  {y1 - y0 > 6 && k % 2 ? "" : y0 + k}
+                </span>
+              ))}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>In order</CardTitle>
+          <CardDescription>Earliest first. Each date says where it comes from.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ol className="relative ml-2 border-l pl-6">
+            {dated.map((u) => (
+              <li key={u.use_case_id} className="relative pb-5 last:pb-0">
+                <span
+                  className="absolute top-1.5 -left-[31px] size-2.5 rounded-full ring-4 ring-card"
+                  style={{ background: u.category ? categoryColour(u.category) : "var(--muted-foreground)" }}
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{u.name}</span>
+                  <PlatformChip platform={u.platform} short />
+                  {firstOf.get(`${u.type}/${u.action ?? ""}`) === u.use_case_id && platforms.length > 1 && (
+                    <Badge variant="secondary">First platform</Badge>
+                  )}
+                </div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                  {u.version_added && <span>v{u.version_added}</span>}
+                  <span>{u.date_added}</span>
+                  {u.date_source && (
+                    <span title={SOURCE_HELP[u.date_source]} className="underline decoration-dotted underline-offset-2">
+                      {SOURCE[u.date_source] ?? u.date_source}
+                    </span>
+                  )}
+                  <SourceButton evidence={evidenceOf(u)} />
+                </div>
+              </li>
+            ))}
+          </ol>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function Bar({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="grid grid-cols-[1.2rem_1fr_2.4rem] items-center gap-2 text-xs">
+      <span className="font-medium text-muted-foreground">{label}</span>
+      <div className="h-1.5 rounded-full bg-muted">
+        <div className="h-1.5 rounded-full bg-primary" style={{ width: `${value * 100}%` }} />
+      </div>
+      <span className="text-right text-muted-foreground tabular-nums">{value.toFixed(2)}</span>
+    </div>
   );
 }
 
@@ -325,28 +528,74 @@ function Priority({ d }: { d: ProductDetail }) {
   if (!d.priorities.length)
     return (
       <Empty icon={Trophy} title="Not scored yet">
-        Scores combine how many platforms have a use case, how early it appeared, licence access and depth. They are computed once release
-        dates and licence facts are indexed for {d.product}.
+        Scores are computed after each ingest, or with atlas derive, from the use cases of {d.product}.
       </Empty>
     );
+  const w = d.priorities[0].components.weights;
+  const unknownLicence = d.priorities.every((p) => p.components.licence_basis === "unknown");
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Ranked use cases</CardTitle>
-        <CardDescription>Top third of scores is P1, middle third P2, the rest P3.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ul className="divide-y">
-          {d.priorities.map((p) => (
-            <li key={`${p.use_case_type}/${p.action}`} className="flex items-center gap-3 py-2.5">
-              <Badge variant={p.tier === "P1" ? "default" : p.tier === "P2" ? "secondary" : "outline"}>{p.tier}</Badge>
-              <span className="flex-1 font-medium">{p.action ? title(p.action) : title(p.use_case_type)}</span>
-              <span className="text-lg font-semibold tabular-nums">{p.score.toFixed(2)}</span>
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
+    <div className="grid items-start gap-5 lg:grid-cols-[1fr_18rem]">
+      <Card>
+        <CardHeader>
+          <CardTitle>Ranked use cases</CardTitle>
+          <CardDescription>Top third of scores is P1, middle third P2, the rest P3.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ul className="divide-y">
+            {d.priorities.map((p, i) => {
+              const c = p.components;
+              return (
+                <li key={`${p.use_case_type}/${p.action}`} className="grid gap-3 py-3 md:grid-cols-[1fr_14rem]">
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 w-5 text-right text-sm text-muted-foreground tabular-nums">{i + 1}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={p.tier === "P1" ? "default" : p.tier === "P2" ? "secondary" : "outline"}>{p.tier}</Badge>
+                        <span className="font-medium">{p.action ? title(p.action) : title(p.use_case_type)}</span>
+                      </div>
+                      {p.action && <div className="mt-0.5 text-xs text-muted-foreground">{words(p.use_case_type)}</div>}
+                    </div>
+                    <span className="text-xl font-semibold tabular-nums">{p.score.toFixed(2)}</span>
+                  </div>
+                  <div className="space-y-1">
+                    <Bar label="C" value={c.C} />
+                    <Bar label="M" value={c.M} />
+                    <Bar label="L" value={c.L} />
+                    <Bar label="D" value={c.D} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>How the score is made</CardTitle>
+          <CardDescription>Weights from config/priority.yaml.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-xs text-muted-foreground">
+          <div className="rounded-lg bg-muted p-3 font-mono leading-5 text-foreground">
+            S = {w.coverage.toFixed(2)}C + {w.maturity.toFixed(2)}M + {w.licence.toFixed(2)}L + {w.depth.toFixed(2)}D
+          </div>
+          <p>
+            <span className="font-medium text-foreground">Coverage</span>: share of the platforms with {d.product} that have it.
+          </p>
+          <p>
+            <span className="font-medium text-foreground">Maturity</span>: 1 when it came with an integration's first version, 0 with its
+            latest; 0.5 without a version.
+          </p>
+          <p>
+            <span className="font-medium text-foreground">Licence access</span>: from the vendor's licence terms.
+            {unknownLicence && " The vendor's pages settle none of these use cases, so each counts 0.5."}
+          </p>
+          <p>
+            <span className="font-medium text-foreground">Depth</span>: endpoints, mappings and rows behind it, against the product's
+            largest.
+          </p>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 

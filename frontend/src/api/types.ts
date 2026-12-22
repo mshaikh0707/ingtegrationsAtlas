@@ -356,7 +356,14 @@ export type ProductDetail = {
   aliases: string[];
   platforms: string[];
   indexed: string[];
-  integrations: { integration_id: number; platform: string; name: string; version: string | null; layer: string; evidence_id: number | null }[];
+  integrations: {
+    integration_id: number;
+    platform: string;
+    name: string;
+    version: string | null;
+    layer: string;
+    evidence_id: number | null;
+  }[];
   use_cases: {
     use_case_id: number;
     integration_id: number;
@@ -369,9 +376,10 @@ export type ProductDetail = {
     date_added: string | null;
     date_source: string | null;
     evidence_id: number | null;
+    date_evidence_id: number | null;
   }[];
   licence: {
-    kind: "feature" | "requirement";
+    kind: "tier" | "feature" | "requirement";
     name: string | null;
     free_trial: string | null;
     nfr: string | null;
@@ -380,7 +388,20 @@ export type ProductDetail = {
     use_case_type: string | null;
     access: string | null;
     evidence_id: number | null;
+    action: string | null;
+    /** Requirements: scope_match, doc_statement or unknown. */
+    basis: string | null;
+    notes: string | null;
+    /** free_trial, nfr, base, licensed, add_on or enterprise_only, of the tier or of min_tier. */
+    tier_kind: string | null;
+    tier_rank: number | null;
   }[];
-  priorities: { use_case_type: string; action: string | null; score: number; tier: string }[];
+  priorities: {
+    use_case_type: string;
+    action: string | null;
+    score: number;
+    tier: string;
+    components: { C: number; M: number; L: number; D: number; weights: Record<string, number>; licence_basis: string };
+  }[];
   evidence: Record<string, Evidence>;
 };
