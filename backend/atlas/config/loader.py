@@ -14,6 +14,7 @@ from pydantic import BaseModel, ValidationError
 
 from atlas.config.models import (
     DocUrl,
+    GlossaryEntry,
     ListField,
     ModelsConfig,
     PriorityConfig,
@@ -43,6 +44,7 @@ class Config(BaseModel):
     licensing: dict[str, list[DocUrl]]
     views: dict[str, ViewDoc]
     schemas: dict[str, frozenset[str]]  # schema -> its official field names
+    glossary: dict[str, GlossaryEntry] = {}  # term -> definition, for the chat's guard
 
 
 def profile_hash(profile: SourceProfile) -> str:
@@ -100,10 +102,11 @@ def check_profile(p: SourceProfile, taxonomy: TaxonomyConfig) -> list[str]:
                     re.compile(pattern)
                 except re.error as e:
                     out.append(f"{at}: bad regex '{pattern}': {e}")
-    try:
-        re.compile(p.field_noise or "")
-    except re.error as e:
-        out.append(f"field_noise: bad regex: {e}")
+    for name in ("field_noise", "licence_noise"):
+        try:
+            re.compile(getattr(p, name) or "")
+        except re.error as e:
+            out.append(f"{name}: bad regex: {e}")
     if p.changelog and p.changelog.role not in roles:
         out.append(f"changelog: role '{p.changelog.role}' is not defined under roles")
     return out
@@ -176,6 +179,14 @@ def load_all(config_dir: Path) -> Config:
         if taxonomy and name not in taxonomy.vocab["schemas"]:
             problems.append(f"schemas/{name}.txt: '{name}' is not in the taxonomy's schemas")
 
+    glossary: dict[str, GlossaryEntry] = {}
+    if (config_dir / "glossary.yaml").exists():
+        for term, doc in (attempt(lambda: _read(config_dir / "glossary.yaml")) or {}).items():
+            if entry := attempt(
+                lambda d=doc, t=term: _validate(GlossaryEntry, d, f"glossary.yaml: {t}")
+            ):
+                glossary[str(term)] = entry
+
     if problems:
         raise ConfigError("\n".join(problems))
     return Config(
@@ -188,6 +199,7 @@ def load_all(config_dir: Path) -> Config:
         licensing=licensing,
         views=views,
         schemas=schemas,
+        glossary=glossary,
     )
 
 

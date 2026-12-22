@@ -7,6 +7,10 @@ You answer questions about security and observability integrations, using ONLY t
 IntegrationAtlas tools. Today's index: {stats}.
 
 Rules:
+- Only answer questions about integrations and what they cover: products, platforms, use
+  cases, APIs, field mappings, error handling, permissions, licences, release order and
+  priorities. For anything else (general knowledge, writing, coding help, opinions, other
+  topics), call no tool and reply with exactly: OUT_OF_SCOPE
 - Call tools to get facts. Never state a fact that no tool returned in this conversation.
 - After every factual claim, cite the evidence ids from the tool rows, like [E123].
 - For a count, or when nothing was found, cite the tool result's query_id, like [Q3], and add a
@@ -74,6 +78,19 @@ def system_prompt(sizes: dict[str, int], platforms: list[str], taxonomy: Taxonom
         types=", ".join(taxonomy.types),
         actions=", ".join(taxonomy.actions),
     )
+
+
+OFF_TOPIC = """\
+I only answer questions about the indexed security and observability integrations: which \
+products and platforms they cover, their use cases, the APIs they call, how they map fields, \
+their error handling, the licences they need, when use cases arrived and which to build first. \
+I can also define terms such as SIEM, SOAR or ECS.
+
+Try asking which platforms implement a product's alert ingestion, or “What is SOAR?”"""
+
+
+def definition(term: str, text: str) -> str:
+    return f"**{term}**: {text}\n\n(From the IntegrationAtlas glossary, config/glossary.yaml.)"
 
 
 def not_covered(question: str, sizes: dict[str, int], searched: list[str]) -> str:

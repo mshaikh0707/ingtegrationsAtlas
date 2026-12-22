@@ -73,6 +73,17 @@ class PermissionRec(BaseModel):
     via: Via
 
 
+class LicenceNoteRec(BaseModel):
+    """A sentence in the integration's docs that says what licence it needs."""
+
+    statement: str
+    tier: str | None = None  # the plan or licence named, as written
+    access: str = "licensed"  # a key of priority.yaml licence_access
+    use_case_raw_name: str | None = None  # when the statement is in that use case's own file
+    ev: Ev
+    via: Via
+
+
 class ChangelogEntry(BaseModel):
     version: str
     date: str | None = None  # ISO date
@@ -106,6 +117,7 @@ class IntegrationRecord(BaseModel):
     field_mappings: list[MappingRec] = []
     error_handling: ErrorHandlingRec | None = None
     permissions: list[PermissionRec] = []
+    licence_notes: list[LicenceNoteRec] = []
     changelog: list[ChangelogEntry] = []
     chunks: list[ChunkRec] = []
 

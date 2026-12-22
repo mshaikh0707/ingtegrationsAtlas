@@ -93,7 +93,7 @@ v_licence:
     access: How easy the licence is to get; requirements only.
     evidence_id: Evidence for the licence fact; null when the basis is unknown.
     action: Response action of the requirement, or null for the whole use-case type.
-    basis: "How a requirement was found: scope_match (its permissions are licensed features), doc_statement (a vendor page says so) or unknown."
+    basis: "How a requirement was found: scope_match (its permissions are licensed features), doc_statement (a vendor page says so), connector_doc (an integration's own docs say so) or unknown."
     notes: What the vendor page says about the requirement.
     tier_kind: "free_trial, nfr, base, licensed, add_on or enterprise_only, of the tier or of min_tier."
     tier_rank: Order of the tier, cheapest 0.
@@ -149,3 +149,19 @@ v_alias:
     product: Canonical product.
     is_focus: Whether it is a focus product.
     method: "How the spelling was linked: config, exact, fuzzy, llm or new."
+v_licence_note:
+  description: Sentences in an integration's own docs that say what licence, subscription or plan it needs, read by rules.
+  columns:
+    note_id: Licence note id.
+    integration_id: Integration id.
+    platform: Platform name.
+    integration: Integration name.
+    product: Canonical product.
+    use_case: Raw name of the use case the statement is about, when it is in that use case's own file; else null (the whole integration).
+    type: Use-case type of that use case.
+    action: Its action.
+    statement: The sentence as written.
+    tier: The plan or licence it names, as written.
+    access: "How hard the licence is to get: free_trial, base, licensed, add_on or enterprise_only."
+    via: How it was read (rule).
+    evidence_id: Evidence for the statement.

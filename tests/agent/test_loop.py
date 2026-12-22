@@ -87,7 +87,9 @@ def test_none_found_is_kept_and_says_what_is_not_indexed(model):
     assert "No Splunk integrations have been indexed yet" in r.answer
 
     model.replies = [call("find_integrations", product="Zyx"), "No idea about Okta.", ""]
-    assert ask("Zyx?").answer.startswith("No product named 'Zyx' is in the index. [1]")
+    assert ask("Which integrations exist for Zyx?").answer.startswith(
+        "No product named 'Zyx' is in the index. [1]"
+    )
 
 
 def test_the_model_is_steered_back_to_the_tools(model):
@@ -137,12 +139,34 @@ def test_mapping_questions_are_steered_to_the_comparison(model):
 
 def test_steps_are_limited_and_the_run_is_traced(model, seeded):
     model.replies = [call("resolve", text=f"x{i}") for i in range(10)] + ["Nothing.", "Nothing."]
-    r = ask("loop?")
+    r = ask("Which integrations loop?")
     assert model.replies == []
     with seeded.writer_engine().connect() as c:
         row = c.execute(text("SELECT kind, status, counts FROM run")).one()
     assert (row.kind, row.status, row.counts["tools"]) == ("ask", "ok", 10)
     assert r.run_id
+
+
+def test_off_topic_questions_get_a_fixed_reply_without_the_model(model, seeded):
+    r = ask("What is the capital of France?")
+    assert r.answer.startswith("I only answer questions about the indexed")
+    assert (r.citations, model.sent) == ([], [])
+    with seeded.writer_engine().connect() as c:
+        assert c.execute(text("SELECT counts FROM run")).scalar()["guard"] == "off_topic"
+
+
+def test_a_term_is_defined_from_the_glossary_without_the_model(model):
+    r = ask("What is SOAR?")
+    assert r.answer.startswith("**SOAR**: Security orchestration")
+    assert "config/glossary.yaml" in r.answer
+    assert model.sent == []
+
+
+def test_the_model_can_turn_down_a_question_the_rules_let_through(model):
+    model.replies = ["OUT_OF_SCOPE"]
+    r = ask("Write a poem about Okta.")
+    assert r.answer.startswith("I only answer questions about the indexed")
+    assert len(model.sent) == 1 and "OUT_OF_SCOPE" in model.sent[0][0]["content"]
 
 
 @pytest.mark.llm

@@ -7,7 +7,7 @@ import re
 from pydantic import BaseModel
 
 from atlas import trace
-from atlas.agent import citations, prompts, sessions
+from atlas.agent import citations, guard, prompts, sessions
 from atlas.agent.citations import Backing, Citation
 from atlas.agent.tools import TOOL_SCHEMAS, Names, index_size, run_tool
 from atlas.config.loader import get_config
@@ -58,6 +58,8 @@ def _gather(
     nudged = False
     for _ in range(limits.agent_max_tool_calls):
         reply = gateway.complete(role, messages, tools=TOOL_SCHEMAS)
+        if not reply.tool_calls and guard.is_out_of_scope(reply.text or ""):
+            return guard.OUT_OF_SCOPE
         if not reply.tool_calls:
             last = next((r for r in reversed(backing.results) if not r.error), None)
             listed = last and last.tool == "find_integrations" and 0 < len(last.rows) <= 10
@@ -125,6 +127,18 @@ def ask(question: str, session_id: str | None = None) -> AskResult:
             sizes = index_size(c)
             known = Names(c, cfg)
             mentioned = sessions.names_for(question, known.mentioned(question), turns)
+        verdict = guard.classify(
+            question, known.mentioned(question), cfg.taxonomy, cfg.glossary, bool(turns)
+        )
+        if verdict.kind != "on_topic":
+            # Answered by rules: no model call, no tools and nothing remembered for follow-ups.
+            run.counts = {"tools": 0, "citations": 0, "guard": verdict.kind}
+            answer = (
+                prompts.definition(verdict.term, cfg.glossary[verdict.term].definition)
+                if verdict.term
+                else prompts.OFF_TOPIC
+            )
+            return AskResult(answer=answer, citations=[], run_id=run.id, usage=run.usage())
         names = "; ".join(f"{kind}: {', '.join(v)}" for kind, v in mentioned.items())
         asks_fields = MAPPING.search(question) or "source_field" in mentioned
         mapping = bool(asks_fields and mentioned.get("product"))
@@ -146,6 +160,11 @@ def ask(question: str, session_id: str | None = None) -> AskResult:
         backing = Backing(question=question)
         try:
             draft = _gather(role, messages, backing, names, mapping)
+            if guard.is_out_of_scope(draft):
+                run.counts = {"tools": len(backing.results), "citations": 0, "guard": "model"}
+                return AskResult(
+                    answer=prompts.OFF_TOPIC, citations=[], run_id=run.id, usage=run.usage()
+                )
             answer, problems = citations.check(draft, backing)
             if problems:
                 log.info("asking for one repair: %s", "; ".join(problems))

@@ -389,13 +389,31 @@ export type ProductDetail = {
     access: string | null;
     evidence_id: number | null;
     action: string | null;
-    /** Requirements: scope_match, doc_statement or unknown. */
+    /** Requirements: scope_match, doc_statement, connector_doc or unknown. */
     basis: string | null;
     notes: string | null;
     /** free_trial, nfr, base, licensed, add_on or enterprise_only, of the tier or of min_tier. */
     tier_kind: string | null;
     tier_rank: number | null;
   }[];
+  /** The vendor pages listed for this product; fetched is null when the page was never saved. */
+  licence_sources: { url: string; kind: string; fetched: string | null }[];
+  /** Sentences from an integration's own docs about the licence it needs. */
+  licence_notes: {
+    note_id: number;
+    integration_id: number;
+    platform: string;
+    integration: string;
+    use_case: string | null;
+    type: string | null;
+    action: string | null;
+    statement: string;
+    tier: string | null;
+    access: string;
+    evidence_id: number | null;
+  }[];
+  /** Permissions an integration names for one use case. */
+  scopes: { type: string; action: string | null; scope: string; evidence_id: number | null }[];
   priorities: {
     use_case_type: string;
     action: string | null;

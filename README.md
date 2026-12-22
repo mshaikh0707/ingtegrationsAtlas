@@ -1,0 +1,185 @@
+# IntegrationAtlas
+
+IntegrationAtlas reads public security and observability integrations, such as Sentinel solutions, Elastic packages, Splunk add-ons and SOAR apps, and Datadog checks. It stores what each one does, with evidence for every fact. Then it answers questions about them with citations, in a web app, an HTTP API and a CLI.
+
+- **Ask**: cited answers about products, platforms, use cases, APIs, field mappings, error handling, licences, release order and priorities. Off-topic questions get a fixed reply, and terms such as SIEM or SOAR are defined from `config/glossary.yaml`.
+- **Coverage**: products by platform, gaps, and a page per product with Licensing, Timeline and Priority tabs.
+- **Build brief**: what other platforms already implement for a product, as a starting point for a new integration.
+- **Sources, Deep parse, Runs, Settings**: source profiles and ingest, choosing integrations to read in depth, traces with token cost, and the LLM per role.
+
+`plan.md` is the contract: models, tables, views, tools and endpoints. `AGENTS.md` has the rules every change follows.
+
+## Requirements
+
+| Tool | Version | Used for |
+|---|---|---|
+| [Git](https://git-scm.com/) | any recent | fetching the integration repositories |
+| [uv](https://docs.astral.sh/uv/) | 0.5 or later | Python 3.12 and the backend's packages |
+| [Node.js](https://nodejs.org/) | 20 or later, with npm | the web app |
+| [Docker](https://docs.docker.com/get-docker/) | with Compose v2 | Postgres 16 with pgvector |
+| make | optional | the shortcuts below; each one's commands are given too |
+
+You also need at least one LLM:
+
+- **Hosted**: an Anthropic API key, or Claude through Bedrock, Vertex AI or Foundry (set these up on the Settings page).
+- **Local**: [Ollama](https://ollama.com/), with `ollama pull qwen2.5:3b`. It is free, but slower and less accurate.
+
+The machine needs about 8 GB of RAM and 10 GB of disk for the repositories and the database.
+
+On Windows, run the commands in Git Bash. In PowerShell, set environment variables with `$env:NAME = "value"`.
+
+## Install from scratch
+
+```bash
+# 1. Get the code
+git clone <this repository> integrationAtlas
+cd integrationAtlas
+
+# 2. Settings: copy the example, then fill in a key (see "Configure" below)
+cp .env.example .env
+
+# 3. Python and web packages
+make setup                      # = uv sync && npm ci --prefix frontend
+
+# 4. Start the database (Postgres on localhost:5433)
+make up                         # = docker compose up -d --wait db
+
+# 5. Create the tables, views and the read-only agent role
+make migrate                    # = uv run alembic upgrade head
+
+# 6. Check that the config files are valid and the models answer
+uv run atlas config check
+uv run atlas llm smoke
+```
+
+## Configure
+
+Edit `.env`:
+
+| Variable | What to set |
+|---|---|
+| `DATABASE_URL` | Keep the default: `postgresql+psycopg://atlas:atlas@localhost:5433/atlas`. |
+| `ATLAS_AGENT_DATABASE_URL` | Keep the default: the chat reads through the read-only `atlas_agent` role, which the migrations create. |
+| `ANTHROPIC_API_KEY` | Your key, for the hosted roles in `config/models.yaml`. Leave it empty if you only use Ollama. |
+| `OLLAMA_API_BASE` | `http://localhost:11434` when you use Ollama. |
+| `GITHUB_TOKEN` | Optional. A token with no scopes raises GitHub's rate limit when the SOAR connectors are fetched (one repository per app). |
+| `ATLAS_AGENT_ROLE` | `agent` (hosted) or `agent_local` (Ollama): the chat model. |
+| `ATLAS_EXTRACT_ROLE` | `extract` (hosted), `extract_local` (Ollama), or `extract_session` (answers written in a Claude Code session, see below). |
+| `ATLAS_LICENCE_ROLE` | `licence` (hosted) or `licence_session`. |
+
+You can also pick the model for each role on the **Settings** page. It writes `config/models.yaml` and `.env`, and shows secrets only as their last 4 characters.
+
+Other files in `config/`:
+
+| File | Holds |
+|---|---|
+| `sources/*.yaml` | One profile per source: where it is fetched from and which files mean what. Add a platform by adding a profile; no code changes. |
+| `products.yaml` | Focus products and their aliases, which are read in depth. |
+| `taxonomy.yaml` | The fixed list of use-case types and actions. |
+| `licensing_sources.yaml` | Vendor pricing and permission pages, by product. |
+| `priority.yaml` | Priority weights and licence-access values. |
+| `glossary.yaml` | The terms the chat defines. |
+| `models.yaml` | The model, limits and prices for each role. |
+
+### Splunk add-ons
+
+Splunk add-ons cannot be downloaded without a Splunkbase login. Put each unpacked add-on folder in `data/splunk/`, for example `data/splunk/Splunk_TA_okta/default/app.conf`. While the folder is empty, Splunk shows as "not indexed yet": unknown, not a gap.
+
+## Load the data
+
+```bash
+uv run atlas ingest            # every source; the first run clones the repositories (several GB)
+```
+
+What the first run does:
+1. It reads every integration's listing by rules, with no LLM (about 2,000 integrations).
+2. It reads the integrations of the focus products in depth with the `extract` model.
+3. It reads the vendor licence pages.
+4. It computes the priorities.
+
+Later runs only send new or changed integrations to the LLM.
+
+Useful options:
+
+```bash
+uv run atlas ingest --source elastic --limit 20   # one source, first 20 integrations: a quick test
+uv run atlas ingest --selected                    # only the integrations chosen on the Deep parse page
+uv run atlas ingest --offline                     # read what was fetched before, no network
+uv run atlas ingest --offline --reextract         # read every integration again, e.g. after a rule change
+uv run atlas derive                               # recompute licences and priorities only
+```
+
+### Without an API key: answers from a Claude Code session
+
+With `ATLAS_EXTRACT_ROLE=extract_session` or `ATLAS_LICENCE_ROLE=licence_session`, each LLM request is saved to `data/llm_outbox/<id>.request.json` and `.prompt.md` instead of being sent.
+
+1. Write each answer to `<id>.answer.json`.
+2. Run `uv run atlas extract answers` to check and store the answers.
+3. Run `uv run atlas ingest --offline` (or `atlas derive`) again to use them.
+
+`uv run atlas extract pending` lists the requests that are still waiting.
+
+## Run
+
+Use two terminals:
+
+```bash
+make serve     # API on http://localhost:8010   (= uv run atlas serve)
+make web       # web app on http://localhost:5173 (= npm run dev --prefix frontend)
+```
+
+Open http://localhost:5173. The web app calls the API at `http://localhost:8010`; set `VITE_API_URL` to change that.
+
+From the command line:
+
+```bash
+uv run atlas ask "Which platforms implement CrowdStrike alert ingestion, and with which APIs?"
+```
+
+The API documents itself at http://localhost:8010/docs. Main routes: `POST /ask`, `POST /brief`, `GET /products/{name}`, and the data, sources, runs and settings routes listed in `plan.md` §7.5.
+
+### Everything in Docker
+
+`docker compose up -d --build` starts the database, the API (on 8010) and the built web app (on 5173). Then run the migrations and the ingest inside the API container:
+
+```bash
+docker compose exec api atlas db upgrade
+docker compose exec api atlas ingest
+```
+
+## Check and test
+
+```bash
+make check          # ruff lint and format check, then pytest without network or LLM tests
+make test-all       # also the tests marked network and llm (they need access and keys)
+cd frontend && npx tsc -b   # type-check the web app
+```
+
+The tests use their own database, `atlas_test`, on the same server. Run one test session at a time.
+
+## Start fresh
+
+To delete all indexed data and begin again:
+
+```bash
+docker compose down -v      # stop the database and delete its volume (every table and run)
+rm -rf data/repos data/files data/llm_outbox   # fetched repositories, saved pages, waiting LLM requests
+make up && make migrate     # an empty database with the schema and the agent role
+uv run atlas ingest         # fetch and read everything again
+```
+
+What to keep:
+- Keep `data/splunk/` if you put add-on packages there.
+- Keep `data/llm_outbox/*.answer.json` if you wrote session answers you want to reuse.
+- To reset only the database and keep the fetched repositories, run just the first and third lines, then `uv run atlas ingest --offline`.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `port 5433 is already allocated` | Another Postgres uses it. Stop it, or change the port in `docker-compose.yml` and in both URLs in `.env`. |
+| `atlas config check` lists problems | Each line names the file and field; fix them and run it again. |
+| The chat says a model is unavailable | Check the key on the Settings page ("Test connection"), or start Ollama and pull the model. |
+| Extraction or licences never finish, and `atlas extract pending` lists requests | A `*_session` role is set: answer the outbox requests (see above), or switch to a hosted or local role. |
+| GitHub rate limit while fetching SOAR apps | Set `GITHUB_TOKEN` in `.env`. |
+| Splunk shows "not indexed yet" | Add unpacked add-ons to `data/splunk/` and run `atlas ingest --source splunk_addons`. |

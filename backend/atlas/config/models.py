@@ -138,6 +138,9 @@ class SourceProfile(BaseModel):
     category_map: dict[str, Literal["SIEM", "SOAR", "Observability"]] = {}
     # What this source adds around a product's own field names; left out when comparing platforms.
     field_noise: str | None = None
+    # File roles read for licence statements, and what in them is not about the product's licence.
+    licence_roles: list[Role] = ["docs", "manifest", "connector", "playbook"]
+    licence_noise: str | None = None  # regex; e.g. the platform's own subscription
     max_file_bytes: int = 2_000_000
 
 
@@ -173,6 +176,13 @@ Category = Literal["SIEM", "SOAR", "Observability"]
 class UseCaseType(BaseModel):
     category: Category | None
     keywords: list[str] = []
+
+
+class GlossaryEntry(BaseModel):
+    """(Phase 2) A term the chat defines word for word (config/glossary.yaml)."""
+
+    aliases: list[str] = []
+    definition: str
 
 
 class TaxonomyConfig(BaseModel):

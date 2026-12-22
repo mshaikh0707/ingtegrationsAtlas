@@ -44,5 +44,7 @@ rules:
         resources[].properties.mainTemplate.resources[].properties.dataFlows[].transformKql][]
     - {role: mapping, kql: true, target_schema: ASIM, jmespath: "FunctionQuery"}
 field_noise: "_[sdbtg]$"   # log tables add the column type: actor_id_s
+# Azure resources the solution is deployed into, not the product's licence.
+licence_noise: "\\bazure\\b|log analytics|workspace|function ?app|logic ?app|app service|private networking|sentinel"
 changelog: {role: changelog, format: markdown_table, columns: {version: 0, date: 1, notes: 2}, date_format: "%d-%m-%Y"}
 llm: {hint: "A Sentinel solution bundles data connectors (SIEM ingestion), parsers (field mappings, often ASIM), analytics rules and Logic App playbooks (SOAR response actions)."}

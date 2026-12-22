@@ -110,7 +110,12 @@ def derive_command() -> None:
         if profile.fetch.urls_from == "licensing":
             counts = read_licences(cfg, profile)
             typer.echo("licences: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
+    from atlas.ingest import licensing
+
     with writer_engine().begin() as c:
+        typer.echo(
+            f"connector docs: {licensing.from_connector_docs(c, cfg)['licence_connector_doc']}"
+        )
         counts = priority.derive(c, cfg.priority)
     typer.echo("priorities: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
 

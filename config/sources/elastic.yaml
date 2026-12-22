@@ -45,4 +45,6 @@ rules:
        fields: {source_field: value, target_field: field}}
 changelog: {role: changelog, format: yaml_list, version_key: version, notes_key: changes}
 field_noise: "^json\\."   # the pipelines hold the raw event under `json`
+# The Elastic Stack's own subscription (Platinum, machine learning), not the product's licence.
+licence_noise: "platinum|\\bgold\\b|machine learning|elastic|kibana|fleet|\\bbasic licen"
 llm: {hint: "An Elastic package: data streams collect logs or metrics (inputs such as httpjson or cel define API calls); ingest pipelines map fields to ECS."}

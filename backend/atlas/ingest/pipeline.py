@@ -16,7 +16,7 @@ from atlas import trace
 from atlas.config.loader import Config, get_config, profile_hash
 from atlas.config.models import SourceProfile
 from atlas.derive import priority
-from atlas.ingest import chronology, heuristics, licensing, rules, writer
+from atlas.ingest import chronology, heuristics, licence_rules, licensing, rules, writer
 from atlas.ingest.discover import Unit, discover
 from atlas.ingest.extract import deep_extract
 from atlas.ingest.fetch import FetchedSource, fetch
@@ -55,6 +55,7 @@ def extract(profile: SourceProfile, unit: Unit) -> IntegrationRecord:
     )
     needed = {s.role for selectors in profile.rules.values() for s in selectors}
     needed |= {"manifest", profile.changelog.role if profile.changelog else "changelog"}
+    needed |= set(profile.licence_roles)
     reads: rules.Reads = {
         path: read(unit.unit_dir / path, profile.max_file_bytes)
         for role in sorted(needed)
@@ -62,6 +63,7 @@ def extract(profile: SourceProfile, unit: Unit) -> IntegrationRecord:
     }
     rules.apply(profile, unit, reads, rec)
     heuristics.apply(profile, unit, reads, rec)
+    licence_rules.apply(profile, unit, reads, rec)
     rec.changelog = chronology.changelog(profile, unit, reads)
     if "version" not in rec.scalars and rec.changelog:
         latest = max(rec.changelog, key=lambda e: chronology.version_key(e.version))
@@ -353,6 +355,8 @@ def ingest(
         for profile in profiles:
             if profile.fetch.urls_from == "licensing":
                 total.update(read_licences(cfg, profile))
+        with writer_engine().begin() as c:
+            total.update(licensing.from_connector_docs(c, cfg))
         # Priorities depend on every product's rows, so they follow the links.
         with writer_engine().begin() as c:
             total.update({f"priority_{k}": n for k, n in priority.derive(c, cfg.priority).items()})

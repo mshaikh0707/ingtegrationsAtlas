@@ -413,3 +413,81 @@ def run(
         stats["licence_products"] += 1
     log.info("licensing: %s", json.dumps(stats))
     return stats
+
+
+NOTES = """
+SELECT DISTINCT ip.product_id, u.type, u.action, n.id, n.access, n.tier, n.statement,
+       n.evidence_id
+FROM licence_note n JOIN integration i ON i.id = n.integration_id AND i.status = 'ok'
+JOIN integration_product ip ON ip.integration_id = i.id
+JOIN use_case u ON u.integration_id = i.id AND (n.use_case_id IS NULL OR u.id = n.use_case_id)
+WHERE u.type IS NOT NULL
+"""
+
+
+def from_connector_docs(c: Connection, cfg: Config) -> Counter[str]:
+    """Requirements from the licence statements in integrations' own docs, for every product.
+
+    A statement in a use case's own file is about that use case; one elsewhere is about all
+    the integration's use cases. Per (product, type, action) the access most statements give
+    wins, the harder one on a tie. The vendor's own pages (doc_statement) and scope matches
+    come first: a connector_doc row replaces only an `unknown` one.
+    """
+    stats: Counter[str] = Counter()
+    value = cfg.priority.licence_access
+    found: dict[tuple, list] = {}
+    for r in c.execute(text(NOTES)):
+        found.setdefault((r.product_id, r.type, r.action), []).append(r)
+    c.execute(text("DELETE FROM licence_requirement WHERE basis = 'connector_doc'"))
+    strong = {
+        (r.product_id, r.use_case_type, r.action)
+        for r in c.execute(
+            text(
+                "SELECT product_id, use_case_type, action FROM licence_requirement "
+                "WHERE basis IN ('doc_statement', 'scope_match')"
+            )
+        )
+    }
+    tiers = {
+        (r.product_id, r.tier_name.lower()): r.id
+        for r in c.execute(text("SELECT id, product_id, tier_name FROM licence_tier"))
+    }
+    rows = []
+    for (pid, kind, action), notes in found.items():
+        if (pid, kind, action) in strong or (pid, kind, None) in strong:
+            continue
+        votes = Counter(n.access for n in notes if n.access in value)
+        if not votes:
+            continue
+        access = min(votes, key=lambda a: (-votes[a], value[a]))
+        note = next(n for n in notes if n.access == access)
+        rows.append(
+            {
+                "p": pid,
+                "t": kind,
+                "a": action,
+                "tier": tiers.get((pid, (note.tier or "").lower())),
+                "access": access,
+                "notes": note.statement[:300],
+                "e": note.evidence_id,
+            }
+        )
+    for r in rows:
+        c.execute(
+            text(
+                "DELETE FROM licence_requirement WHERE product_id = :p AND use_case_type = :t "
+                "AND action IS NOT DISTINCT FROM :a AND basis = 'unknown'"
+            ),
+            r,
+        )
+    if rows:
+        c.execute(
+            text(
+                "INSERT INTO licence_requirement (product_id, use_case_type, action, tier_id, "
+                "access, basis, notes, evidence_id) VALUES (:p, :t, :a, :tier, :access, "
+                "'connector_doc', :notes, :e)"
+            ),
+            rows,
+        )
+    stats["licence_connector_doc"] = len(rows)
+    return stats

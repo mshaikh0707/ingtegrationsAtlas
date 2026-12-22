@@ -12,7 +12,15 @@ from atlas.ingest.normalise.endpoints import normalise_endpoint, vocab_value
 from atlas.ingest.normalise.taxonomy import classify
 from atlas.ingest.records import Ev, IntegrationRecord, MappingRec
 
-FACT_TABLES = ("chunk", "permission", "field_mapping", "error_handling", "use_case", "api_endpoint")
+FACT_TABLES = (
+    "chunk",
+    "permission",
+    "licence_note",
+    "field_mapping",
+    "error_handling",
+    "use_case",
+    "api_endpoint",
+)
 
 
 def file_url(unit: Unit, source_path: str, start: int | None = None, end: int | None = None) -> str:
@@ -89,6 +97,15 @@ def _clear(c: Connection, integration_id: int) -> None:
     )
     for table in FACT_TABLES:
         c.execute(text(f"DELETE FROM {table} WHERE integration_id = :i"), p)
+    # Requirements read from this integration's docs cite its evidence; the pipeline makes them
+    # again from the new notes (licensing.from_connector_docs).
+    c.execute(
+        text(
+            "DELETE FROM licence_requirement WHERE basis = 'connector_doc' "
+            "AND evidence_id = ANY(:ids)"
+        ),
+        {"ids": old},
+    )
     c.execute(text("DELETE FROM evidence WHERE id = ANY(:ids)"), {"ids": old})
 
 
@@ -204,7 +221,7 @@ def write(
         _clear(c, before.id)
 
     endpoints = _endpoint_rows(cfg.taxonomy, rec)
-    facts = [*rec.use_cases, *rec.field_mappings, *rec.permissions]
+    facts = [*rec.use_cases, *rec.field_mappings, *rec.permissions, *rec.licence_notes]
     dates = [u.date_ev for u in rec.use_cases if u.date_ev]
     ids = _store_evidence(
         c,
@@ -294,11 +311,34 @@ def write(
     )
     _insert(
         c,
-        "INSERT INTO permission (integration_id, scope_or_role, via, evidence_id) "
-        "VALUES (:i, :scope, :via, :ev)",
+        "INSERT INTO permission (integration_id, use_case_id, scope_or_role, via, evidence_id) "
+        "VALUES (:i, :use_case, :scope, :via, :ev)",
         [
-            {"i": iid, "scope": p.scope_or_role, "via": p.via, "ev": ids[_key(p.ev)]}
+            {
+                "i": iid,
+                "use_case": use_case_ids.get(p.use_case_raw_name),
+                "scope": p.scope_or_role,
+                "via": p.via,
+                "ev": ids[_key(p.ev)],
+            }
             for p in rec.permissions
+        ],
+    )
+    _insert(
+        c,
+        "INSERT INTO licence_note (integration_id, use_case_id, statement, tier, access, via, "
+        "evidence_id) VALUES (:i, :use_case, :statement, :tier, :access, :via, :ev)",
+        [
+            {
+                "i": iid,
+                "use_case": use_case_ids.get(n.use_case_raw_name),
+                "statement": n.statement,
+                "tier": n.tier,
+                "access": n.access,
+                "via": n.via,
+                "ev": ids[_key(n.ev)],
+            }
+            for n in rec.licence_notes
         ],
     )
 

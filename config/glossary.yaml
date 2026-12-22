@@ -1,0 +1,112 @@
+# Definitions the chat gives word for word for "what is X?" questions (agent/guard.py).
+# They explain terms; they are not facts about an integration, so they carry no evidence.
+SIEM:
+  aliases: [security information and event management]
+  definition: >-
+    Security information and event management: a platform that collects logs, alerts and other
+    security data from many products, normalises it to one schema and lets analysts search,
+    correlate and alert on it. In IntegrationAtlas, SIEM use cases are the ingestion ones: logs,
+    alerts, threat intel, assets and vulnerabilities.
+SOAR:
+  aliases: [security orchestration automation and response, security orchestration, automation and response]
+  definition: >-
+    Security orchestration, automation and response: a platform that runs playbooks and actions
+    against other products' APIs, such as isolating a host, disabling a user or enriching an
+    alert. In IntegrationAtlas, SOAR use cases are alert enrichment, incident response, case
+    management and identity management.
+Observability:
+  aliases: [monitoring]
+  definition: >-
+    Collecting metrics, logs and health checks to see how systems perform. In IntegrationAtlas,
+    the observability use case is metrics collection.
+Integration:
+  aliases: [connector, add-on, addon, app, package, solution, plugin]
+  definition: >-
+    The code and configuration that connect one platform to one product's API: a Sentinel-style
+    solution, a package, an add-on, a connector app or an agent check. Each platform names them
+    differently; IntegrationAtlas reads them all as integrations.
+Use case:
+  aliases: [use cases, use-case]
+  definition: >-
+    One thing an integration does for its user, from a fixed list in taxonomy.yaml so that
+    platforms can be compared: log ingestion, alert ingestion, threat intel ingestion, asset
+    inventory, vulnerability ingestion, metrics collection, alert enrichment, incident response,
+    case management and identity management. Response actions such as isolate host are named
+    as well.
+Playbook:
+  aliases: [playbooks, logic app]
+  definition: >-
+    An automated workflow on a SOAR or SIEM platform that reacts to an alert by calling other
+    products' APIs, for example to contain a host or open a ticket.
+Field mapping:
+  aliases: [mapping, mappings, field mappings, normalisation, normalization]
+  definition: >-
+    How an integration renames a product's own field, such as an actor id, to the platform's
+    common schema field, such as a user id, so that searches work across products.
+CIM:
+  aliases: [common information model]
+  definition: >-
+    The Common Information Model: the field schema add-ons on one SIEM platform map their data to.
+ECS:
+  aliases: [elastic common schema]
+  definition: >-
+    A common schema of dotted field names, such as user.id and source.ip, that integrations on
+    one SIEM platform map their data to.
+ASIM:
+  aliases: [advanced security information model]
+  definition: >-
+    The Advanced Security Information Model: normalising parsers and a field schema on one SIEM
+    platform.
+OCSF:
+  aliases: [open cybersecurity schema framework]
+  definition: >-
+    The Open Cybersecurity Schema Framework: a vendor-neutral schema for security events.
+CEF:
+  aliases: [common event format]
+  definition: >-
+    The Common Event Format: a text format and set of field names for security events, used by
+    many products and connector apps.
+NFR:
+  aliases: [not for resale, not-for-resale]
+  definition: >-
+    A not-for-resale licence: a free licence a vendor gives partners to build and test
+    integrations. IntegrationAtlas shows it only where a vendor page names one.
+Free trial:
+  aliases: [trial]
+  definition: >-
+    A free or time-limited edition of a product. IntegrationAtlas marks a use case "on free
+    trial" only when a vendor page or an integration's docs say a free or trial edition runs it.
+Licence tier:
+  aliases: [edition, tier, licence, license, licensing, plan]
+  definition: >-
+    A product edition or plan, cheapest first. A use case's minimum tier is the cheapest edition
+    that runs it, read from the vendor's pages or the integration's docs; otherwise it is unknown.
+Priority:
+  aliases: [p1, p2, p3, priority score, take to market first]
+  definition: >-
+    A score per use case of a product: 0.40 coverage (share of platforms that have it) + 0.25
+    maturity (how early it arrived) + 0.20 licence access (how easy the licence is to get) +
+    0.15 depth (endpoints and mappings behind it). The top third of a product's use cases is P1,
+    the middle third P2, the rest P3. Weights are in priority.yaml.
+Coverage:
+  aliases: [coverage gap, gap, gaps]
+  definition: >-
+    Which platforms have an integration for a product, and which use cases each implements. A
+    gap is a platform, or a use case, that other platforms have and this one lacks.
+Deep parse:
+  aliases: [deep layer, catalog, catalog layer, deep parsing]
+  definition: >-
+    IntegrationAtlas reads every integration's listing by rules, with no LLM (the catalog). For
+    the focus products, or the integrations you choose, it also reads the files in depth for use
+    cases, endpoints, mappings, permissions and error handling (the deep layer).
+Evidence:
+  aliases: [citation, citations, source, sources]
+  definition: >-
+    The file, lines and commit, or the vendor page and date, a fact was read from. Every answer
+    cites its evidence, and a fact without evidence is not stored.
+Build brief:
+  aliases: [brief]
+  definition: >-
+    A page that lists what other platforms already implement for a product, with the APIs,
+    mappings, error handling and licences each needs, as a starting point for building the
+    integration on a new platform.
